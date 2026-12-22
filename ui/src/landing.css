@@ -1,0 +1,327 @@
+:root:has(.landing) {
+  background: var(--surface);
+}
+.workbench.site:has(.landing) {
+  max-width: none;
+  padding: 0;
+}
+.site:has(.landing) .topbar {
+  padding-inline: max(6vw, (100% - 1160px)/2);
+  border: 0;
+  background: #020e25;
+  color: white;
+}
+.site:has(.landing) .brand,
+.site:has(.landing) .topbar nav a {
+  color: white;
+}
+.site:has(.landing) .brand svg {
+  --accent: #adc8ff;
+}
+.site:has(.landing) .topbar nav a[aria-current],
+.site:has(.landing) .topbar nav a:hover {
+  border-color: #ffba97;
+}
+.site:has(.landing) .theme-control {
+  color: #d3dae1;
+}
+.site:has(.landing) .theme-control select {
+  color: white;
+  background-color: #11213e;
+  border-color: #556681;
+  color-scheme: dark;
+}
+.site main.landing {
+  max-width: none;
+  margin: 0;
+}
+.landing .summit {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(424px, 33.333vw, 700px);
+  color: white;
+  margin: 0;
+  background: #020e25;
+  overflow: hidden;
+}
+.horizon {
+  position: absolute;
+  inset: 0;
+  background: url(./summit.png) center/100% 100% no-repeat;
+  z-index: -1;
+}
+.pitch,
+.landing .activity {
+  width: min(88%, 1160px);
+  margin: 0 auto;
+}
+.pitch {
+  padding-block: 48px;
+}
+.pitch h1 {
+  font-size: clamp(48px, 5.1vw, 76px);
+  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+.pitch p {
+  font-size: 18px;
+  line-height: 1.5;
+  max-width: min(43ch, 46%);
+  margin: 20px 0 28px;
+  color: #e2eafa;
+}
+.pitch nav {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pitch nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-decoration: none;
+  color: white;
+  font-weight: 600;
+  min-height: 48px;
+  border: 1px solid #8297bc;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-size: 15px;
+  background: #081933;
+}
+.pitch nav a:first-child {
+  color: #091832;
+  background: white;
+  border-color: white;
+}
+.pitch nav span {
+  font-size: 20px;
+}
+.pitch nav a:hover {
+  background: #ffcfaf;
+  border-color: #ffcfaf;
+  color: #091832;
+}
+.pitch nav a:focus-visible,
+.site:has(.landing) .topbar :focus-visible {
+  outline-color: #ffcfaf;
+}
+.landing .activity {
+  position: relative;
+  margin-block: 36px 64px;
+}
+.activity h2 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 36px;
+  margin: 0 0 16px;
+}
+.switcher {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.switcher button {
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.switcher button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.recent > div:first-child {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  gap: 8px;
+}
+.site .recent input[type='search'] {
+  width: 240px;
+  border-color: var(--control);
+  font-size: 14px;
+}
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.recent li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 24px;
+  gap: 4px 20px;
+  position: relative;
+  align-items: center;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.recent li a {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 16px;
+  grid-column: 1;
+}
+.recent li a:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.recent li span:first-of-type {
+  grid-row: 2;
+  color: var(--muted);
+}
+.recent li time {
+  grid-area: 1/2/3/3;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.recent li span:last-child {
+  grid-area: 1/3/3/4;
+  color: var(--muted);
+  font-size: 20px;
+}
+.recent li:hover a,
+.recent li:hover span:last-child {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .horizon i {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: white;
+    border-radius: 50%;
+    top: 16%;
+    left: 51%;
+    animation: starlight 2s ease-in-out 2;
+  }
+  .horizon i:nth-child(2) {
+    top: 10%;
+    left: 62%;
+    animation-delay: 0.5s;
+  }
+  .horizon i:nth-child(3) {
+    top: 28%;
+    left: 43%;
+    animation-delay: 0.8s;
+  }
+  @keyframes starlight {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      transform: scale(1.7);
+      opacity: 1;
+    }
+  }
+  .pitch,
+  .recent ul {
+    animation: enter 0.32s ease-out;
+  }
+  .pitch nav a:hover span {
+    transform: translateX(3px);
+  }
+  .pitch nav a,
+  .pitch nav span {
+    transition:
+      transform 0.2s ease-out,
+      background-color 0.2s;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .horizon:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #020e2580 40%, transparent 74%);
+  }
+}
+@media (max-width: 1000px) {
+  .horizon {
+    background-size: cover;
+    background-position: 60% center;
+  }
+  .pitch p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .site:has(.landing) .topbar {
+    padding-inline: 5%;
+  }
+  .landing .summit {
+    padding-bottom: clamp(172px, 44vw, 245px);
+  }
+  .pitch,
+  .landing .activity {
+    width: 90%;
+  }
+  .pitch {
+    padding: 32px 0 0;
+  }
+  .pitch h1 {
+    font-size: clamp(36px, 10vw, 52px);
+  }
+  .pitch p {
+    max-width: 40ch;
+    margin: 16px 0 20px;
+  }
+  .pitch nav {
+    gap: 8px;
+  }
+  .pitch nav a {
+    font-size: 14px;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .horizon {
+    inset: auto 0 0;
+    height: clamp(232px, 56vw, 320px);
+    background-position: 83% center;
+    mask-image: linear-gradient(transparent, #000 38%);
+  }
+  .landing .activity {
+    margin-top: 24px;
+  }
+  .activity h2 {
+    font-size: 22px;
+    margin: 0;
+  }
+  .recent > div:first-child {
+    position: static;
+    margin-top: 16px;
+  }
+  .site .recent input[type='search'] {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  .recent li {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    gap: 6px;
+  }
+  .recent li time {
+    grid-area: 3/1;
+    text-align: left;
+  }
+  .recent li span:last-child {
+    grid-area: 1/2;
+  }
+  .recent li span:first-of-type {
+    grid-column: 1/-1;
+  }
+}

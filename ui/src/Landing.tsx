@@ -1,50 +1,56 @@
 import { useEffect, useState } from 'react';
-import type { SiteCheckListItem } from '../../contracts/site';
+import './landing.css';
+type Report = { label: string; href: string; summary: string; started_at: string };
 
-function Recent() {
-  const [items, setItems] = useState<SiteCheckListItem[]>();
+function Recent({ local }: { local: boolean }) {
+  const [items, setItems] = useState<Report[]>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
   const matches = items?.filter((item) =>
-    (item.url + ' ' + item.summary).toLowerCase().includes(query.trim().toLowerCase()),
+    (item.label + ' ' + item.summary).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/site-checks', { signal: controller.signal })
+    fetch(local ? '/api/checks' : '/api/site-checks', { signal: controller.signal })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data = await r.json();
-        if (
-          !Array.isArray(data) ||
-          !data.every(
-            (item) =>
-              typeof item?.url === 'string' &&
-              typeof item.summary === 'string' &&
-              typeof item.site_check_id === 'string' &&
-              /^[\w-]+$/.test(item.site_check_id) &&
-              ['running', 'finished', 'error'].includes(item.status) &&
-              typeof item.started_at === 'string' &&
-              Number.isFinite(Date.parse(item.started_at)),
+        if (!Array.isArray(data)) throw Error();
+        const reports = data.map((item) => {
+          const id = local ? item?.check_id : item?.site_check_id;
+          const label = local ? item?.build : item?.url;
+          if (
+            typeof id !== 'string' ||
+            !/^[\w-]+$/.test(id) ||
+            typeof label !== 'string' ||
+            typeof item.summary !== 'string' ||
+            typeof item.started_at !== 'string' ||
+            !Number.isFinite(Date.parse(item.started_at))
           )
-        )
-          throw Error();
-        if (!controller.signal.aborted) setItems(data);
+            throw Error();
+          return {
+            label,
+            href: (local ? '?check=' : '?site=') + id,
+            summary: item.summary,
+            started_at: item.started_at,
+          };
+        });
+        if (!controller.signal.aborted) setItems(reports);
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, local]);
   return (
-    <section className="recent">
+    <div className="recent">
       <div>
-        <h2>Recent checks</h2>
         {!!items?.length && (
           <input
             type="search"
-            aria-label="Search website checks"
+            aria-label={local ? 'Search local traces' : 'Search website checks'}
             placeholder="Search checks…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -69,22 +75,17 @@ function Recent() {
       ) : !items ? (
         <p role="status">Loading checks…</p>
       ) : !items.length ? (
-        <p>Your first website report will appear here.</p>
+        <p>Your first {local ? 'local trace' : 'website report'} will appear here.</p>
       ) : !matches?.length ? (
         <p role="status">
           No matching checks. <button onClick={() => setQuery('')}>Clear search</button>
         </p>
       ) : (
         <>
-          <div className="columns">
-            <span>Website</span>
-            <span>Summary</span>
-            <span>Started</span>
-          </div>
           <ul>
             {(expanded ? matches : matches.slice(0, 3)).map((item) => (
-              <li key={item.site_check_id}>
-                <a href={'?site=' + item.site_check_id}>{item.url}</a>
+              <li key={item.href}>
+                <a href={item.href}>{item.label}</a>
                 <span>{item.summary}</span>
                 <time dateTime={item.started_at}>
                   {new Date(item.started_at).toLocaleString(undefined, {
@@ -100,22 +101,30 @@ function Recent() {
           </ul>
         </>
       )}
-    </section>
+    </div>
   );
 }
 
 export function Landing() {
+  const [local, setLocal] = useState(false);
   return (
     <>
-      <section className="intro">
-        <div>
-          <p className="mono">Mtool / Diagnostics</p>
+      <section className="summit">
+        <div className="horizon" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="pitch">
           <h1>
-            Find the break.
+            See where your
             <br />
-            See the evidence.
+            software breaks.
           </h1>
-          <p>Check a live website or follow a local failure across the browser, API and database.</p>
+          <p>
+            Check a website for problems visitors encounter, or trace a failure through your browser, API and
+            database.
+          </p>
           <nav aria-label="Start a check">
             <a href="?site">
               Check a website <span aria-hidden="true">→</span>
@@ -123,11 +132,19 @@ export function Landing() {
             <a href="?trace">Trace a failure</a>
           </nav>
         </div>
-        <div className="optics" aria-hidden="true">
-          <i />
-        </div>
       </section>
-      <Recent />
+      <section className="activity">
+        <h2>Recent activity</h2>
+        <div className="switcher" role="group" aria-label="Report type">
+          <button aria-pressed={!local} onClick={() => setLocal(false)}>
+            Website checks
+          </button>
+          <button aria-pressed={local} onClick={() => setLocal(true)}>
+            Local traces
+          </button>
+        </div>
+        <Recent local={local} key={String(local)} />
+      </section>
     </>
   );
 }

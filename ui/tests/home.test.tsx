@@ -42,3 +42,23 @@ it('searches saved reports and clears an empty search', async () => {
   fireEvent.click(screen.getByText('Clear search'));
   expect(screen.getByText('https://shop.test/')).toBeVisible();
 });
+it('switches from website checks to local traces and opens the saved check', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) =>
+    Response.json(
+      path === '/api/checks'
+        ? [
+            {
+              check_id: 'sample',
+              build: 'fixed',
+              summary: 'Rule held',
+              status: 'finished',
+              started_at: '2026-12-21T12:00:00Z',
+            },
+          ]
+        : [],
+    ),
+  );
+  render(<Home />);
+  fireEvent.click(screen.getByRole('button', { name: 'Local traces' }));
+  expect(await screen.findByRole('link', { name: 'fixed' })).toHaveAttribute('href', '?check=sample');
+});
