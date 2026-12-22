@@ -1,10 +1,11 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import EmbeddedPostgres from "embedded-postgres";
+import pg from "pg";
 import type { Manifest } from "./manifest.ts";
 
 export interface Environment {
@@ -33,17 +34,29 @@ function launch(command: string[], root: string, env: Record<string, string>): C
 
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 
-/**
- * Asks PostgreSQL to shut down with its own tool. The library kills only by force on Windows,
- * which can leave a child process that keeps the data files and this program open.
- */
-export async function stopWithPgCtl(directory: string, user: { uid?: number } = {}): Promise<boolean> {
+async function pgCtlPath(): Promise<string> {
+  const { pg_ctl } = (await import(`@embedded-postgres/${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`)) as { pg_ctl: string };
+  return pg_ctl;
+}
+
+/** Runs PostgreSQL's own control tool. Nothing is piped, because the started server would keep the pipe open. */
+export async function pgCtl(args: string[], user: { uid?: number } = {}): Promise<boolean> {
   try {
-    const { pg_ctl } = (await import(`@embedded-postgres/${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`)) as { pg_ctl: string };
-    const child = spawn(pg_ctl, ["stop", "-D", directory, "-m", "fast", "-w", "-t", "15"], { stdio: "ignore", windowsHide: true, ...user });
+    const child = spawn(await pgCtlPath(), args, { stdio: "ignore", windowsHide: true, ...user });
     return (await new Promise((done, fail) => child.once("error", fail).once("exit", done))) === 0;
   } catch { return false; }
 }
+export const stopArgs = (data: string, mode: "fast" | "immediate" = "fast") => ["stop", "-D", data, "-m", mode, "-w", "-t", "15"];
+export const startArgs = (data: string, port: number, log: string) => ["start", "-D", data, "-l", log, "-o", `-p ${port}`, "-w", "-t", "30"];
+
+/** Servers that pg_ctl started do not end with this program, so they are stopped when it ends. */
+const detached = new Map<string, string>();
+process.once("exit", () => { for (const [data, tool] of detached) spawnSync(tool, stopArgs(data, "immediate"), { stdio: "ignore", windowsHide: true }); });
+
+const why = (error: unknown, log: string) => {
+  const line = log.split(/\r?\n/).findLast((l) => /FATAL|ERROR|not permitted|could not/i.test(l)) ?? log.trim().split(/\r?\n/).at(-1);
+  return new Error(`PostgreSQL did not start: ${line || (error as Error | undefined)?.message || "it gave no reason"}`);
+};
 
 /** Starts a disposable PostgreSQL and the app. stop() removes both. */
 export async function startEnvironment(manifest: Manifest, buildId: string, root: string): Promise<Environment> {
@@ -55,10 +68,14 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
   // PostgreSQL refuses to run as root, so its own user must be able to enter this folder.
   if (isRoot) await chmod(directory, 0o711);
   const dbPort = await freePort();
+  const data = join(directory, "db");
+  // On Windows the server refuses to run for an administrator. pg_ctl gives up those rights first.
+  const byPgCtl = process.platform === "win32";
+  let log = "";
   const postgres = new EmbeddedPostgres({
-    databaseDir: join(directory, "db"), user: "mtool", password: "mtool", port: dbPort, persistent: true,
+    databaseDir: data, user: "mtool", password: "mtool", port: dbPort, persistent: true,
     createPostgresUser: isRoot, initdbFlags: ["--encoding=UTF8", "--locale=C"],
-    onLog: () => {}, onError: () => {},
+    onLog: (m) => { log += `${String(m)}\n`; }, onError: (m) => { log += `${String(m)}\n`; },
   });
   let app: ChildProcess | undefined;
   let databaseStarted = false;
@@ -70,21 +87,34 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
       await Promise.race([closed, sleep(5000)]);
       if (!exited(app)) app.kill("SIGKILL");
     }
-    const server = postgres as unknown as { process?: ChildProcess };
-    if (databaseStarted && server.process) {
-      // After a clean stop the library must not wait for an exit that has already happened.
-      if (exited(server.process) || (process.platform === "win32" && (await stopWithPgCtl(join(directory, "db"))))) server.process = undefined;
-      else await Promise.race([postgres.stop(), sleep(15_000, undefined, { ref: false })]);
+    if (byPgCtl) {
+      if (detached.has(data) && (await pgCtl(stopArgs(data)) || await pgCtl(stopArgs(data, "immediate")))) detached.delete(data);
+    } else if (databaseStarted) {
+      // After an early end the library must not wait for an exit that has already happened.
+      const server = postgres as unknown as { process?: ChildProcess };
+      if (server.process && exited(server.process)) server.process = undefined;
+      await Promise.race([postgres.stop(), sleep(15_000, undefined, { ref: false })]);
     }
     // Windows releases the files of a stopped program with a delay. The wait grows and ends after about 20 seconds.
     await rm(directory, { recursive: true, force: true, maxRetries: 13, retryDelay: 200 });
   };
 
   try {
-    await postgres.initialise();
-    databaseStarted = true;
-    await postgres.start();
-    await postgres.createDatabase("shop");
+    try {
+      await postgres.initialise();
+      databaseStarted = true;
+      if (byPgCtl) {
+        const tool = await pgCtlPath();
+        detached.set(data, tool);
+        if (!(await pgCtl(startArgs(data, dbPort, join(directory, "log.txt"))))) {
+          log += await readFile(join(directory, "log.txt"), "utf8").catch(() => "");
+          throw undefined;
+        }
+      } else await postgres.start();
+    } catch (error) { throw why(error, log); }
+    const admin = new pg.Client({ connectionString: `postgres://mtool:mtool@127.0.0.1:${dbPort}/postgres` });
+    await admin.connect();
+    try { await admin.query("CREATE DATABASE shop"); } finally { await admin.end(); }
     const databaseUrl = `postgres://mtool:mtool@127.0.0.1:${dbPort}/shop`;
 
     const reset = async () => {
