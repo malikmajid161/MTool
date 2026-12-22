@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import type { FieldKind, Rule, Scalar } from "../contracts/evidence.ts";
+import type { FieldKind, Rule, Scalar, StageId, StageRule } from "../contracts/evidence.ts";
 
 export type Step =
   | { action: "goto"; path: string }
   | { action: "fill"; label: string; value: string }
   | { action: "click"; button: string };
 
-export interface Case { role: "working" | "failing"; label: string; inputs: Record<string, Scalar> }
+export interface Case { role: "working" | "failing"; label: string; inputs: Record<string, Scalar>; expected: Record<string, Scalar> }
 
 export interface Manifest {
   name: string;
@@ -21,7 +21,10 @@ export interface Manifest {
   database: { sql: string; param: string };
   link_field: string;
   kinds: Record<string, FieldKind>;
-  rule: Rule;
+  /** In data-flow order. */
+  stage_rules: StageRule[];
+  /** id of the stage rule shown for every run. It compares two stages. */
+  primary_rule: string;
   timeouts: { step_ms: number; database_wait_ms: number; settle_ms: number };
 }
 
@@ -29,8 +32,7 @@ const REQUIRED: [string, "string" | "number" | "list" | "object"][] = [
   ["name", "string"], ["app.start", "list"], ["app.ready_path", "string"], ["reset", "list"], ["builds", "list"], ["cases", "list"],
   ["flow", "list"], ["browser.outcome", "string"], ["browser.fields", "object"], ["api.method", "string"], ["api.path", "string"],
   ["api.fields", "list"], ["database.sql", "string"], ["database.param", "string"], ["link_field", "string"], ["kinds", "object"],
-  ["rule.id", "string"], ["rule.statement", "string"], ["rule.left.stage", "string"], ["rule.left.field", "string"],
-  ["rule.right.stage", "string"], ["rule.right.field", "string"],
+  ["stage_rules", "list"], ["primary_rule", "string"],
   ["timeouts.step_ms", "number"], ["timeouts.database_wait_ms", "number"], ["timeouts.settle_ms", "number"],
 ];
 
@@ -45,13 +47,34 @@ export function parseManifest(text: string): Manifest {
     if (!ok) throw new Error(`Manifest field "${path}" is missing or is not a ${type}`);
   }
   const manifest = data as Manifest;
-  for (const side of ["left", "right"] as const) {
-    if (!["browser", "api", "database"].includes(manifest.rule[side].stage)) throw new Error(`Manifest field "rule.${side}.stage" must be browser, api or database`);
-  }
   for (const role of ["working", "failing"]) {
     if (manifest.cases.filter((c) => c.role === role).length !== 1) throw new Error(`Manifest field "cases" needs exactly one ${role} case`);
   }
+  const STAGES: unknown[] = ["browser", "api", "database"];
+  const bad = (path: string, need: string) => new Error(`Manifest field "${path}" ${need}`);
+  manifest.stage_rules.forEach((rule, i) => {
+    const at = `stage_rules[${i}]`;
+    for (const key of ["id", "statement"] as const) if (typeof rule?.[key] !== "string" || !rule[key]) throw bad(`${at}.${key}`, "is missing");
+    for (const side of ["left", "right"] as const) {
+      const { source, field } = rule[side] ?? {};
+      if (!STAGES.includes(source) && !(side === "left" && source === "expected")) throw bad(`${at}.${side}.source`, `must be browser, api or database${side === "left" ? ", or expected" : ""}`);
+      if (typeof field !== "string" || !field) throw bad(`${at}.${side}.field`, "is missing");
+    }
+    if (rule.left.source === "expected") {
+      const lacking = manifest.cases.find((c) => c.expected?.[rule.left.field] === undefined);
+      if (lacking) throw bad(`expected.${rule.left.field}`, `is missing in the ${lacking.role} case, and rule "${rule.id}" uses it`);
+    }
+  });
+  if (new Set(manifest.stage_rules.map((r) => r.id)).size !== manifest.stage_rules.length) throw bad("stage_rules", "has a repeated id");
+  const primary = manifest.stage_rules.find((r) => r.id === manifest.primary_rule);
+  if (!primary || primary.left.source === "expected") throw bad("primary_rule", "must be the id of a stage rule that compares two stages");
+  for (const c of manifest.cases) c.expected ??= {};
   return manifest;
+}
+
+export function toRule(rules: StageRule[], id: string): Rule {
+  const { statement, left, right } = rules.find((r) => r.id === id)!;
+  return { id, statement, left: { stage: left.source as StageId, field: left.field }, right: { stage: right.source, field: right.field } };
 }
 
 export const hashManifest = (text: string) => createHash("sha256").update(text).digest("hex");

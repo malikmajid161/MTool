@@ -13,7 +13,7 @@ Base URL: `http://127.0.0.1:4317`. The server listens on this computer only. All
 
 Any route can answer `403 local_only` for a request from another website. `POST` answers `415 json_required` for another content type.
 
-Real example data for every state is in `contracts/examples/`. Screenshots for `violation.json` are the PNG files there.
+Real example data for every state is in `contracts/examples/`. `violation.json` is the same as `violation-database.json`. Screenshots for that check are the PNG files there.
 
 Rules for the client:
 - `POST` needs `Content-Type: application/json`.

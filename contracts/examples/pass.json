@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "check_id": "20261222192309-be4776",
+  "check_id": "20261222193153-6d407c",
   "build": "fixed",
   "status": "finished",
-  "started_at": "2026-12-22T19:23:09.273Z",
-  "finished_at": "2026-12-22T19:23:13.720Z",
-  "manifest_sha256": "7ab347800c4bc3ea04bd91dce15d533f5f8d4a23848c31fd46ce8aa43a5998b9",
+  "started_at": "2026-12-22T19:31:53.661Z",
+  "finished_at": "2026-12-22T19:31:58.384Z",
+  "manifest_sha256": "0e6b57992810059e90eb0ba063a3988d0b6cf2147e933afef60875cfe5046e76",
   "rule": {
     "id": "saved-equals-confirmed",
     "statement": "The total saved in the database equals the total confirmed by the API.",
@@ -18,8 +18,46 @@
       "field": "saved_total"
     }
   },
+  "stage_rules": [
+    {
+      "id": "api-correct",
+      "statement": "The API confirms the correct total for the order.",
+      "left": {
+        "source": "expected",
+        "field": "total"
+      },
+      "right": {
+        "source": "api",
+        "field": "confirmed_total"
+      }
+    },
+    {
+      "id": "saved-equals-confirmed",
+      "statement": "The total saved in the database equals the total confirmed by the API.",
+      "left": {
+        "source": "api",
+        "field": "confirmed_total"
+      },
+      "right": {
+        "source": "database",
+        "field": "saved_total"
+      }
+    },
+    {
+      "id": "shown-equals-confirmed",
+      "statement": "The total shown in the browser equals the total confirmed by the API.",
+      "left": {
+        "source": "api",
+        "field": "confirmed_total"
+      },
+      "right": {
+        "source": "browser",
+        "field": "displayed_total"
+      }
+    }
+  ],
   "verdict": "PASS",
-  "summary": "The rule held in all three runs.",
+  "summary": "Every rule held in all three runs.",
   "runs": [
     {
       "run_id": "working-1",
@@ -29,19 +67,22 @@
         "quantity": 1,
         "coupon": "SAVE10"
       },
+      "expected": {
+        "total": 450
+      },
       "browser": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:10.965Z",
+        "observed_at": "2026-12-22T19:31:55.598Z",
         "outcome": "Order placed",
         "fields": {
-          "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
           "displayed_total": "450.00"
         },
-        "screenshot": "/api/checks/20261222192309-be4776/screenshots/working-1"
+        "screenshot": "/api/checks/20261222193153-6d407c/screenshots/working-1"
       },
       "api": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:11.016Z",
+        "observed_at": "2026-12-22T19:31:55.666Z",
         "method": "POST",
         "path": "/api/orders",
         "status": 201,
@@ -50,11 +91,11 @@
           "coupon": "SAVE10"
         },
         "response_body": {
-          "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
           "confirmed_total": 450
         },
         "fields": {
-          "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
           "confirmed_total": 450
         }
       },
@@ -62,37 +103,37 @@
         "captured": true,
         "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
         "params": [
-          "68a4d426-c65d-45f3-b627-82a9039f105d"
+          "0c874460-27f1-49e5-b47e-94b219440792"
         ],
         "readings": [
           {
-            "observed_at": "2026-12-22T19:23:11.056Z",
+            "observed_at": "2026-12-22T19:31:55.699Z",
             "row": {
-              "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+              "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
               "quantity": 1,
               "coupon": "SAVE10",
               "saved_total": "450.00",
-              "created_at": "2026-12-22T19:23:10.922Z"
+              "created_at": "2026-12-22T19:31:55.566Z"
             }
           },
           {
-            "observed_at": "2026-12-22T19:23:11.561Z",
+            "observed_at": "2026-12-22T19:31:56.204Z",
             "row": {
-              "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+              "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
               "quantity": 1,
               "coupon": "SAVE10",
               "saved_total": "450.00",
-              "created_at": "2026-12-22T19:23:10.922Z"
+              "created_at": "2026-12-22T19:31:55.566Z"
             }
           }
         ],
         "changed_after_first_reading": false,
         "fields": {
-          "order_id": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
           "quantity": 1,
           "coupon": "SAVE10",
           "saved_total": "450.00",
-          "created_at": "2026-12-22T19:23:10.922Z"
+          "created_at": "2026-12-22T19:31:55.566Z"
         }
       },
       "links": [
@@ -100,26 +141,26 @@
           "from": "api",
           "to": "browser",
           "field": "order_id",
-          "value": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "value": "0c874460-27f1-49e5-b47e-94b219440792",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "database",
           "field": "order_id",
-          "value": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "value": "0c874460-27f1-49e5-b47e-94b219440792",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "logs",
           "field": "order_id",
-          "value": "68a4d426-c65d-45f3-b627-82a9039f105d",
+          "value": "0c874460-27f1-49e5-b47e-94b219440792",
           "basis": "exact"
         }
       ],
       "logs": [
-        "{\"event\":\"order_placed\",\"order_id\":\"68a4d426-c65d-45f3-b627-82a9039f105d\",\"quantity\":1,\"coupon\":\"SAVE10\",\"confirmed_total\":450}"
+        "{\"event\":\"order_placed\",\"order_id\":\"0c874460-27f1-49e5-b47e-94b219440792\",\"quantity\":1,\"coupon\":\"SAVE10\",\"confirmed_total\":450}"
       ],
       "rule": {
         "outcome": "held",
@@ -128,6 +169,41 @@
         "observed_at": null,
         "message": "api confirmed_total is 450; database saved_total is 450.00"
       },
+      "stage_results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": 450,
+          "observed_at": null,
+          "message": "expected total is 450; api confirmed_total is 450"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; database saved_total is 450.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; browser displayed_total is 450.00"
+        }
+      ],
       "problems": []
     },
     {
@@ -138,19 +214,22 @@
         "quantity": 1,
         "coupon": "SAVE10"
       },
+      "expected": {
+        "total": 450
+      },
       "browser": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:12.005Z",
+        "observed_at": "2026-12-22T19:31:56.613Z",
         "outcome": "Order placed",
         "fields": {
-          "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "displayed_total": "450.00"
         },
-        "screenshot": "/api/checks/20261222192309-be4776/screenshots/working-2"
+        "screenshot": "/api/checks/20261222193153-6d407c/screenshots/working-2"
       },
       "api": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:12.048Z",
+        "observed_at": "2026-12-22T19:31:56.650Z",
         "method": "POST",
         "path": "/api/orders",
         "status": 201,
@@ -159,11 +238,11 @@
           "coupon": "SAVE10"
         },
         "response_body": {
-          "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "confirmed_total": 450
         },
         "fields": {
-          "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "confirmed_total": 450
         }
       },
@@ -171,37 +250,37 @@
         "captured": true,
         "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
         "params": [
-          "ba22a8cf-5d69-477a-abb7-8c1789308d21"
+          "5c7b7ff1-9554-4439-8d78-9b6472585ee6"
         ],
         "readings": [
           {
-            "observed_at": "2026-12-22T19:23:12.074Z",
+            "observed_at": "2026-12-22T19:31:56.672Z",
             "row": {
-              "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+              "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
               "quantity": 1,
               "coupon": "SAVE10",
               "saved_total": "450.00",
-              "created_at": "2026-12-22T19:23:11.958Z"
+              "created_at": "2026-12-22T19:31:56.577Z"
             }
           },
           {
-            "observed_at": "2026-12-22T19:23:12.576Z",
+            "observed_at": "2026-12-22T19:31:57.176Z",
             "row": {
-              "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+              "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
               "quantity": 1,
               "coupon": "SAVE10",
               "saved_total": "450.00",
-              "created_at": "2026-12-22T19:23:11.958Z"
+              "created_at": "2026-12-22T19:31:56.577Z"
             }
           }
         ],
         "changed_after_first_reading": false,
         "fields": {
-          "order_id": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "quantity": 1,
           "coupon": "SAVE10",
           "saved_total": "450.00",
-          "created_at": "2026-12-22T19:23:11.958Z"
+          "created_at": "2026-12-22T19:31:56.577Z"
         }
       },
       "links": [
@@ -209,26 +288,26 @@
           "from": "api",
           "to": "browser",
           "field": "order_id",
-          "value": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "value": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "database",
           "field": "order_id",
-          "value": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "value": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "logs",
           "field": "order_id",
-          "value": "ba22a8cf-5d69-477a-abb7-8c1789308d21",
+          "value": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "basis": "exact"
         }
       ],
       "logs": [
-        "{\"event\":\"order_placed\",\"order_id\":\"ba22a8cf-5d69-477a-abb7-8c1789308d21\",\"quantity\":1,\"coupon\":\"SAVE10\",\"confirmed_total\":450}"
+        "{\"event\":\"order_placed\",\"order_id\":\"5c7b7ff1-9554-4439-8d78-9b6472585ee6\",\"quantity\":1,\"coupon\":\"SAVE10\",\"confirmed_total\":450}"
       ],
       "rule": {
         "outcome": "held",
@@ -237,6 +316,41 @@
         "observed_at": null,
         "message": "api confirmed_total is 450; database saved_total is 450.00"
       },
+      "stage_results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": 450,
+          "observed_at": null,
+          "message": "expected total is 450; api confirmed_total is 450"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; database saved_total is 450.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; browser displayed_total is 450.00"
+        }
+      ],
       "problems": []
     },
     {
@@ -247,19 +361,22 @@
         "quantity": 2,
         "coupon": "SAVE10"
       },
+      "expected": {
+        "total": 900
+      },
       "browser": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:12.922Z",
+        "observed_at": "2026-12-22T19:31:57.550Z",
         "outcome": "Order placed",
         "fields": {
-          "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "displayed_total": "900.00"
         },
-        "screenshot": "/api/checks/20261222192309-be4776/screenshots/failing"
+        "screenshot": "/api/checks/20261222193153-6d407c/screenshots/failing"
       },
       "api": {
         "captured": true,
-        "observed_at": "2026-12-22T19:23:12.984Z",
+        "observed_at": "2026-12-22T19:31:57.603Z",
         "method": "POST",
         "path": "/api/orders",
         "status": 201,
@@ -268,11 +385,11 @@
           "coupon": "SAVE10"
         },
         "response_body": {
-          "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "confirmed_total": 900
         },
         "fields": {
-          "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "confirmed_total": 900
         }
       },
@@ -280,37 +397,37 @@
         "captured": true,
         "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
         "params": [
-          "1cb79d9a-de18-4965-affb-b58a1845d083"
+          "d8e8e384-f90d-4d7e-842f-984462edce70"
         ],
         "readings": [
           {
-            "observed_at": "2026-12-22T19:23:13.002Z",
+            "observed_at": "2026-12-22T19:31:57.624Z",
             "row": {
-              "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+              "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
               "quantity": 2,
               "coupon": "SAVE10",
               "saved_total": "900.00",
-              "created_at": "2026-12-22T19:23:12.892Z"
+              "created_at": "2026-12-22T19:31:57.524Z"
             }
           },
           {
-            "observed_at": "2026-12-22T19:23:13.505Z",
+            "observed_at": "2026-12-22T19:31:58.128Z",
             "row": {
-              "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+              "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
               "quantity": 2,
               "coupon": "SAVE10",
               "saved_total": "900.00",
-              "created_at": "2026-12-22T19:23:12.892Z"
+              "created_at": "2026-12-22T19:31:57.524Z"
             }
           }
         ],
         "changed_after_first_reading": false,
         "fields": {
-          "order_id": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "quantity": 2,
           "coupon": "SAVE10",
           "saved_total": "900.00",
-          "created_at": "2026-12-22T19:23:12.892Z"
+          "created_at": "2026-12-22T19:31:57.524Z"
         }
       },
       "links": [
@@ -318,26 +435,26 @@
           "from": "api",
           "to": "browser",
           "field": "order_id",
-          "value": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "value": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "database",
           "field": "order_id",
-          "value": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "value": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "basis": "exact"
         },
         {
           "from": "api",
           "to": "logs",
           "field": "order_id",
-          "value": "1cb79d9a-de18-4965-affb-b58a1845d083",
+          "value": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "basis": "exact"
         }
       ],
       "logs": [
-        "{\"event\":\"order_placed\",\"order_id\":\"1cb79d9a-de18-4965-affb-b58a1845d083\",\"quantity\":2,\"coupon\":\"SAVE10\",\"confirmed_total\":900}"
+        "{\"event\":\"order_placed\",\"order_id\":\"d8e8e384-f90d-4d7e-842f-984462edce70\",\"quantity\":2,\"coupon\":\"SAVE10\",\"confirmed_total\":900}"
       ],
       "rule": {
         "outcome": "held",
@@ -346,6 +463,41 @@
         "observed_at": null,
         "message": "api confirmed_total is 900; database saved_total is 900.00"
       },
+      "stage_results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 900,
+          "right": 900,
+          "observed_at": null,
+          "message": "expected total is 900; api confirmed_total is 900"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 900,
+          "right": "900.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 900; database saved_total is 900.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 900,
+          "right": "900.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 900; browser displayed_total is 900.00"
+        }
+      ],
       "problems": []
     }
   ],
@@ -463,9 +615,9 @@
       "field": "created_at",
       "kind": "time",
       "values": {
-        "working-1": "2026-12-22T19:23:10.922Z",
-        "working-2": "2026-12-22T19:23:11.958Z",
-        "failing": "2026-12-22T19:23:12.892Z"
+        "working-1": "2026-12-22T19:31:55.566Z",
+        "working-2": "2026-12-22T19:31:56.577Z",
+        "failing": "2026-12-22T19:31:57.524Z"
       },
       "varies_between_working_runs": true,
       "differs_in_failing_case": true

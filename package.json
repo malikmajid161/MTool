@@ -12,7 +12,8 @@
     "acceptance": "node --disable-warning=ExperimentalWarning src/cli.ts acceptance",
     "serve": "node --disable-warning=ExperimentalWarning src/cli.ts serve",
     "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "node --disable-warning=ExperimentalWarning src/cli.ts check"
   },
   "dependencies": {
     "embedded-postgres": "19.0.0-beta.20",

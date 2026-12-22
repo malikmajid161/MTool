@@ -71,6 +71,7 @@ export interface CaptureOptions {
 export async function captureRun(o: CaptureOptions): Promise<Run> {
   const { env, manifest, testCase } = o;
   const run = emptyRun(o.runId, testCase.role, testCase.label, testCase.inputs);
+  run.expected = testCase.expected;
   run.database.sql = manifest.database.sql;
   o.onStep("Resetting the test database");
   await env.reset();

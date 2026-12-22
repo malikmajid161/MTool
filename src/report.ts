@@ -1,20 +1,23 @@
 import type { Check, Run, Scalar } from "../contracts/evidence.ts";
 
 const TITLES = {
-  PASS: "Rule held in all three runs", VIOLATION: "Rule broken", UNSTABLE: "Working case is not stable",
-  BASELINE_FAILED: "Working case already breaks the rule", INCONCLUSIVE: "Not enough evidence",
+  PASS: "Every rule held in all three runs", VIOLATION: "Rule broken", UNSTABLE: "Working case is not stable",
+  BASELINE_FAILED: "Working case already breaks a rule", INCONCLUSIVE: "Not enough evidence",
 } as const;
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "missing" : String(v));
 const cell = (v: Scalar | undefined) => text(v).replace(/\|/g, "\\|").replace(/\s+/g, " ");
-const ruleWord = { held: "held", violated: "BROKEN", not_evaluated: "not checked" } as const;
+const firstBroken = (r: Run) => {
+  const first = r.stage_results.find((x) => x.outcome !== "held");
+  return !first ? "all held" : first.outcome === "violated" ? `BROKEN at ${first.observed_at}` : "not enough evidence";
+};
 const left = (c: Check) => `${c.rule.left.stage} ${c.rule.left.field}`;
 const right = (c: Check) => `${c.rule.right.stage} ${c.rule.right.field}`;
 const linkText = (r: Run) => r.links.map((l) => `${l.from} to ${l.to}: ${l.field} ${l.basis === "exact" ? "matches exactly" : l.basis === "missing" ? "missing" : "DIFFERS"}`).join("; ");
 
 function rows(check: Check): string[][] {
   return [
-    ["Run", "Input", "Browser", "Shown total", left(check), right(check), "Rule"],
-    ...check.runs.map((r) => [r.run_id, r.label, text(r.browser.outcome), text(r.browser.fields.displayed_total), text(r.rule.left), text(r.rule.right), ruleWord[r.rule.outcome]]),
+    ["Run", "Input", "Browser", "Expected", left(check), right(check), "Shown total", "Rules"],
+    ...check.runs.map((r) => [r.run_id, r.label, text(r.browser.outcome), text(r.expected.total), text(r.rule.left), text(r.rule.right), text(r.browser.fields.displayed_total), firstBroken(r)]),
   ];
 }
 
@@ -27,7 +30,7 @@ export function terminalReport(check: Check, folder: string): string {
   const out = [`${check.verdict}: ${TITLES[check.verdict!]} (${check.build})`, check.summary, "", ...lines];
   const broken = check.runs.find((r) => r.run_id === check.violation?.run_id);
   if (broken) {
-    out.push("", `API response  ${JSON.stringify(broken.api.response_body)}`, `Saved row     ${JSON.stringify(broken.database.readings.at(-1)?.row)}`, `Joined by     ${linkText(broken)}`, check.violation!.limit);
+    out.push("", `Compared      ${check.violation!.left_label} ${text(check.violation!.left)}, ${check.violation!.right_label} ${text(check.violation!.right)}`, `API response  ${JSON.stringify(broken.api.response_body)}`, `Saved row     ${JSON.stringify(broken.database.readings.at(-1)?.row)}`, `Joined by     ${linkText(broken)}`, check.violation!.limit);
   }
   return [...out, "", `Full evidence: ${folder}`].join("\n");
 }
@@ -35,10 +38,11 @@ export function terminalReport(check: Check, folder: string): string {
 const block = (language: string, value: string) => ["```" + language, value, "```", ""];
 
 export function markdownReport(check: Check): string {
-  const out = [`# ${check.verdict}: ${TITLES[check.verdict!]}`, "", check.summary, "", `Rule: ${check.rule.statement}`, "", `Build: ${check.build}. Started: ${check.started_at}.`, ""];
+  const out = [`# ${check.verdict}: ${TITLES[check.verdict!]}`, "", check.summary, "", ...(check.violation ? [`Broken rule: ${check.violation.statement}`, ""] : []), `Build: ${check.build}. Started: ${check.started_at}.`, ""];
   const broken = check.runs.find((r) => r.run_id === check.violation?.run_id);
   if (broken) {
-    out.push(`## Evidence: ${broken.label}`, "", `${broken.api.method} ${broken.api.path} answered ${broken.api.status}:`, "", ...block("json", JSON.stringify(broken.api.response_body, null, 2)),
+    out.push(`## Evidence: ${broken.label}`, "", "| Rule, in data-flow order | Compared | Result |", "| --- | --- | --- |",
+      ...broken.stage_results.map((r) => `| ${r.statement} | ${r.left_label} ${cell(r.left)}, ${r.right_label} ${cell(r.right)} | ${r.outcome === "held" ? "held" : r.outcome === "violated" ? "BROKEN" : "not checked"} |`), "", `${broken.api.method} ${broken.api.path} answered ${broken.api.status}:`, "", ...block("json", JSON.stringify(broken.api.response_body, null, 2)),
       `Query with ${JSON.stringify(broken.database.params)}:`, "", ...block("sql", broken.database.sql), "Returned row:", "", ...block("json", JSON.stringify(broken.database.readings.at(-1)?.row, null, 2)),
       `Why these belong together: ${linkText(broken)}.`, "", check.violation!.limit, "");
   }
