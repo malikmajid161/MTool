@@ -1,3 +1,4 @@
+import { Globe } from './Globe';
 import { Landing } from './Landing';
 import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
@@ -138,16 +139,19 @@ export function Site({ id = '' }: { id?: string }) {
         </>
       ) : (
         <>
-          <h1>Check a website</h1>
-          <p>Mtool follows links on this site. It only submits forms when you add a flow.</p>
           <div className="configure">
+            <header>
+              <Globe />
+              <h1>Check a website</h1>
+              <p>
+                Find broken links, page errors and accessibility issues.
+                <br /> See how pages load and look on mobile.
+              </p>
+            </header>
             <SiteForm start={start} busy={busy} />
-            <aside>
-              <div className="devices" role="img" aria-label="Desktop and mobile browser scan" />
-              <h2>What gets checked</h2>
-              <p>Broken links, page errors, accessibility, mobile layout and loading speed.</p>
-              <p>To test a specific interaction, add a flow.</p>
-            </aside>
+            <p className="scope-note">
+              Mtool follows links on this site. Forms are only submitted by flows you add.
+            </p>
           </div>
         </>
       )}

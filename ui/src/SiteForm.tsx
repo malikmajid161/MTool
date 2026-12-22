@@ -43,171 +43,184 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
         );
       }}
     >
-      <div className="inputs">
+      <div className="address-entry">
         <label>
-          Website address
+          <span className="sr-only">Website address</span>
           <input
             required
             maxLength={2000}
             name="url"
             type="text"
             inputMode="url"
-            placeholder="https://example.com"
+            placeholder="Enter a website URL"
+            autoCapitalize="none"
+            spellCheck={false}
           />
         </label>
+      </div>
+      <div className="consent">
+        {' '}
+        <label>
+          <input required name="allowed" type="checkbox" />I own this site or have permission to test it
+        </label>
+        {issue && <p role="alert">{issue}</p>}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Starting…' : 'Start check'}
+        </button>
+      </div>
+      <div className="scope">
         <label>
           Pages to check
           <input required name="pages" type="number" min="1" max="50" defaultValue="10" />
         </label>
-      </div>
-      <details>
-        <summary>Optional flows ({flows.length})</summary>
-        <p>Flows can submit forms and change data. Mark sensitive values as secret before typing.</p>
-        {flows.map((flow) => (
-          <fieldset key={flow.id}>
-            <legend>Flow {flows.indexOf(flow) + 1}</legend>
-            <label>
-              Flow name
-              <input
-                id={flow.id}
-                maxLength={100}
-                required
-                value={flow.name}
-                onChange={(e) => edit(flow, { name: e.target.value })}
-              />
-            </label>
-            {flow.steps.map((s, i) => {
-              const update = (patch: Partial<SiteStep>) =>
-                edit(flow, { steps: flow.steps.map((item) => (item === s ? { ...item, ...patch } : item)) });
-              function move(to: number) {
-                const steps = flow.steps.slice();
-                steps.splice(i, 1);
-                steps.splice(to, 0, s);
-                focus.current = s.id;
-                edit(flow, { steps });
-              }
-              return (
-                <fieldset key={s.id}>
-                  <legend>Step {i + 1}</legend>
-                  <div className="inputs">
-                    <label>
-                      Action
-                      <select
-                        id={s.id}
-                        value={s.action}
-                        onChange={(e) =>
-                          update({
-                            action: e.target.value as SiteStep['action'],
-                            target: '',
-                            value: e.target.value === 'fill' ? '' : undefined,
-                            secret: undefined,
-                          })
-                        }
+        <details>
+          <summary>Optional flows ({flows.length})</summary>
+          <p>Flows can submit forms and change data. Mark sensitive values as secret before typing.</p>
+          {flows.map((flow) => (
+            <fieldset key={flow.id}>
+              <legend>Flow {flows.indexOf(flow) + 1}</legend>
+              <label>
+                Flow name
+                <input
+                  id={flow.id}
+                  maxLength={100}
+                  required
+                  value={flow.name}
+                  onChange={(e) => edit(flow, { name: e.target.value })}
+                />
+              </label>
+              {flow.steps.map((s, i) => {
+                const update = (patch: Partial<SiteStep>) =>
+                  edit(flow, {
+                    steps: flow.steps.map((item) => (item === s ? { ...item, ...patch } : item)),
+                  });
+                function move(to: number) {
+                  const steps = flow.steps.slice();
+                  steps.splice(i, 1);
+                  steps.splice(to, 0, s);
+                  focus.current = s.id;
+                  edit(flow, { steps });
+                }
+                return (
+                  <fieldset key={s.id}>
+                    <legend>Step {i + 1}</legend>
+                    <div className="inputs">
+                      <label>
+                        Action
+                        <select
+                          id={s.id}
+                          value={s.action}
+                          onChange={(e) =>
+                            update({
+                              action: e.target.value as SiteStep['action'],
+                              target: '',
+                              value: e.target.value === 'fill' ? '' : undefined,
+                              secret: undefined,
+                            })
+                          }
+                        >
+                          {Object.entries(actions).map(([k, [name]]) => (
+                            <option key={k} value={k}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        {actions[s.action][1]}
+                        <input
+                          required
+                          maxLength={2000}
+                          value={s.target}
+                          onChange={(e) => update({ target: e.target.value })}
+                        />
+                      </label>
+                      {s.action === 'fill' && (
+                        <>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={!!s.secret}
+                              onChange={(e) => update({ secret: e.target.checked, value: '' })}
+                            />
+                            Secret
+                          </label>
+                          <label>
+                            Value
+                            <input
+                              autoComplete="off"
+                              type={s.secret ? 'password' : 'text'}
+                              value={s.value ?? ''}
+                              onChange={(e) => update({ value: e.target.value })}
+                            />
+                          </label>
+                        </>
+                      )}
+                    </div>
+                    <div className="inputs">
+                      <button type="button" disabled={!i} onClick={() => move(i - 1)}>
+                        Move up
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === flow.steps.length - 1}
+                        onClick={() => move(i + 1)}
                       >
-                        {Object.entries(actions).map(([k, [name]]) => (
-                          <option key={k} value={k}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {actions[s.action][1]}
-                      <input
-                        required
-                        maxLength={2000}
-                        value={s.target}
-                        onChange={(e) => update({ target: e.target.value })}
-                      />
-                    </label>
-                    {s.action === 'fill' && (
-                      <>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={!!s.secret}
-                            onChange={(e) => update({ secret: e.target.checked, value: '' })}
-                          />
-                          Secret
-                        </label>
-                        <label>
-                          Value
-                          <input
-                            autoComplete="off"
-                            type={s.secret ? 'password' : 'text'}
-                            value={s.value ?? ''}
-                            onChange={(e) => update({ value: e.target.value })}
-                          />
-                        </label>
-                      </>
-                    )}
-                  </div>
-                  <div className="inputs">
-                    <button type="button" disabled={!i} onClick={() => move(i - 1)}>
-                      Move up
-                    </button>
-                    <button type="button" disabled={i === flow.steps.length - 1} onClick={() => move(i + 1)}>
-                      Move down
-                    </button>
-                    <button
-                      type="button"
-                      disabled={flow.steps.length === 1}
-                      onClick={() => {
-                        focus.current = (flow.steps[i + 1] ?? flow.steps[i - 1]).id;
-                        edit(flow, { steps: flow.steps.filter((item) => item !== s) });
-                      }}
-                    >
-                      Remove step
-                    </button>
-                  </div>
-                </fieldset>
-              );
-            })}
-            <div className="inputs">
-              <button
-                type="button"
-                disabled={flow.steps.length >= 50}
-                onClick={() => {
-                  const next = step();
-                  focus.current = next.id;
-                  edit(flow, { steps: [...flow.steps, next] });
-                }}
-              >
-                Add step
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const index = flows.indexOf(flow);
-                  focus.current = (flows[index + 1] ?? flows[index - 1])?.id ?? 'add-flow';
-                  setFlows(flows.filter((f) => f !== flow));
-                }}
-              >
-                Remove flow
-              </button>
-            </div>
-          </fieldset>
-        ))}
-        <button
-          type="button"
-          id="add-flow"
-          disabled={flows.length >= 10}
-          onClick={() => {
-            const id = crypto.randomUUID();
-            focus.current = id;
-            setFlows([...flows, { id, name: '', steps: [step()] }]);
-          }}
-        >
-          Add flow
-        </button>
-      </details>
-      <label>
-        <input required name="allowed" type="checkbox" />I own this site or have permission to test it
-      </label>
-      {issue && <p role="alert">{issue}</p>}
-      <button className="primary" disabled={busy}>
-        {busy ? 'Starting…' : 'Start check'}
-      </button>
+                        Move down
+                      </button>
+                      <button
+                        type="button"
+                        disabled={flow.steps.length === 1}
+                        onClick={() => {
+                          focus.current = (flow.steps[i + 1] ?? flow.steps[i - 1]).id;
+                          edit(flow, { steps: flow.steps.filter((item) => item !== s) });
+                        }}
+                      >
+                        Remove step
+                      </button>
+                    </div>
+                  </fieldset>
+                );
+              })}
+              <div className="inputs">
+                <button
+                  type="button"
+                  disabled={flow.steps.length >= 50}
+                  onClick={() => {
+                    const next = step();
+                    focus.current = next.id;
+                    edit(flow, { steps: [...flow.steps, next] });
+                  }}
+                >
+                  Add step
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const index = flows.indexOf(flow);
+                    focus.current = (flows[index + 1] ?? flows[index - 1])?.id ?? 'add-flow';
+                    setFlows(flows.filter((f) => f !== flow));
+                  }}
+                >
+                  Remove flow
+                </button>
+              </div>
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            id="add-flow"
+            disabled={flows.length >= 10}
+            onClick={() => {
+              const id = crypto.randomUUID();
+              focus.current = id;
+              setFlows([...flows, { id, name: '', steps: [step()] }]);
+            }}
+          >
+            Add flow
+          </button>
+        </details>
+      </div>{' '}
     </form>
   );
 }

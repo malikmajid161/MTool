@@ -41,3 +41,13 @@ it('keeps focus with the edited flow and step', () => {
   fireEvent.click(screen.getByText('Remove flow'));
   expect(add).toHaveFocus();
 });
+it('keeps permission and start ahead of optional settings', () => {
+  render(<Site />);
+  const start = screen.getByText('Start check');
+  expect(
+    screen.getByText(/I own/).compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    start.compareDocumentPosition(screen.getByText(/Optional flows/)) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
