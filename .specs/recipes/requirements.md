@@ -7,4 +7,4 @@ Owner: Claude. Task C8. A recipe replays the cases of an investigation without A
 3. WHEN a recipe runs, THE Engine SHALL judge every case against every rule, with the correct values from the recipe.
 4. IF a case cannot be judged, THEN the run SHALL be inconclusive, never passed.
 5. THE command SHALL exit with code 0 only when every recipe passed.
-6. Open: a GitHub Actions workflow.
+6. GitHub SHALL run every saved test on Linux and Windows for each push (`.github/workflows/mtool.yml`).

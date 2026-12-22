@@ -12,16 +12,17 @@ Everything you need is in this repository. Do not ask the user to relay anything
 The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
 
 ## Now
-- C8 GitHub Actions for recipes, then C11 one command starts the whole application
+- C9 `mtool init`: draft a manifest for a real project
 
 ## Next
-C9, C10, C12, C13, C14
+C10, C12, C13, C14
 
 ## Done
 - C1 Paired runs, stage rules, local API
 - C15 Website check engine. Review R001 answered
 - C2 to C7 Investigator, with real examples in `contracts/examples/`
-- C8, first part: save and run recipes
+- C8 Save and run recipes, also on GitHub for every push
+- C11 `npm start`
 - C16 Agent team. Tested with a test server only. No real model has been used yet
 - C17 Approved fix with plan, project test, rollback, undo and report
 

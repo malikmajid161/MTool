@@ -9,12 +9,14 @@ Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai.
 Chahiye: Node.js 22.18 ya naya, aur Chrome ya Edge. PostgreSQL install karne ki zaroorat nahi.
 
 ```sh
-npm install
-npm run acceptance
+npm start
 ```
+
+Yeh ek command packages install karti hai, interface banati hai, Mtool chalati hai aur browser khol deti hai. Dobara chalayein to sirf wahi karti hai jo badla ho. Rokne ke liye `Ctrl+C`.
 
 | Command | Kaam |
 | --- | --- |
+| `npm start` | Poori application |
 | `npm run acceptance` | Chaar builds check karta hai. Har bug apni sahi jagah par mile aur fixed pass ho to exit code 0 |
 | `npm run check -- buggy-api` | Ek build: `buggy`, `buggy-api`, `buggy-screen` ya `fixed`. Bug mile to exit code 1 |
 | `npm run check:buggy` | Sirf buggy build. Exit code 1 aana sahi hai |
