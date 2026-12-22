@@ -157,3 +157,23 @@ Two findings shape this project:
   2. **Keep one rule** - Pros: simplest | Cons: can blame a correct database
 - **Decision:** Option 1. This extends ADR-006: every rule still applies to every run, and raw differences stay separate.
 - **Consequences:** The contract gains fields and loses none.
+
+## ADR-015: Standing approval and self-coordinating agents
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user asked for one `AGENTS.md` that splits the work, with no prompts relayed between agents, and for both agents to continue until the project is complete or a limit is reached.
+- **Options Considered:**
+  1. **Shared roadmap and one status file per agent** - Pros: no edit conflicts, either agent can resume | Cons: agents must read each other's status
+  2. **User relays prompts** - Pros: user sees every step | Cons: slow, rejected by the user
+- **Decision:** Option 1. The skill's approval gates are granted in advance. Specs are still written and stay open for review.
+- **Consequences:** Money, keys, deletions, visibility and publishing still need the user. Pushing tested work to `origin` is approved, which replaces the last line of ADR-010.
+
+## ADR-016: Website check without setup
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user asked to test any website of their own from its address.
+- **Options Considered:**
+  1. **Browser visit with grouped, proven findings** - Pros: works on any site, no source needed | Cons: cannot see the database or the cause in code
+  2. **Require a manifest** - Pros: deeper evidence | Cons: not usable for a quick check
+- **Decision:** Option 1, using `playwright-core` and `axe-core`. It visits by address and never submits forms by itself.
+- **Consequences:** A finding on a site can lead to a full investigation only when the project is on this computer.
