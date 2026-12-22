@@ -2,7 +2,7 @@
 
 Mtool ek sawal ka jawab deta hai: **"Quantity 1 sahi save hoti hai. Quantity 2 par sab se pehle kahan toot-ta hai?"**
 
-Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai. Phir browser, API aur PostgreSQL ka saboot order ID se jor kar ek hi rule lagata hai. Is mein AI nahi hai.
+Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai. Phir browser, API aur PostgreSQL ka saboot order ID se jor kar rules ki ek zanjeer lagata hai, aur batata hai ke pehli ghalti API, database ya browser mein nazar aayi. Is mein AI nahi hai.
 
 ## Chalana
 
@@ -15,7 +15,8 @@ npm run acceptance
 
 | Command | Kaam |
 | --- | --- |
-| `npm run acceptance` | Dono builds check karta hai. Buggy fail aur fixed pass ho to exit code 0 |
+| `npm run acceptance` | Chaar builds check karta hai. Har bug apni sahi jagah par mile aur fixed pass ho to exit code 0 |
+| `npm run check -- buggy-api` | Ek build: `buggy`, `buggy-api`, `buggy-screen` ya `fixed`. Bug mile to exit code 1 |
 | `npm run check:buggy` | Sirf buggy build. Exit code 1 aana sahi hai |
 | `npm run check:fixed` | Sirf fixed build. Exit code 0 |
 | `npm run serve` | UI ke liye local API, `http://127.0.0.1:4317` |
@@ -29,6 +30,7 @@ Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE
 ## Hadein
 
 - Report batati hai ke farq **kahan nazar aaya**, kis code ne kiya yeh nahi.
+- Sahi total manifest mein developer likhta hai. Woh ghalat ho to verdict bhi ghalat hoga.
 - Abhi sirf demo shop par test hua hai. Doosri app ke liye `mtool.manifest.json` haath se likhna hoga.
 - PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database se connection ka raasta nahi hai.
 

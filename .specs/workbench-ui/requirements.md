@@ -25,7 +25,7 @@ This spec covers the local web interface for paired-run checks. It reads the API
 
 #### Acceptance Criteria
 1.1. WHEN a finished check opens, THE Workbench SHALL show the verdict, the `summary` text and the Rule statement above the Comparison_Sheet.
-1.2. WHEN a violation exists, THE Workbench SHALL show both compared values at 32px with the broken Joint between the two values.
+1.2. WHEN a violation exists, THE Workbench SHALL show `violation.left` and `violation.right` at 32px, named by `violation.left_label` and `violation.right_label`, with the broken Joint between the two values.
 1.3. WHEN a violation exists, THE Workbench SHALL show the `violation.limit` text next to the verdict.
 1.4. THE Workbench SHALL show 1.1 to 1.3 without scrolling in a 1280 by 720 window.
 
@@ -35,6 +35,7 @@ This spec covers the local web interface for paired-run checks. It reads the API
 #### Acceptance Criteria
 2.1. THE Comparison_Sheet SHALL show the working runs first, the failing case last, and the inputs of each Run.
 2.2. THE Comparison_Sheet SHALL show each Run's browser outcome, compared values and Joint.
+2.2a. THE Comparison_Sheet SHALL mark the stage in `violation.observed_at` as the first broken stage, and SHALL show every entry of `stage_results` for the selected Run in the given order.
 2.3. WHERE a field has `varies_between_working_runs`, THE Workbench SHALL show the field with the word "varies".
 2.4. THE Workbench SHALL show `first_raw_difference` separately from the violation, with the text "Expected to differ: the inputs are different".
 2.5. THE Workbench SHALL show identity labels such as `order_1` in the Comparison_Sheet and the raw ID in the Evidence_Drawer.

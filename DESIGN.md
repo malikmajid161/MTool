@@ -4,7 +4,7 @@ Mtool is a measuring instrument, not a dashboard. A developer opens it with one 
 
 ## 1. The signature: the joint
 
-The three stages sit in reading order: **Browser, API, Database**. A connector, the **joint**, runs between the two values that the rule compares.
+The three stages sit in reading order: **Browser, API, Database**. A connector, the **joint**, runs between the two values that a rule compares. The headline joint uses `violation.left` and `violation.right`; the left value can also be the expected value from the manifest.
 
 - Rule held: one unbroken 2px line in `pass`, with an equals sign at its midpoint.
 - Rule violated: the line stops, leaves a 10px gap, and continues offset 6px lower in `violation`, with a not-equals sign in the gap.
@@ -56,7 +56,7 @@ All text pairs above meet 4.5:1 and `control` meets 3:1 on `bg` and `surface`. F
 
 ## 6. Words
 
-- Verdicts: PASS "Rule held in all three runs". VIOLATION "Rule broken, first seen at Database". UNSTABLE "Working case is not stable". BASELINE_FAILED "Working case already breaks the rule". INCONCLUSIVE "Not enough evidence".
+- Verdicts: PASS "Every rule held in all three runs". VIOLATION "Rule broken, first seen at" plus the stage. UNSTABLE "Working case is not stable". BASELINE_FAILED "Working case already breaks a rule". INCONCLUSIVE "Not enough evidence".
 - Say "first seen at", never "caused by". The backend observes a stage; it does not know the cause.
 - Buttons name the action: "Run check", "Open evidence", "Copy SQL". Copying confirms with "Copied".
 - Errors say what happened and what to do next. Show backend messages as written.
