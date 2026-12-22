@@ -35,10 +35,24 @@ export function EvidenceDrawer({ selection, onClose }: { selection: Selection; o
         {stage === 'database' && <><Raw title="SQL" value={run.database.sql} copy="Copy SQL" /><Raw title="Parameters" value={run.database.params} />
           {run.database.changed_after_first_reading && <p className="changed-notice">Changed after first reading. Changed values are marked below.</p>}
           {run.database.readings.length === 0 && <p>No database readings were captured.</p>}
-          {run.database.readings.map((reading, index) => <section className="reading" key={`${reading.observed_at}-${index}`}><h3>Reading at <time>{reading.observed_at}</time></h3>{reading.row ? <dl className="reading-fields">{Object.entries(reading.row).map(([key, value]) => {
-            const changed = run.database.changed_after_first_reading && index > 0 && value !== run.database.readings[index - 1].row?.[key];
-            return <div key={key} className={changed ? 'changed' : ''}><dt>{key}{changed && <span> · changed</span>}</dt><dd>{display(value)}</dd></div>;
-          })}</dl> : <p>No row exists</p>}</section>)}
+          {run.database.readings.map((reading, index) => {
+            const changedFields = run.database.changed_fields ?? [];
+            const fields = [...new Set([...Object.keys(reading.row ?? {}), ...changedFields])];
+            const isFinalReading = index > 0 && index === run.database.readings.length - 1;
+            return <section className="reading" key={`${reading.observed_at}-${index}`}>
+              <h3>Reading at <time>{reading.observed_at}</time></h3>
+              {!reading.row && <p>No row exists</p>}
+              {fields.length > 0 && <dl className="reading-fields">
+                {fields.map(field => {
+                  const changed = isFinalReading && changedFields.includes(field);
+                  return <div key={field} className={changed ? 'changed' : ''}>
+                    <dt>{field}{changed && <span> · changed</span>}</dt>
+                    <dd>{display(reading.row?.[field])}</dd>
+                  </div>;
+                })}
+              </dl>}
+            </section>;
+          })}
         </>}
         <section className="evidence-section"><h3>Raw order ID</h3><p className="mono">{display(rawId)}</p>{rawId != null && <CopyButton label="Copy raw ID" text={String(rawId)} />}</section>
         <section className="evidence-section"><h3>Evidence links</h3>{run.links.length ? <ul className="links-list">{run.links.map((link, index) => <li key={index}><span>{link.from} → {link.to}</span><p><code>{link.field}</code> {link.basis === 'exact' ? 'matches exactly' : link.basis === 'missing' ? 'is missing on one side' : 'does not match'}</p><code>{display(link.value)}</code></li>)}</ul> : <p>No evidence links were captured.</p>}</section>
