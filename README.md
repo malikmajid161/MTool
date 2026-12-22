@@ -19,6 +19,7 @@ npm run acceptance
 | `npm run check -- buggy-api` | Ek build: `buggy`, `buggy-api`, `buggy-screen` ya `fixed`. Bug mile to exit code 1 |
 | `npm run check:buggy` | Sirf buggy build. Exit code 1 aana sahi hai |
 | `npm run check:fixed` | Sirf fixed build. Exit code 0 |
+| `npm run site -- https://apni-site.com --i-own-this-site` | Apni website test karta hai: links, errors, accessibility, mobile, speed |
 | `npm run serve` | UI ke liye local API, `http://127.0.0.1:4317` |
 | `npm test` | Unit aur server tests |
 | `npm run typecheck` | TypeScript check |

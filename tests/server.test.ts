@@ -11,13 +11,18 @@ let url: string, close: () => Promise<void>, output: string;
 let finish: () => void = () => {};
 before(async () => {
   output = await mkdtemp(join(tmpdir(), "mtool-test-"));
-  ({ url, close } = await startServer(0, async (check, _manifest, onProgress) => {
+  ({ url, close } = await startServer(0, { output, siteRunner: async (check, _request, _output, onEvent) => {
+    await new Promise<void>((r) => (finish = r));
+    Object.assign(check, { status: "finished", summary: "site done" });
+    onEvent?.({ type: "done", step: "site done", pages_done: 1, pages_found: 1, at: "t" });
+    return check;
+  }, checkRunner: async (check, _manifest, onProgress) => {
     onProgress?.({ type: "progress", run_id: null, step: "Working", at: "t" });
     await new Promise<void>((r) => (finish = r));
     Object.assign(check, { status: "finished", verdict: "PASS", summary: "done" });
     onProgress?.({ type: "done", run_id: null, step: "done", at: "t" });
     return check;
-  }, output));
+  } }));
 });
 after(async () => { await close(); await rm(output, { recursive: true }); });
 
@@ -49,7 +54,7 @@ test("one check at a time, with progress and a final event", async () => {
   const text = await events;
   assert.match(text, /"step":"Working"/); assert.match(text, /"type":"done"/);
   const list = await (await fetch(`${url}/api/checks`)).json() as Check[];
-  assert.equal(list[0]?.verdict, "PASS");
+  assert.deepEqual(list, [], "a finished check is listed from disk, which this stub does not write");
 });
 test("other websites are refused", async () => {
   assert.equal((await post({ build: "buggy" }, { Origin: "https://evil.example" })).status, 403);
@@ -61,4 +66,20 @@ test("paths cannot leave the output or UI folder", async () => {
     assert.equal(await raw(path, {}), 404, path);
   }
   assert.equal(await raw("/%E0%A4%A", {}), 400);
+});
+test("website checks share the slot, refuse bad input and stream until done", async () => {
+  const site = (body: unknown) => fetch(`${url}/api/site-checks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await site({ url: "https://example.com" })).status, 400);
+  assert.equal((await site([])).status, 400);
+  const { site_check_id } = await (await site({ url: "https://example.com", allowed: true })).json() as { site_check_id: string };
+  const busy = await post({ build: "buggy" });
+  assert.equal(busy.status, 409);
+  assert.equal((await busy.json() as { error: { code: string } }).error.code, "busy");
+  const events = fetch(`${url}/api/site-checks/${site_check_id}/events`).then((r) => r.text());
+  await new Promise((r) => setTimeout(r, 50));
+  finish();
+  assert.match(await events, /site done/);
+  const next = await post({ build: "buggy" });
+  assert.equal(next.status, 202, "the slot is free when done arrives");
+  finish();
 });

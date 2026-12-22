@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +6,7 @@ import type { Check, ProgressEvent, RunId } from "../contracts/evidence.ts";
 import { analyze } from "./analyze.ts";
 import { captureRun, openBrowser } from "./capture.ts";
 import { startEnvironment, type Environment } from "./environment.ts";
+import { newId } from "./store.ts";
 import { hashManifest, parseManifest, toRule, type Manifest } from "./manifest.ts";
 import { markdownReport } from "./report.ts";
 
@@ -22,7 +22,7 @@ export function newCheck(manifest: Manifest, hash: string, build: string): Check
   if (!manifest.builds.some((b) => b.id === build)) throw new Error(`Unknown build "${build}". Known builds: ${manifest.builds.map((b) => b.id).join(", ")}`);
   const started_at = new Date().toISOString();
   return {
-    schema_version: 1, check_id: `${started_at.replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`,
+    schema_version: 1, check_id: newId(),
     build, status: "running", started_at, finished_at: null, manifest_sha256: hash, rule: toRule(manifest.stage_rules, manifest.primary_rule), stage_rules: manifest.stage_rules,
     verdict: null, summary: "Check is running", runs: [], comparison: [], first_raw_difference: null, violation: null, error: null,
   };
