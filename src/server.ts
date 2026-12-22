@@ -13,9 +13,10 @@ const LOCAL = new Set(["127.0.0.1", "localhost"]);
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json" };
 
 class HttpError extends Error {
-  constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
+  constructor(status: number, code: string, message: string, checkId?: string) { super(message); this.status = status; this.code = code; this.checkId = checkId; }
   status: number;
   code: string;
+  checkId: string | undefined;
 }
 const LIST_LIMIT = 100;
 const PAGE_HEADERS = {
@@ -66,7 +67,7 @@ export async function startServer(port: number, runner: Runner = runCheck, outpu
     const body = (await readBody(req)) as { build?: unknown } | null;
     const { manifest, hash } = await loadManifest();
     if (typeof body?.build !== "string" || !manifest.builds.some((b) => b.id === body.build)) throw new HttpError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
-    if (current?.check.status === "running") throw new HttpError(409, "check_running", `Check ${current.check.check_id} is still running`);
+    if (current?.check.status === "running") throw new HttpError(409, "check_running", `Check ${current.check.check_id} is still running`, current.check.check_id);
     const job: NonNullable<typeof current> = { check: newCheck(manifest, hash, body.build), events: [], listeners: new Set() };
     current = job;
     void runner(job.check, manifest, (event) => {
@@ -132,7 +133,7 @@ export async function startServer(port: number, runner: Runner = runCheck, outpu
     route(req, res).catch((error: unknown) => {
       const e = error instanceof HttpError ? error : new HttpError(500, "internal", (error as Error).message);
       if (res.headersSent) return res.destroy();
-      json(res, e.status, { error: { code: e.code, message: e.message } } satisfies ApiError);
+      json(res, e.status, { error: { code: e.code, message: e.message, ...(e.checkId && { check_id: e.checkId }) } } satisfies ApiError);
     });
   });
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));

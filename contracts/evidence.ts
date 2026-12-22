@@ -77,6 +77,8 @@ export interface DatabaseStage {
   readings: DatabaseReading[];
   /** true when the two readings differ. */
   changed_after_first_reading: boolean;
+  /** Names of the fields that differ between the first and the last reading, removed fields included. */
+  changed_fields: string[];
   /** Taken from the last reading. */
   fields: Record<string, Scalar>;
 }
@@ -193,5 +195,6 @@ export interface ProgressEvent {
 }
 
 export interface ApiError {
-  error: { code: string; message: string };
+  /** check_id is present when code is "check_running": the check that is still running. */
+  error: { code: string; message: string; check_id?: string };
 }

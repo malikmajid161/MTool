@@ -7,3 +7,4 @@
 - [x] 5. Checkpoint: types, 34 tests and acceptance on four builds pass on Linux
 - [ ] 6. Checkpoint: acceptance passes on the owner's Windows computer
 - [ ] 7. UI shows the violation with `left_label` and `right_label`
+- [x] 8. UI contract requests: `error.check_id` on 409 and `database.changed_fields`

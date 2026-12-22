@@ -39,6 +39,11 @@ function parseJson(text: string | null): unknown {
   try { return text === null ? null : JSON.parse(text); } catch { return text; }
 }
 
+export function changedFields(first: DatabaseReading["row"], last: DatabaseReading["row"]): string[] {
+  const names = new Set([...Object.keys(first ?? {}), ...Object.keys(last ?? {})]);
+  return [...names].filter((name) => first?.[name] !== last?.[name]);
+}
+
 async function readDatabase(env: Environment, manifest: Manifest, id: Scalar): Promise<DatabaseStage> {
   const { sql } = manifest.database;
   const client = new pg.Client({ connectionString: env.databaseUrl });
@@ -58,7 +63,8 @@ async function readDatabase(env: Environment, manifest: Manifest, id: Scalar): P
     const readings = [first];
     if (first.row) { await sleep(manifest.timeouts.settle_ms); readings.push(await read()); }
     const last = readings.at(-1)!;
-    return { captured: true, sql, params: [id], readings, changed_after_first_reading: JSON.stringify(first.row) !== JSON.stringify(last.row), fields: last.row ?? {} };
+    const changed_fields = changedFields(first.row, last.row);
+    return { captured: true, sql, params: [id], readings, changed_after_first_reading: changed_fields.length > 0, changed_fields, fields: last.row ?? {} };
   } finally { await client.end(); }
 }
 

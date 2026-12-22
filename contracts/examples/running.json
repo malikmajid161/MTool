@@ -128,6 +128,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "01a878d6-877a-4845-8134-852635e429cc",
           "quantity": 1,

@@ -128,6 +128,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "0c874460-27f1-49e5-b47e-94b219440792",
           "quantity": 1,
@@ -275,6 +276,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "5c7b7ff1-9554-4439-8d78-9b6472585ee6",
           "quantity": 1,
@@ -422,6 +424,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "d8e8e384-f90d-4d7e-842f-984462edce70",
           "quantity": 2,

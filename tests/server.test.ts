@@ -39,7 +39,9 @@ test("unknown build is refused", async () => {
 });
 test("one check at a time, with progress and a final event", async () => {
   const { check_id } = await (await post({ build: "buggy" })).json() as { check_id: string };
-  assert.equal((await post({ build: "fixed" })).status, 409);
+  const busy = await post({ build: "fixed" });
+  assert.equal(busy.status, 409);
+  assert.equal((await busy.json() as { error: { check_id: string } }).error.check_id, check_id);
   assert.equal((await (await fetch(`${url}/api/checks/${check_id}`)).json() as Check).status, "running");
   const events = fetch(`${url}/api/checks/${check_id}/events`).then((r) => r.text());
   await new Promise((r) => setTimeout(r, 50));
