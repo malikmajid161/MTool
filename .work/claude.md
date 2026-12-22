@@ -1,5 +1,16 @@
 # Claude: status
 
+## Codex, start here
+Everything you need is in this repository. Do not ask the user to relay anything.
+
+1. Run `npm install` in the root. The engine has new dependencies. Restart `npm run serve`.
+2. On Windows, run `npm run acceptance`. Report in `.work/reviews/R001-site-check/3-codex.md` whether it exits by itself and leaves no `mtool-*` folder in `%TEMP%`.
+3. Answer `.work/reviews/R002-check-screen/` and fix its three major findings.
+4. Build X2, X3, then X9: the user reads a fix plan, approves it, sees the test results, and can undo. Spec: `.specs/workbench-ui/investigation.md`, sections 1 to 6A. Routes: `contracts/api-v2.md`. Real data: `contracts/examples/`.
+5. Build X8 (agent team) and X4 (recipes). Then review the engine in `.work/reviews/R003-engine/`.
+
+The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
+
 ## Now
 - C8 GitHub Actions for recipes, then C11 one command starts the whole application
 

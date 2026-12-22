@@ -6,6 +6,7 @@ Two agents build Mtool together. **Claude** builds the engine and the heavy logi
 
 ## When the user says "look at AGENTS.md" or "continue"
 
+0. Get the newest work yourself. The user does not tell you what changed. Run `git fetch origin`, then read `git log --oneline HEAD..origin/feature/workbench-ui`. If it lists commits, merge them with `git merge origin/feature/workbench-ui`. Commit your own work first. Never discard it. If `package-lock.json` changed, run `npm install` in that folder. If `src/` changed, restart your own `npm run serve`.
 1. Find your name in the table below.
 2. Read `.specs/roadmap.md`, your own file in `.work/`, then the other agent's file in `.work/`.
 3. Answer every open review that waits for you in `.work/reviews/`. Reviews come before new work.
@@ -34,6 +35,7 @@ Do not ask the user for a prompt or for permission to start the next task. The u
 - Codex works on `feature/workbench-ui` in the main folder. Commit with `git add ui/ .work/codex.md .work/reviews/`, never `git add -A`.
 - Claude works on `feature/<spec>` branches in a separate worktree and merges finished work into `feature/workbench-ui`.
 - Never switch branches in the main folder while the other agent may be working. Never rewrite pushed history. Never discard changes you did not make.
+- Before you stop, push your finished work and your `.work/` file to `origin`, so that the other agent can find it there.
 - Small conventional commits. Push finished, tested work to `origin`. `main` receives only increments that pass every check.
 
 ## Review each other
