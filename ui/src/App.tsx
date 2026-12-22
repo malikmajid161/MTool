@@ -1,25 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CheckResult, verdictNames } from './CheckResult';
 import { EvidenceDrawer, type Selection } from './EvidenceDrawer';
 import { useWorkbench } from './useWorkbench';
 
-type Theme = 'system' | 'light' | 'dark';
+import { Header } from './Header';
 
 export function App() {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [theme, setTheme] = useState<Theme>(() => {
-    try { const saved = localStorage.getItem('mtool-theme'); return saved === 'light' || saved === 'dark' ? saved : 'system'; } catch { return 'system'; }
-  });
   const closeDrawer = useCallback(() => setSelection(null), []);
 
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => { document.documentElement.dataset.theme = theme === 'system' ? media.matches ? 'dark' : 'light' : theme; };
-    apply();
-    media.addEventListener('change', apply);
-    try { localStorage.setItem('mtool-theme', theme); } catch { /* Theme remains usable without storage. */ }
-    return () => media.removeEventListener('change', apply);
-  }, [theme]);
 
   const {
     project, history, check, build, setBuild, loading, starting, issue,
@@ -30,16 +19,7 @@ export function App() {
   return <>
     <div className="workbench" inert={selection ? true : undefined}>
       <a className="skip-link" href="#main">Skip to result</a>
-      <header className="topbar">
-        <a className="brand" href="/" onClick={event => { event.preventDefault(); void initialize(); }}>Mtool<span>Workbench</span>
-        </a>
-        <label className="theme-control">Theme<select value={theme} onChange={event => setTheme(event.target.value as Theme)}>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-        </label>
-      </header>
+      <Header/>
       <main id="main">
         <section className="project-bar" aria-label="Check controls">
           <div>
