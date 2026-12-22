@@ -30,7 +30,7 @@ export function useWorkbench(onNavigate: () => void) {
     if (updateUrl) window.history.pushState(null, '', `?check=${encodeURIComponent(id)}`);
     try {
       const result = await request<Check>(`/api/checks/${encodeURIComponent(id)}`);
-      if (token === generation.current) setCheck(result);
+      if (token === generation.current) { setCheck(result); setBuild(result.build); }
     } catch (error) { if (token === generation.current) setIssue(toFailure(error)); }
     finally { if (token === generation.current) setLoading(false); }
   }, [onNavigate]);

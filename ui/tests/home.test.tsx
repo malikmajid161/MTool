@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Home } from '../src/Site';
 
 it('offers both workflows and resumes a real check by id', async () => {
@@ -22,4 +22,23 @@ it('offers both workflows and resumes a real check by id', async () => {
     'href',
     '?site=abc',
   );
+});
+it('searches saved reports and clears an empty search', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json([
+      {
+        site_check_id: 'z',
+        url: 'https://shop.test/',
+        status: 'finished',
+        summary: 'Checked',
+        started_at: '2026-12-21T12:00:00Z',
+      },
+    ]),
+  );
+  render(<Home />);
+  await screen.findByText('https://shop.test/');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
+  expect(screen.queryByText('https://shop.test/')).toBeNull();
+  fireEvent.click(screen.getByText('Clear search'));
+  expect(screen.getByText('https://shop.test/')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { Landing, DeviceScan } from './Landing';
+import { Landing } from './Landing';
 import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
 import type { NewSiteCheck, SiteCheck, SiteEvent } from '../../contracts/site';
@@ -119,11 +119,19 @@ export function Site({ id = '' }: { id?: string }) {
     <>
       {id ? (
         <>
-          <a href="?site">New website check</a>
+          <div className="report-nav">
+            <a href="/">← Recent checks</a>
+            <a href="?site">New website check →</a>
+          </div>
           {!check && !error && <p role="status">Loading check…</p>}
           {check?.status === 'running' && progress && (
-            <p role="status">
-              {progress.step} · {progress.pages_done} done · {progress.pages_found} found
+            <p className="live" role="status">
+              {progress.step} · {progress.pages_done} done · {progress.pages_found} found{' '}
+              <progress
+                aria-label="Pages checked"
+                max={progress.pages_found || 1}
+                value={progress.pages_done}
+              />
             </p>
           )}
           {check && <SiteReport check={check} />}
@@ -135,7 +143,7 @@ export function Site({ id = '' }: { id?: string }) {
           <div className="configure">
             <SiteForm start={start} busy={busy} />
             <aside>
-              <DeviceScan />
+              <div className="devices" role="img" aria-label="Desktop and mobile browser scan" />
               <h2>What gets checked</h2>
               <p>Broken links, page errors, accessibility, mobile layout and loading speed.</p>
               <p>To test a specific interaction, add a flow.</p>

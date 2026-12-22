@@ -28,16 +28,15 @@ export function Header() {
     <header className="topbar">
       <a className="brand" href="/">
         <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="4" fill="var(--accent)" />
-          <path d="M6 24V9L16 19L26 9V24" fill="none" stroke="var(--on-accent)" strokeWidth="3" />
+          <path fill="var(--accent)" d="M1 27V5l6 3v19zm9 0V9l6 3v15zm9 0V12l6-3v18zm9 0V8l4-2v21z" />
         </svg>
         Mtool
       </a>
       <nav aria-label="Workbench">
         {[
           ['Home', '/'],
-          ['Website', '?site'],
-          ['Trace', '?trace'],
+          ['Website check', '?site'],
+          ['Local trace', '?trace'],
         ].map(([name, url]) => (
           <a
             key={url}

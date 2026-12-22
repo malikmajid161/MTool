@@ -23,17 +23,18 @@ export function Joint({ outcome, left, right, leftName = 'API', rightName = 'Dat
   const symbol = outcome === 'held' ? '=' : outcome === 'violated' ? '≠' : '?';
   return <span className={`joint ${outcome}${compact ? ' compact' : ''}`} role="img" aria-label={`${leftName} ${display(left)} ${text} ${rightName} ${display(right)}`}>
     <svg className="joint-horizontal" viewBox={`0 0 ${length} 40`} aria-hidden="true">
-      {outcome === 'violated' ? <><path d={`M0 17 H${middle - 5}`} /><path className="joint-end" d={`M${middle + 5} 23 H${length}`} /></> : <path strokeDasharray={outcome === 'not_evaluated' ? '4 4' : undefined} d={`M0 20 H${length}`} />}
+      {outcome === 'violated' ? <><path d={`M0 17 H${middle - 10}`} /><path className="joint-end" d={`M${middle + 10} 23 H${length}`} /></> : <path strokeDasharray={outcome === 'not_evaluated' ? '4 4' : undefined} d={`M0 20 H${length}`} />}
       <text x={middle} y="26" textAnchor="middle">{symbol}</text>
     </svg>
     <svg className="joint-vertical" viewBox={`0 0 40 ${length}`} aria-hidden="true">
-      {outcome === 'violated' ? <><path d={`M23 0 V${middle - 5}`} /><path className="joint-end" d={`M17 ${middle + 5} V${length}`} /></> : <path strokeDasharray={outcome === 'not_evaluated' ? '4 4' : undefined} d={`M20 0 V${length}`} />}
+      {outcome === 'violated' ? <><path d={`M23 0 V${middle - 10}`} /><path className="joint-end" d={`M17 ${middle + 10} V${length}`} /></> : <path strokeDasharray={outcome === 'not_evaluated' ? '4 4' : undefined} d={`M20 0 V${length}`} />}
       <text x="20" y={middle + 6} textAnchor="middle">{symbol}</text>
     </svg>
   </span>;
 }
 
-export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: OpenEvidence }) {
+export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: string; check: Check; onEvidence: OpenEvidence }) {
+  const [expanded, setExpanded] = useState<Partial<Record<RunId, boolean>>>({});
   const [selectedRun, setSelectedRun] = useState<RunId>('failing');
   if (check.status === 'error') return <section className="result error-result"><p className="eyebrow">Check error</p><h1>{check.summary}</h1><p role="alert">{check.error}</p><p>Review the error, then run the check again.</p></section>;
 
@@ -44,13 +45,13 @@ export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: O
     <section className={`result ${tone}`}>
       <div className="result-heading">
         <div>
-          <p className="eyebrow">{check.build} <span aria-hidden="true">/</span> <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
+          <p className="eyebrow">{buildLabel ?? check.build} <span aria-hidden="true">/</span> <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
           {check.verdict && <span className={`verdict ${tone}`} data-testid="verdict">{verdictNames[check.verdict]}</span>}
           <h1>{check.verdict ? headlines[check.verdict] : 'Check is running'}{violation && <>, first seen at {stageNames[violation.observed_at]}</>}</h1>
         </div>
         {violation && <p className="limit">{violation.limit}</p>}
       </div>
-      <p className="summary">{check.summary}</p>
+      {(!check.verdict || violation || check.summary.replace(/\.$/, '') !== headlines[check.verdict]) && <p className="summary">{violation?.message ?? check.summary}</p>}
       <p className="rule"><span>Rule</span> {violation?.statement ?? check.rule.statement}</p>
       {violation && <div className="compared-values" data-testid="compared-values">
         <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
@@ -64,8 +65,8 @@ export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: O
       <div className="sheet">
         <div className="sheet-head"><span>Run / inputs</span><span>Browser</span><span>API</span><span aria-hidden="true" /><span>Database</span></div>
         {runs.map(run => <article className={`run ${run.rule.outcome}`} key={run.run_id} aria-label={run.run_id}>
-          <header className="run-label"><span className="eyebrow">{run.run_id.replace('-', ' ')}</span><h3>{run.label}</h3><dl>{Object.entries(run.inputs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{display(value)}</dd></div>)}</dl></header>
-          {(['browser', 'api', 'database'] as const).map(stage => <StageCell key={stage} check={check} run={run} stage={stage} onEvidence={(...args) => { setSelectedRun(run.run_id); onEvidence(...args); }} />)}
+          <header className="run-label"><span className="eyebrow">{run.run_id.replace('-', ' ')}</span><h3>{run.label}</h3>{expanded[run.run_id] && <dl>{Object.entries(run.inputs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{display(value)}</dd></div>)}</dl>}<button className="fields-toggle" aria-expanded={!!expanded[run.run_id]} onClick={()=>setExpanded(current=>({...current,[run.run_id]:!current[run.run_id]}))}>{expanded[run.run_id]?'Fewer fields':'All fields'}</button></header>
+          {(['browser', 'api', 'database'] as const).map(stage => <StageCell expanded={!!expanded[run.run_id]} key={stage} check={check} run={run} stage={stage} onEvidence={(...args) => { setSelectedRun(run.run_id); onEvidence(...args); }} />)}
           <div className="row-joint"><Joint outcome={run.rule.outcome} left={run.rule.left} right={run.rule.right} compact /></div>
         </article>)}
       </div>
@@ -75,16 +76,16 @@ export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: O
   </>;
 }
 
-function StageCell({ check, run, stage, onEvidence }: { check: Check; run: Run; stage: StageId; onEvidence: OpenEvidence }) {
+function StageCell({ check, run, stage, onEvidence, expanded }: { expanded: boolean; check: Check; run: Run; stage: StageId; onEvidence: OpenEvidence }) {
   const primary = stage === 'browser' ? run.browser.outcome : run[stage].fields[stage === 'api' ? check.rule.left.field : check.rule.right.field];
-  const fields = check.comparison.filter(field => field.stage === stage && field.field !== 'outcome');
+  const fields = check.comparison.filter(field => field.stage === stage && field.field !== 'outcome' && (expanded || (field.differs_in_failing_case && field.kind !== 'identity' && !field.varies_between_working_runs && field.field !== (stage === 'api' ? check.rule.left.field : stage === 'database' ? check.rule.right.field : null))));
   return <button className={`stage-cell ${stage}`} aria-label={`Open evidence: ${run.run_id}, ${stageNames[stage]}`} onClick={event => onEvidence(run, stage, event.currentTarget)}>
     <span className="mobile-stage">{stageNames[stage]}</span>
     <span className={`stage-primary ${stage === 'browser' ? '' : 'mono'}`}>{display(primary)}</span>
     {check.violation?.run_id === run.run_id && check.violation.observed_at === stage && <span className="first-broken">First broken stage · first seen at {stageNames[stage]}</span>}
-    {stage === 'api' && <span className="stage-meta mono">{run.api.method} {run.api.path} · {display(run.api.status)}</span>}
+    {expanded && stage === 'api' && <span className="stage-meta mono">{run.api.method} {run.api.path} · {display(run.api.status)}</span>}
     <dl className="stage-fields">{fields.map(field => <div key={field.field}>
-      <dt>{field.field}{field.varies_between_working_runs && <span className="varies">varies</span>}</dt>
+      <dt>{field.field}{field.kind !== 'identity' && field.varies_between_working_runs && <span className="varies">varies</span>}</dt>
       <dd>{display(field.values[run.run_id])}</dd>
     </div>)}</dl>
     {!run[stage].captured && <span className="muted">Evidence not captured</span>}

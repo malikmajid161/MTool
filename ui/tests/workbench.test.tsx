@@ -25,9 +25,17 @@ describe('required acceptance criteria', () => {
     expect(within(comparison).getByRole('img')).toHaveClass('violated');
   });
 
-  it('2.3 preserves and labels every field that varies', () => {
+  it('selects the saved build when opening a report', async()=>{
+ mockApi(url=>url.startsWith('/api/checks/')?Response.json({...check,build:'fixed'}):undefined);
+ render(<App/>);
+ await screen.findByTestId('verdict');
+ expect(screen.getByLabelText('Build')).toHaveValue('fixed');
+});
+it('2.3 expands all fields without marking identity values as unstable', async () => {
     render(<CheckResult check={check} onEvidence={vi.fn()} />);
-    expect(screen.getAllByText('varies')).toHaveLength(check.comparison.filter(field => field.varies_between_working_runs).length * check.runs.length);
+    expect(screen.queryByText('order_1')).toBeNull();
+    for(const toggle of screen.getAllByText('All fields')) await userEvent.click(toggle);
+    expect(screen.getAllByText('varies')).toHaveLength(check.comparison.filter(field => field.kind !== 'identity' && field.varies_between_working_runs).length * check.runs.length);
     expect(screen.getAllByText('order_1').length).toBeGreaterThan(0);
   });
 

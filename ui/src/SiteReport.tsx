@@ -31,20 +31,34 @@ export function SiteReport({ check }: { check: SiteCheck }) {
   const address = (id: string) => check.pages.find((p) => p.page_id === id)?.url ?? id;
   return (
     <>
-      <h1>{check.summary}</h1>
-      <p className="mono">{check.url}</p>
-      {check.error && <p role="alert">{check.error}</p>}
-      {check.status === 'finished' && (
-        <>
-          <p>
-            {pages} pages · {problems} problems · {warnings} warnings · {notes} notes
-          </p>
-          {problems === 0 && !check.summary.startsWith('No problems found in the ') && (
-            <p>No problems found in the pages checked</p>
-          )}
-        </>
-      )}
-      <div className="inputs">
+      <header className="report-title">
+        <span className="eyebrow">Website check / {check.status}</span>
+        <h1>{check.summary}</h1>
+        <p className="mono">{check.url}</p>
+        {check.error && <p role="alert">{check.error}</p>}
+        {check.status === 'finished' && (
+          <>
+            <p className="totals">
+              <span>
+                {pages} page{pages === 1 ? '' : 's'}
+              </span>
+              <span>
+                {problems} problem{problems === 1 ? '' : 's'}
+              </span>
+              <span>
+                {warnings} warning{warnings === 1 ? '' : 's'}
+              </span>
+              <span>
+                {notes} note{notes === 1 ? '' : 's'}
+              </span>
+            </p>
+            {problems === 0 && !check.summary.startsWith('No problems found in the ') && (
+              <p>No problems found in the pages checked</p>
+            )}
+          </>
+        )}
+      </header>
+      <div className="inputs filters">
         <label>
           Page
           <select aria-label="Page" value={pageId} onChange={(e) => setPage(e.target.value)}>
@@ -104,7 +118,8 @@ export function SiteReport({ check }: { check: SiteCheck }) {
       {findings.map((f) => (
         <article key={f.id} data-level={f.severity}>
           <strong>
-            {f.severity} · {f.category.replaceAll('_', ' ')} · {f.occurrences} occurrences
+            {f.severity} · {f.category.replaceAll('_', ' ')} · {f.occurrences} occurrence
+            {f.occurrences === 1 ? '' : 's'}
           </strong>
           <h2>{f.title}</h2>
           <p>{f.impact}</p>

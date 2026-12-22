@@ -4,7 +4,7 @@ import { display, stageNames } from './CheckResult';
 
 export interface Selection { run: Run; stage: StageId; trigger: HTMLButtonElement }
 
-export function EvidenceDrawer({ selection, onClose }: { selection: Selection; onClose: () => void }) {
+export function EvidenceDrawer({ selection, onClose, build }: { build?: string; selection: Selection; onClose: () => void }) {
   const { run, stage, trigger } = selection;
   const drawer = useRef<HTMLElement>(null);
   const [imageError, setImageError] = useState(false);
@@ -28,7 +28,7 @@ export function EvidenceDrawer({ selection, onClose }: { selection: Selection; o
   const rawId = run.api.fields.order_id ?? run.browser.fields.order_id ?? run.database.fields.order_id;
   return <div className="drawer-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="drawer" ref={drawer} role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-      <header className="drawer-header"><div><p className="eyebrow">{run.run_id.replace('-', ' ')} · {run.label}</p><h2 id="drawer-title">{stageNames[stage]} evidence</h2></div><button onClick={onClose}>Close <span aria-hidden="true">×</span></button></header>
+      <header className="drawer-header"><div><p className="eyebrow">{build && <>{build} · </>}{run.run_id.replace('-', ' ')} · {run.label}</p><h2 id="drawer-title">{stageNames[stage]} evidence</h2></div><button onClick={onClose}>Close <span aria-hidden="true">×</span></button></header>
       <div className="drawer-content">
         {stage === 'browser' && <><h3>Outcome</h3><p>{display(run.browser.outcome)}</p><p className="muted">{run.browser.observed_at}</p><h3>Screenshot</h3>{run.browser.screenshot && !imageError ? <img className="screenshot" src={run.browser.screenshot} alt={`Browser capture for ${run.run_id}: ${display(run.browser.outcome)}`} onError={() => setImageError(true)} width="900" height="600" /> : <p>No screenshot is available.</p>}<Raw title="Fields" value={run.browser.fields} /></>}
         {stage === 'api' && <><h3>Request</h3><p className="mono">{run.api.method} {run.api.path} · Status {display(run.api.status)}</p><p className="muted">{run.api.observed_at}</p><Raw title="Request body" value={run.api.request_body} /><Raw title="Response" value={run.api.response_body} copy="Copy response" /></>}

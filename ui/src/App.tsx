@@ -27,9 +27,9 @@ export function App() {
             <h2>{project?.name ?? 'Local workbench'}</h2>
           </div>
           <form onSubmit={event => { event.preventDefault(); void startCheck(); }}>
-            <label>Build<select aria-label="Build" value={build} disabled={starting || running || !project} onChange={event => setBuild(event.target.value)}>{project?.builds.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
+            <label>Build<select aria-label="Build" value={build} disabled={starting || running || !project} onChange={event => setBuild(event.target.value)}>{build && project && !project.builds.some(item=>item.id===build) && <option value={build} disabled>Unavailable build</option>}{project?.builds.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
             </label>
-            <button className="primary" disabled={starting || running || !build || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
+            <button className="primary" disabled={starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
           </form>
         </section>
         {issue && <section className="connection-error" role="alert">
@@ -42,7 +42,7 @@ export function App() {
         {loading ? <section className="empty">
           <h1>Loading check…</h1>
         </section> : check ? <>
-          <CheckResult check={check} onEvidence={(run, stage, trigger) => setSelection({ run, stage, trigger })} />
+          <CheckResult key={check.check_id} buildLabel={project?.builds.find(item => item.id === check.build)?.label} check={check} onEvidence={(run, stage, trigger) => setSelection({ run, stage, trigger })} />
           {(check.status === 'running' || events.length > 0) && <section className="progress" aria-labelledby="progress-title">
             <div className="section-heading">
               <h2 id="progress-title">{check.status === 'running' ? 'Check in progress' : 'Check progress'}</h2>
@@ -76,6 +76,6 @@ export function App() {
       <footer>Mtool <span>Observed evidence. One rule. Three runs.</span>
       </footer>
     </div>
-    {selection && <EvidenceDrawer selection={selection} onClose={closeDrawer} />}
+    {selection && <EvidenceDrawer build={check?.build} selection={selection} onClose={closeDrawer} />}
   </>;
 }
