@@ -8,10 +8,12 @@ Two agents build Mtool together. **Claude** builds the engine and the heavy logi
 
 1. Find your name in the table below.
 2. Read `.specs/roadmap.md`, your own file in `.work/`, then the other agent's file in `.work/`.
-3. Take your first unfinished task whose needs are met. Read its spec and contract.
-4. Build it, test it, commit it, and update your `.work/` file.
-5. Take the next task. Keep going until your tasks are done, you hit a limit, or every remaining task is blocked.
-6. If the backend you need is not merged yet, build against `contracts/examples/`. That is not a blocker.
+3. Answer every open review that waits for you in `.work/reviews/`. Reviews come before new work.
+4. Take your first unfinished task whose needs are met. Read its spec and contract.
+5. Build it, test it, commit it, and update your `.work/` file.
+6. Review the other agent's newest finished work if nobody has reviewed it yet.
+7. Take the next task. Keep going until your tasks are done, you hit a limit, or every remaining task is blocked.
+8. If the backend you need is not merged yet, build against `contracts/examples/`. That is not a blocker.
 
 Do not ask the user for a prompt or for permission to start the next task. The user approved this on 2026-12-23 (ADR-015). Ask only about the items under "Ask the user first".
 
@@ -21,6 +23,7 @@ Do not ask the user for a prompt or for permission to start the next task. The u
 | --- | --- | --- |
 | Folders | `src/`, `tests/`, `contracts/`, `demo-shop/`, `.specs/`, `DESIGN.md`, `AGENTS.md`, root config | `ui/` |
 | Status file | `.work/claude.md` | `.work/codex.md` |
+| Reviews | Engine, contracts, and a test of every finished screen | Interface, and a test of every finished API as a user of it |
 | Work | Capture, rules, experiments, write tracking, code location, fix verification, recipes, AI, local API, packaging | Every screen, interaction, theme, accessibility, UI tests |
 
 - Edit only what you own. For anything else, write a request in your `.work/` file under "Requests". The owner answers there and in the contract.
@@ -28,10 +31,47 @@ Do not ask the user for a prompt or for permission to start the next task. The u
 
 ## Git
 
-- Codex works on `feature/workbench-ui` in the main folder. Commit with `git add ui/ .work/codex.md`, never `git add -A`.
+- Codex works on `feature/workbench-ui` in the main folder. Commit with `git add ui/ .work/codex.md .work/reviews/`, never `git add -A`.
 - Claude works on `feature/<spec>` branches in a separate worktree and merges finished work into `feature/workbench-ui`.
 - Never switch branches in the main folder while the other agent may be working. Never rewrite pushed history. Never discard changes you did not make.
 - Small conventional commits. Push finished, tested work to `origin`. `main` receives only increments that pass every check.
+
+## Review each other
+
+Neither agent's work is done until the other has tested it. The one who has free time reviews; nobody waits for the other to finish.
+
+**How a review works**
+- One folder for each topic: `.work/reviews/R001-short-name/`. Each message is a new file: `1-claude.md`, `2-codex.md`, `3-claude.md`. Never edit another message, so nothing conflicts.
+- **Run the work before you judge it.** Use the real application and the tests, not only the diff. State the commit, the commands and what you saw.
+- Each finding has: an ID, a severity (`blocker`, `major`, `minor`), the place, what happens, what should happen, how to reproduce it, and a suggested change.
+- Ask real questions. Say what is good only when it should be kept as it is.
+- The owner answers every finding with `fixed` and the commit, `disagree` and the evidence, or `later` and the task ID. No finding is skipped.
+- End each message with one line: `Waiting for: Claude`, `Waiting for: Codex` or `Closed`.
+
+**How a disagreement ends**
+1. Prefer evidence: a failing test, a measurement or a screenshot decides.
+2. After two answers each without evidence that decides, the owner of the file decides and records the reason as an ADR.
+3. The better approach wins, whoever proposed it. Then it is implemented, not only agreed.
+4. Fix `blocker` before any new task. Fix `major` before the milestone closes.
+
+## The team that judges this project
+
+The user expects work that a strict, experienced product and engineering organization would accept. Use these as review lenses. They are questions, not people: never claim that a person approved something.
+
+| Lens | Speaks for | Hard questions |
+| --- | --- | --- |
+| Product | Product manager, engineering manager, director, VP, CTO | Which user problem does this solve? What would we remove? How do we know that it works? |
+| Program | Technical program manager, tech lead | Is the dependency real? What is the next thing someone can use? What is at risk? |
+| Design and research | Product designer, UX researcher | Can a new person finish the task without help? What did we assume about users and never test? |
+| Interface | Frontend and mobile engineers | Does it work by keyboard, at 360px, on slow data, with long text, with every error? |
+| Engine | Backend, full-stack, staff and principal engineers | What breaks this? Is the boundary right? Is there a simpler design? |
+| Data | DBA, data engineer, analyst, data scientist, ML engineer, applied and research scientists | Is the claim supported by the evidence? Is the sample fair? Can the result be repeated? |
+| Quality | QA, SDET, technical support | Which case was not tested? Can this test pass while the feature is broken? What will users report first? |
+| Operations | DevOps, platform, release, SRE | What happens on a crash, a full disk, a second start, an update? Can we go back? |
+| Security | Application security engineer | What can a hostile page, project, file or model answer do? Where could a secret appear? |
+| Explanation | Technical writer, solutions engineer | Can someone install and understand this from what is written? Is every claim true? |
+
+Before a milestone closes, both agents write one review in `.work/reviews/` that goes through all ten lenses and lists what still fails.
 
 ## Source of truth, in this order
 
