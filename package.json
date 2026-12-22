@@ -7,14 +7,20 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check:buggy": "node --disable-warning=ExperimentalWarning src/cli.ts check buggy",
-    "check:fixed": "node --disable-warning=ExperimentalWarning src/cli.ts check fixed",
-    "acceptance": "node --disable-warning=ExperimentalWarning src/cli.ts acceptance",
-    "serve": "node --disable-warning=ExperimentalWarning src/cli.ts serve",
+    "check:buggy": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts check buggy",
+    "check:fixed": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts check fixed",
+    "acceptance": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts acceptance",
+    "serve": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts serve",
     "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "node --disable-warning=ExperimentalWarning src/cli.ts check",
-    "site": "node --disable-warning=ExperimentalWarning src/cli.ts site"
+    "check": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts check",
+    "site": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts site",
+    "investigate": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts investigate",
+    "verify": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts verify",
+    "recipe": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts recipe",
+    "team": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts team",
+    "fix": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts fix",
+    "undo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts undo"
   },
   "dependencies": {
     "axe-core": "4.14.1",

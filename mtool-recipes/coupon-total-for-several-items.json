@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "recipe_id": "coupon-total-for-several-items",
+  "name": "Coupon total for several items",
+  "created_at": "2026-12-22T20:14:11.873Z",
+  "investigation_id": "20261222200553-408d50",
+  "rule_statement": "The total saved in the database equals the total confirmed by the API.",
+  "cases": [
+    {
+      "label": "Quantity 2 with coupon",
+      "role": "failing",
+      "inputs": {
+        "quantity": 2,
+        "coupon": "SAVE10"
+      },
+      "expected": {
+        "total": 900
+      }
+    },
+    {
+      "label": "Quantity 3 with coupon",
+      "role": "failing",
+      "inputs": {
+        "quantity": 3,
+        "coupon": "SAVE10"
+      },
+      "expected": {
+        "total": 1350
+      }
+    },
+    {
+      "label": "Quantity 1 with coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 1,
+        "coupon": "SAVE10"
+      },
+      "expected": {
+        "total": 450
+      }
+    },
+    {
+      "label": "Quantity 1 without coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 1,
+        "coupon": ""
+      },
+      "expected": {
+        "total": 500
+      }
+    },
+    {
+      "label": "Quantity 2 without coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 2,
+        "coupon": ""
+      },
+      "expected": {
+        "total": 1000
+      }
+    }
+  ],
+  "status": "verified",
+  "proof": {
+    "failed_on": "buggy build",
+    "passed_on": "buggy build with the change in demo-shop/builds/buggy/save-order.js"
+  }
+}

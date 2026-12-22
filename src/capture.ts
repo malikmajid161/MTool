@@ -69,8 +69,8 @@ async function readDatabase(env: Environment, manifest: Manifest, id: Scalar): P
 }
 
 export interface CaptureOptions {
-  browser: Browser; env: Environment; manifest: Manifest; runId: Run["run_id"]; testCase: Case;
-  screenshotFile: string; screenshotUrl: string; onStep: (step: string) => void;
+  browser: Browser; env: Environment; manifest: Manifest; runId: Run["run_id"]; testCase: Pick<Case, "role" | "label" | "inputs" | "expected">;
+  screenshotFile: string; screenshotUrl: string; /** Runs after the reset and before the first step. */ onReady?: () => Promise<void>; onStep: (step: string) => void;
 }
 
 /** Resets the data, performs the flow once and records what each stage shows. */
@@ -81,6 +81,7 @@ export async function captureRun(o: CaptureOptions): Promise<Run> {
   run.database.sql = manifest.database.sql;
   o.onStep("Resetting the test database");
   await env.reset();
+  await o.onReady?.();
   const logStart = env.logs.length;
 
   const context = await o.browser.newContext({ viewport: { width: 900, height: 600 }, serviceWorkers: "block" });

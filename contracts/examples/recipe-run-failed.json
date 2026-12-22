@@ -1,0 +1,235 @@
+{
+  "recipe_id": "coupon-total-for-several-items",
+  "build": "buggy",
+  "status": "failed",
+  "started_at": "2026-12-22T20:14:12.718Z",
+  "finished_at": "2026-12-22T20:14:19.487Z",
+  "cases": [
+    {
+      "label": "Quantity 2 with coupon",
+      "role": "failing",
+      "inputs": {
+        "quantity": 2,
+        "coupon": "SAVE10"
+      },
+      "results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 900,
+          "right": 900,
+          "observed_at": null,
+          "message": "expected total is 900; api confirmed_total is 900"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "violated",
+          "left": 900,
+          "right": "950.00",
+          "observed_at": "database",
+          "message": "api confirmed_total is 900; database saved_total is 950.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 900,
+          "right": "900.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 900; browser displayed_total is 900.00"
+        }
+      ],
+      "outcome": "violated",
+      "message": "api confirmed_total is 900; database saved_total is 950.00"
+    },
+    {
+      "label": "Quantity 3 with coupon",
+      "role": "failing",
+      "inputs": {
+        "quantity": 3,
+        "coupon": "SAVE10"
+      },
+      "results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 1350,
+          "right": 1350,
+          "observed_at": null,
+          "message": "expected total is 1350; api confirmed_total is 1350"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "violated",
+          "left": 1350,
+          "right": "1450.00",
+          "observed_at": "database",
+          "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 1350,
+          "right": "1350.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 1350; browser displayed_total is 1350.00"
+        }
+      ],
+      "outcome": "violated",
+      "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+    },
+    {
+      "label": "Quantity 1 with coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 1,
+        "coupon": "SAVE10"
+      },
+      "results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": 450,
+          "observed_at": null,
+          "message": "expected total is 450; api confirmed_total is 450"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; database saved_total is 450.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; browser displayed_total is 450.00"
+        }
+      ],
+      "outcome": "held",
+      "message": "api confirmed_total is 450; database saved_total is 450.00"
+    },
+    {
+      "label": "Quantity 1 without coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 1,
+        "coupon": ""
+      },
+      "results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 500,
+          "right": 500,
+          "observed_at": null,
+          "message": "expected total is 500; api confirmed_total is 500"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 500,
+          "right": "500.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 500; database saved_total is 500.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 500,
+          "right": "500.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 500; browser displayed_total is 500.00"
+        }
+      ],
+      "outcome": "held",
+      "message": "api confirmed_total is 500; database saved_total is 500.00"
+    },
+    {
+      "label": "Quantity 2 without coupon",
+      "role": "control",
+      "inputs": {
+        "quantity": 2,
+        "coupon": ""
+      },
+      "results": [
+        {
+          "rule_id": "api-correct",
+          "statement": "The API confirms the correct total for the order.",
+          "left_label": "expected total",
+          "right_label": "api confirmed_total",
+          "outcome": "held",
+          "left": 1000,
+          "right": 1000,
+          "observed_at": null,
+          "message": "expected total is 1000; api confirmed_total is 1000"
+        },
+        {
+          "rule_id": "saved-equals-confirmed",
+          "statement": "The total saved in the database equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "database saved_total",
+          "outcome": "held",
+          "left": 1000,
+          "right": "1000.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+        },
+        {
+          "rule_id": "shown-equals-confirmed",
+          "statement": "The total shown in the browser equals the total confirmed by the API.",
+          "left_label": "api confirmed_total",
+          "right_label": "browser displayed_total",
+          "outcome": "held",
+          "left": 1000,
+          "right": "1000.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 1000; browser displayed_total is 1000.00"
+        }
+      ],
+      "outcome": "held",
+      "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+    }
+  ],
+  "message": "2 of 5 cases break a rule. First: Quantity 2 with coupon. api confirmed_total is 900; database saved_total is 950.00"
+}

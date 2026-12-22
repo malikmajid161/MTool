@@ -90,14 +90,19 @@ function compare(runs: Run[], kinds: Kinds): FieldComparison[] {
 
 type Analysis = Pick<Check, "verdict" | "summary" | "comparison" | "first_raw_difference" | "violation">;
 
+export const sameAmount = (a: Scalar | undefined, b: Scalar | undefined) => !missing(a) && !missing(b) && amount(a) === amount(b);
+
+/** Fills the links and rule results of one run. */
+export function judge(run: Run, rules: StageRule[], primary: string, linkField: string) {
+  run.links = linkStages(run, linkField);
+  run.stage_results = rules.map((rule) => evaluate(run, rule));
+  const { outcome, left, right, observed_at, message } = run.stage_results.find((r) => r.rule_id === primary)!;
+  run.rule = { outcome, left, right, observed_at, message };
+}
+
 /** Fills each run's rule results, then decides one verdict for the check. */
 export function analyze(runs: Run[], rules: StageRule[], primary: string, kinds: Kinds, linkField = "order_id"): Analysis {
-  for (const run of runs) {
-    run.links = linkStages(run, linkField);
-    run.stage_results = rules.map((rule) => evaluate(run, rule));
-    const { outcome, left, right, observed_at, message } = run.stage_results.find((r) => r.rule_id === primary)!;
-    run.rule = { outcome, left, right, observed_at, message };
-  }
+  for (const run of runs) judge(run, rules, primary, linkField);
   const comparison = compare(runs, kinds);
   const natural = comparison.find((c) => c.kind === "result" && c.differs_in_failing_case);
   const base = {

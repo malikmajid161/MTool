@@ -82,10 +82,42 @@ export interface Proposal {
   /** Nothing runs until the developer starts it. */
   status: "waiting" | "running" | "verified" | "failed" | "invalid";
   verification: Verification | null;
+  /** Set when the tests passed. The developer reads it and approves its plan_id. */
+  plan: FixPlan | null;
+  /** Set when the developer approved the plan. */
+  applied: AppliedFix | null;
+}
+
+/** Everything that one approval allows. Any change to the file gives a new test and a new plan. */
+export interface FixPlan {
+  plan_id: string;
+  file: string;
+  lines_added: number;
+  lines_removed: number;
+  sha_before: string;
+  sha_after: string;
+  /** What Mtool does after the approval, in order. */
+  steps: string[];
+  tested: string[];
+  not_tested: string[];
+}
+
+export interface AppliedFix {
+  /**
+   * applied: in the project and tested there. rolled_back: a test failed and the original file is back.
+   * undone: the developer took it out. interrupted: Mtool closed while working. failed: the file needs attention.
+   */
+  status: "applying" | "applied" | "rolled_back" | "undone" | "interrupted" | "failed";
+  approved_plan: string;
+  approved_at: string;
+  finished_at: string | null;
+  /** The tested cases, run again in the project itself. */
+  check: VerificationPhase | null;
+  message: string;
 }
 
 export interface VerificationPhase {
-  phase: "baseline" | "changed" | "restored";
+  phase: "baseline" | "changed" | "restored" | "applied";
   expected: "violated" | "held";
   cases: { label: string; role: "failing" | "control"; inputs: Record<string, Scalar>; outcome: "held" | "violated" | "not_evaluated"; message: string }[];
   passed: boolean;
@@ -96,6 +128,39 @@ export interface Verification {
   verified: boolean;
   /** One sentence, limited to the conditions that were tested. */
   conclusion: string;
+}
+
+/**
+ * analyst: names possible causes. fixer_a, fixer_b: propose changes without seeing each other.
+ * skeptic: attacks each change and adds inputs to test. engine: runs the experiments. It is not AI and it alone decides.
+ * reporter: explains the result.
+ */
+export type TeamAgent = "analyst" | "fixer_a" | "fixer_b" | "skeptic" | "engine" | "reporter";
+
+export interface TeamMessage {
+  id: string;
+  at: string;
+  round: number;
+  from: TeamAgent;
+  to: TeamAgent | "team";
+  kind: "cause" | "change" | "objection" | "result" | "report" | "problem";
+  text: string;
+  /** Items of this investigation that the message relies on, such as e4, w1, c1 or p2. Unknown IDs were removed. */
+  refs: string[];
+  proposal_id: string | null;
+}
+
+export interface Team {
+  status: "running" | "finished" | "failed" | "stopped";
+  round: number;
+  max_rounds: number;
+  messages: TeamMessage[];
+  /** One sentence about how the work ended. */
+  outcome: string;
+  calls: number;
+  max_calls: number;
+  tokens: number;
+  max_tokens: number;
 }
 
 export interface Investigation {
@@ -120,6 +185,8 @@ export interface Investigation {
   code: CodeLocation[];
   proposals: Proposal[];
   ai: { status: "off" | "ready" | "running" | "failed"; model: string | null; message: string; calls: number; tokens: number };
+  /** null until the team is started. */
+  team: Team | null;
   /** What this investigation did not test. */
   limits: string[];
   error: string | null;

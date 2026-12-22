@@ -1,5 +1,16 @@
 import { join } from "node:path";
 import type { Check } from "../contracts/evidence.ts";
+import { applyFix, undoFix } from "./investigate/apply.ts";
+import { createInterface } from "node:readline/promises";
+import { addProposal, verifyProposal } from "./investigate/verify.ts";
+import { newInvestigation, runInvestigation } from "./investigate/investigate.ts";
+import { investigationReport } from "./investigate/report.ts";
+import { listRecipes, loadRecipe, runRecipe, saveRecipe } from "./recipes.ts";
+import { aiState } from "./team/client.ts";
+import { runTeam } from "./team/team.ts";
+import { Store } from "./store.ts";
+import { readFile } from "node:fs/promises";
+import type { Investigation, NewProposal } from "../contracts/investigation.ts";
 import { loadManifest, newCheck, OUTPUT, runCheck } from "./check.ts";
 import { terminalReport } from "./report.ts";
 import { startServer } from "./server.ts";
@@ -37,6 +48,84 @@ async function acceptance(): Promise<number> {
   return results.every(([, ok]) => ok) ? 0 : 1;
 }
 
+const CASES = join(OUTPUT, "investigations");
+
+/** Checks a build, then investigates the violation. */
+async function investigate(build: string): Promise<Investigation | null> {
+  const found = await check(build);
+  if (found.verdict !== "VIOLATION") { console.log("There is no violation to investigate."); return null; }
+  const { manifest } = await loadManifest();
+  const inv = await runInvestigation(newInvestigation(found), found, manifest, CASES, (e) => { if (e.type === "progress") console.error(`  ${e.step}`); });
+  console.log(`\n${investigationReport(inv, join(CASES, inv.investigation_id))}\n`);
+  return inv;
+}
+
+/** Tests a change from a JSON file: { file, before, after, explanation }. The project itself stays as it is. */
+async function verify(id: string, changeFile: string): Promise<number> {
+  const inv = await new Store<Investigation>(CASES, "investigation.json").load(id);
+  if (!inv || inv.status !== "finished") throw new Error(`No finished investigation ${id}`);
+  const { manifest } = await loadManifest();
+  const proposal = await addProposal(inv, manifest, JSON.parse(await readFile(changeFile, "utf8")) as NewProposal, "developer");
+  console.log(proposal.diff);
+  await verifyProposal(inv, proposal, manifest, CASES, (e) => { if (e.type === "progress") console.error(`  ${e.step}`); });
+  console.log(`\n${proposal.status.toUpperCase()}: ${proposal.verification!.conclusion}`);
+  return proposal.status === "verified" ? 0 : 1;
+}
+
+/** Shows the plan and waits for the developer's own yes. Nothing changes before that. */
+async function fix(id: string, proposalId: string, undo: boolean): Promise<number> {
+  const inv = await new Store<Investigation>(CASES, "investigation.json").load(id);
+  const p = inv?.proposals.find((x) => x.id === proposalId);
+  if (!inv || !p) throw new Error(`No change ${proposalId} in investigation ${id}`);
+  if (undo) { await undoFix(inv, p, CASES); console.log(p.applied!.message); return 0; }
+  if (!p.plan) throw new Error("Only a change that passed its tests can be applied");
+  console.log(`Fix plan ${p.plan.plan_id}\n\n${p.explanation}\n\n${p.diff}\nSteps\n${p.plan.steps.map((s, i) => `  ${i + 1}. ${s}`).join("\n")}\n\nTested\n${p.plan.tested.map((t) => `  - ${t}`).join("\n")}\n\nNot tested\n${p.plan.not_tested.map((t) => `  - ${t}`).join("\n")}\n`);
+  const ask = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await ask.question(`Change ${p.file} in your project? Type yes to approve: `).finally(() => ask.close());
+  if (answer.trim().toLowerCase() !== "yes") { console.log("Not approved. Nothing changed."); return 1; }
+  const { manifest } = await loadManifest();
+  await applyFix(inv, p, manifest, CASES, p.plan.plan_id, (e) => { if (e.type === "progress") console.log(`  ${e.step}`); });
+  console.log(`\n${p.applied!.status.toUpperCase()}: ${p.applied!.message}\nReport: ${join(CASES, id, `${p.id}-report.md`)}`);
+  return p.applied!.status === "applied" ? 0 : 1;
+}
+
+async function team(id: string): Promise<number> {
+  const inv = await new Store<Investigation>(CASES, "investigation.json").load(id);
+  if (!inv || inv.status !== "finished") throw new Error(`No finished investigation ${id}`);
+  inv.ai = aiState();
+  if (inv.ai.status === "off") throw new Error(inv.ai.message);
+  const { manifest } = await loadManifest();
+  const controller = new AbortController();
+  process.once("SIGINT", () => controller.abort());
+  await runTeam(inv, manifest, CASES, () => {}, controller.signal);
+  for (const m of inv.team!.messages) console.log(`[${m.round}] ${m.from} to ${m.to}${m.proposal_id ? ` (${m.proposal_id})` : ""}: ${m.text}`);
+  console.log(`\n${inv.team!.outcome} ${inv.team!.calls} AI calls, ${inv.team!.tokens} tokens.\n${inv.finding.toUpperCase()}: ${inv.summary}`);
+  return inv.finding === "verified" ? 0 : 1;
+}
+
+async function recipe(action: string | undefined, args: string[]): Promise<number> {
+  const { manifest } = await loadManifest();
+  if (action === "save" && args.length === 2) {
+    const inv = await new Store<Investigation>(CASES, "investigation.json").load(args[0]!);
+    if (!inv) throw new Error(`No investigation ${args[0]}`);
+    const saved = await saveRecipe(inv, manifest, args[1]);
+    console.log(`Saved ${saved.recipe_id} (${saved.status}, ${saved.cases.length} cases)`);
+    return 0;
+  }
+  if (action === "run" && args[0]) {
+    const recipes = args[1] ? [await loadRecipe(args[1])] : await listRecipes();
+    if (!recipes.length || recipes.includes(null)) throw new Error(args[1] ? `No recipe ${args[1]}` : "There are no recipes yet");
+    let failed = 0;
+    for (const r of recipes) {
+      const run = await runRecipe(r!, args[0], manifest);
+      console.log(`${run.status.toUpperCase()}: ${r!.name}. ${run.message}`);
+      if (run.status !== "passed") failed++;
+    }
+    return failed ? 1 : 0;
+  }
+  throw new Error("Usage: mtool recipe save <investigation> <name> | recipe run <build> [recipe]");
+}
+
 async function site(url: string, flags: string[]): Promise<number> {
   const pages = flags.find((f) => f.startsWith("--pages="));
   const request = parseSiteRequest({ url, allowed: flags.includes("--i-own-this-site"), ...(pages && { max_pages: Number(pages.split("=")[1]) }) });
@@ -51,12 +140,17 @@ try {
     const { verdict } = await check(argument);
     process.exitCode = verdict === "PASS" ? 0 : verdict === "VIOLATION" ? 1 : 2;
   } else if (command === "acceptance") process.exitCode = await acceptance();
+  else if (command === "investigate" && argument) process.exitCode = (await investigate(argument))?.status === "finished" ? 0 : 2;
+  else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
+  else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
+  else if ((command === "fix" || command === "undo") && argument && process.argv[4]) process.exitCode = await fix(argument, process.argv[4], command === "undo");
+  else if (command === "recipe") process.exitCode = await recipe(argument, process.argv.slice(4));
   else if (command === "site" && argument) process.exitCode = await site(argument, process.argv.slice(4));
   else if (command === "serve") {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | site <address> --i-own-this-site [--pages=10] | acceptance | serve");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | acceptance | serve");
     process.exitCode = 2;
   }
 } catch (error) {

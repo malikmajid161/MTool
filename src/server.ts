@@ -3,10 +3,18 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../contracts/evidence.ts";
+import type { Investigation, InvestigationEvent, InvestigationListItem, NewProposal } from "../contracts/investigation.ts";
 import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
 import { loadManifest, newCheck, OUTPUT, ROOT, runCheck } from "./check.ts";
 import { RequestError } from "./errors.ts";
+import { askAi } from "./investigate/ai.ts";
+import { aiState } from "./team/client.ts";
+import { runTeam } from "./team/team.ts";
+import { newInvestigation, runInvestigation, save as saveInvestigation } from "./investigate/investigate.ts";
+import { applyFix, assertApproved, undoFix } from "./investigate/apply.ts";
+import { addProposal, verifyProposal } from "./investigate/verify.ts";
 import { Jobs } from "./jobs.ts";
+import { listRecipes, loadRecipe, runRecipe, saveRecipe } from "./recipes.ts";
 import { toRule } from "./manifest.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
@@ -67,6 +75,47 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   const sitesFolder = join(output, "sites");
   const sites = new Store<SiteCheck>(sitesFolder, "site.json");
 
+  const casesFolder = join(output, "investigations");
+  const cases = new Store<Investigation>(casesFolder, "investigation.json");
+  const findCase = async (id: string) => {
+    const inv = await cases.load(id);
+    if (!inv) throw missing("investigation");
+    // The key can be added or removed after the investigation was saved.
+    const now = aiState();
+    if ((now.status === "off") !== (inv.ai.status === "off")) Object.assign(inv.ai, { status: now.status, model: now.model, message: now.message });
+    // Mtool may have been closed while the team was working.
+    if (inv.team?.status === "running" && !jobs.isRunning("investigation", id)) Object.assign(inv.team, { status: "stopped", outcome: "Mtool was closed while the team was working. Finished experiments are kept." });
+    if (!jobs.isRunning("investigation", id)) for (const p of inv.proposals) if (p.applied?.status === "applying") Object.assign(p.applied, { status: "interrupted", message: `Mtool was closed while it applied this fix. Undo it to be sure that ${p.file} is the original.` });
+    return inv;
+  };
+  const findProposal = (inv: Investigation, pid: string) => {
+    const p = inv.proposals.find((x) => x.id === pid);
+    if (!p) throw missing("proposal");
+    return p;
+  };
+  /** A result can be complete in memory while its browser and database still close. Until the slot is free it is shown as running. */
+  let working: { id: string; show: (inv: Investigation) => void } | null = null;
+  const work = (inv: Investigation, show: (copy: Investigation) => void, job: (send: (e: InvestigationEvent) => void) => Promise<unknown>) => {
+    const id = inv.investigation_id;
+    const running = jobs.run<InvestigationEvent, unknown>("investigation", id, job);
+    const mine = working = { id, show };
+    background(cases, id, inv, running.finally(() => { if (working === mine) working = null; }));
+  };
+  const showProposal = (pid: string, show: (p: Investigation["proposals"][number]) => void) => (inv: Investigation) => { const p = inv.proposals.find((x) => x.id === pid); if (p) show(p); };
+  const shown = (inv: Investigation): Investigation => {
+    if (working?.id !== inv.investigation_id || !jobs.isRunning("investigation", inv.investigation_id)) return inv;
+    const copy = structuredClone(inv);
+    working.show(copy);
+    return copy;
+  };
+  let stopTeam: { id: string; controller: AbortController } | null = null;
+  const finishedCase = async (id: string) => {
+    const inv = await findCase(id);
+    jobs.assertFree();
+    if (inv.status !== "finished") throw new RequestError(400, "not_finished", "This investigation has no finished result");
+    return inv;
+  };
+
   /** Holds the result in memory while it is produced. Failures inside a job are part of its result. */
   const background = <T extends { started_at: string }>(store: Store<T>, id: string, value: T, work: Promise<unknown>) => {
     store.hold(id, value);
@@ -108,7 +157,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       background(sites, check.site_check_id, check, jobs.run<SiteEvent, SiteCheck>("site", check.site_check_id, (send) => siteRunner(check, request, sitesFolder, send)));
       json(res, 202, { site_check_id: check.site_check_id });
     },
-    "GET site-checks/:id": async (_req, res, [id]) => { const c = await sites.load(id!); if (!c) throw missing("website check"); json(res, 200, c); },
+    "GET site-checks/:id": async (_req, res, [id]) => { const c = await sites.load(id!); if (!c) throw missing("website check"); json(res, 200, jobs.isRunning("site", id!) ? { ...c, status: "running" } : c); },
     "GET site-checks/:id/events": async (req, res, [id]) => {
       const c = await sites.load(id!);
       if (!c) throw missing("website check");
@@ -117,6 +166,108 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     "GET site-checks/:id/screenshots/:name": (_req, res, [id, name]) => {
       if (!ID.test(id!) || !/^(p\d{1,2}-(desktop|mobile)|flow\d{1,2})$/.test(name!)) throw missing("screenshot");
       return sendImage(res, sites.path(id!, `${name}.png`));
+    },
+
+    "GET investigations": async (_req, res) => json(res, 200, (await cases.list()).map(({ investigation_id, check_id, build, status, finding, summary, started_at }): InvestigationListItem => ({ investigation_id, check_id, build, status, finding, summary, started_at }))),
+    "POST investigations": async (req, res) => {
+      const { check_id } = await readBody(req);
+      const check = typeof check_id === "string" ? await checks.load(check_id) : null;
+      if (!check) throw missing("check");
+      jobs.assertFree();
+      const inv = newInvestigation(check);
+      const { manifest } = await loadManifest();
+      work(inv, (x) => { x.status = "running"; }, (send) => runInvestigation(inv, check, manifest, casesFolder, send));
+      json(res, 202, { investigation_id: inv.investigation_id });
+    },
+    "GET investigations/:id": async (_req, res, [id]) => json(res, 200, shown(await findCase(id!))),
+    "GET investigations/:id/events": async (req, res, [id]) => {
+      const inv = await findCase(id!);
+      jobs.stream("investigation", id!, req, res, { type: "done", step: inv.summary, at: inv.finished_at ?? inv.started_at } as InvestigationEvent);
+    },
+    "GET investigations/:id/screenshots/:name": (_req, res, [id, name]) => {
+      if (!ID.test(id!) || !/^(e\d{1,3}|p\d{1,3}-(baseline|changed|restored|applied)-\d{1,3})$/.test(name!)) throw missing("screenshot");
+      return sendImage(res, cases.path(id!, `${name}.png`));
+    },
+    "POST investigations/:id/proposals": async (req, res, [id]) => {
+      const body = await readBody(req);
+      const inv = await finishedCase(id!);
+      const proposal = await addProposal(inv, (await loadManifest()).manifest, body as unknown as NewProposal, "developer");
+      await saveInvestigation(inv, casesFolder);
+      json(res, 201, proposal);
+    },
+    "POST investigations/:id/proposals/:pid/run": async (req, res, [id, pid]) => {
+      await readBody(req);
+      const inv = await finishedCase(id!);
+      const proposal = findProposal(inv, pid!);
+      if (proposal.applied?.status === "applied") throw new RequestError(409, "already_applied", "This fix is already in your project. Undo it before you test it again");
+      const { manifest } = await loadManifest();
+      work(inv, showProposal(proposal.id, (p) => { p.status = "running"; }), (send) => verifyProposal(inv, proposal, manifest, casesFolder, send));
+      json(res, 202, {});
+    },
+    "POST investigations/:id/proposals/:pid/apply": async (req, res, [id, pid]) => {
+      const { plan_id } = await readBody(req);
+      const inv = await finishedCase(id!);
+      const proposal = findProposal(inv, pid!);
+      const { manifest } = await loadManifest();
+      await assertApproved(inv, proposal, manifest, plan_id);
+      work(inv, showProposal(proposal.id, (p) => { if (p.applied) p.applied.status = "applying"; }), (send) => applyFix(inv, proposal, manifest, casesFolder, plan_id, send));
+      json(res, 202, {});
+    },
+    "POST investigations/:id/proposals/:pid/undo": async (req, res, [id, pid]) => {
+      await readBody(req);
+      const inv = await finishedCase(id!);
+      const proposal = findProposal(inv, pid!);
+      await undoFix(inv, proposal, casesFolder);
+      json(res, 200, proposal);
+    },
+    "GET investigations/:id/proposals/:pid/report": async (_req, res, [id, pid]) => {
+      const proposal = findProposal(await findCase(id!), pid!);
+      const text = await readFile(cases.path(id!, `${proposal.id}-report.md`), "utf8").catch(() => { throw missing("fix report"); });
+      res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", "Content-Disposition": `attachment; filename="fix-report-${proposal.id}.md"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.end(text);
+    },
+    "POST investigations/:id/ask-ai": async (req, res, [id]) => {
+      await readBody(req);
+      const inv = await finishedCase(id!);
+      if (inv.ai.status === "off") throw new RequestError(400, "ai_off", inv.ai.message);
+      const { manifest } = await loadManifest();
+      work(inv, (x) => { x.ai.status = "running"; }, (send) => askAi(inv, manifest, casesFolder, send));
+      json(res, 202, {});
+    },
+
+    "POST investigations/:id/team": async (req, res, [id]) => {
+      const { allow_runs } = await readBody(req);
+      const inv = await finishedCase(id!);
+      if (inv.ai.status === "off") throw new RequestError(400, "ai_off", inv.ai.message);
+      if (allow_runs !== true) throw new RequestError(400, "not_allowed", "Allow the team to run its changes in a temporary copy on this computer");
+      if (!inv.code.length) throw new RequestError(400, "no_code", "No code was located for this failure, so the team has nothing to change");
+      const { manifest } = await loadManifest();
+      const controller = new AbortController();
+      stopTeam = { id: id!, controller };
+      work(inv, (x) => { if (x.team) x.team.status = "running"; }, (send) => runTeam(inv, manifest, casesFolder, send, controller.signal).finally(() => { stopTeam = null; }));
+      json(res, 202, {});
+    },
+    "POST investigations/:id/team/stop": async (req, res, [id]) => {
+      await readBody(req);
+      if (stopTeam?.id !== id) throw new RequestError(400, "not_running", "No team is working on this investigation");
+      stopTeam!.controller.abort();
+      json(res, 202, {});
+    },
+
+    "GET recipes": async (_req, res) => json(res, 200, await listRecipes()),
+    "POST recipes": async (req, res) => {
+      const { investigation_id, name } = await readBody(req);
+      const inv = typeof investigation_id === "string" ? await cases.load(investigation_id) : null;
+      if (!inv) throw missing("investigation");
+      json(res, 201, await saveRecipe(inv, (await loadManifest()).manifest, name));
+    },
+    "POST recipes/:id/runs": async (req, res, [id]) => {
+      const { build } = await readBody(req);
+      const recipe = await loadRecipe(id!);
+      if (!recipe) throw missing("recipe");
+      const { manifest } = await loadManifest();
+      if (typeof build !== "string" || !manifest.builds.some((b) => b.id === build)) throw new RequestError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
+      json(res, 200, await jobs.run("recipe", recipe.recipe_id, () => runRecipe(recipe, build, manifest)));
     },
   };
   const table = Object.entries(routes).map(([key, handler]) => {
@@ -127,7 +278,12 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   const route = async (req: IncomingMessage, res: ServerResponse) => {
     if (!isLocal(`http://${req.headers.host}`) || (req.headers.origin && !isLocal(req.headers.origin))) throw new RequestError(403, "local_only", "Mtool accepts requests from this computer only");
     let path: string;
-    try { path = decodeURIComponent(new URL(req.url!, "http://localhost").pathname); } catch { throw new RequestError(400, "bad_path", "The address is not valid"); }
+    try {
+      const sent = decodeURIComponent(req.url!.split(/[?#]/)[0]!);
+      // new URL() resolves "..", so the check uses the path as it was sent.
+      if (sent.split(/[\\/]/).includes("..")) throw missing("address");
+      path = decodeURIComponent(new URL(req.url!, "http://localhost").pathname);
+    } catch (e) { if (e instanceof RequestError) throw e; throw new RequestError(400, "bad_path", "The address is not valid"); }
     if (path !== "/api" && !path.startsWith("/api/")) {
       if (req.method !== "GET") throw new RequestError(405, "method_not_allowed", "Use GET");
       return serveUi(path, res);

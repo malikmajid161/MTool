@@ -25,6 +25,12 @@ export interface Manifest {
   stage_rules: StageRule[];
   /** id of the stage rule shown for every run. It compares two stages. */
   primary_rule: string;
+  /** Folders with the app's own code. Needed to locate code and test a fix. */
+  source: string[];
+  /** Harmless value of each input. Used to find which inputs trigger a failure. */
+  neutral: Record<string, Scalar>;
+  /** More inputs with their correct values. They widen an investigation and guard a fix. */
+  known_cases: { label: string; inputs: Record<string, Scalar>; expected: Record<string, Scalar> }[];
   timeouts: { step_ms: number; database_wait_ms: number; settle_ms: number };
 }
 
@@ -69,6 +75,16 @@ export function parseManifest(text: string): Manifest {
   const primary = manifest.stage_rules.find((r) => r.id === manifest.primary_rule);
   if (!primary || primary.left.source === "expected") throw bad("primary_rule", "must be the id of a stage rule that compares two stages");
   for (const c of manifest.cases) c.expected ??= {};
+  manifest.source ??= [];
+  manifest.neutral ??= {};
+  manifest.known_cases ??= [];
+  if (!Array.isArray(manifest.source) || manifest.source.some((s) => typeof s !== "string" || !s || /^([\\/]|[a-z]:)|(^|[\\/])\.\.([\\/]|$)/i.test(s))) throw bad("source", "must list folders inside this project");
+  const inputs = Object.keys(manifest.cases[0]!.inputs).sort().join();
+  if (!Array.isArray(manifest.known_cases)) throw bad("known_cases", "must be a list");
+  manifest.known_cases.forEach((c, i) => {
+    if (typeof c?.label !== "string" || Object.keys(c.inputs ?? {}).sort().join() !== inputs) throw bad(`known_cases[${i}]`, "needs a label and the same inputs as the cases");
+    c.expected ??= {};
+  });
   return manifest;
 }
 

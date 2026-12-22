@@ -1,4 +1,3 @@
-// Seeded bug: the discount is taken from one unit, whatever the quantity.
 export async function saveOrder(db, { product, quantity, coupon }) {
   const { rows } = await db.query(
     `INSERT INTO orders (product_id, quantity, coupon, total)

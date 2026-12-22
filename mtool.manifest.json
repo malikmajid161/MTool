@@ -41,6 +41,9 @@
       }
     }
   ],
+  "source": [
+    "demo-shop"
+  ],
   "cases": [
     {
       "role": "working",
@@ -62,6 +65,42 @@
       },
       "expected": {
         "total": 900
+      }
+    }
+  ],
+  "neutral": {
+    "quantity": 1,
+    "coupon": ""
+  },
+  "known_cases": [
+    {
+      "label": "Quantity 1 without coupon",
+      "inputs": {
+        "quantity": 1,
+        "coupon": ""
+      },
+      "expected": {
+        "total": 500
+      }
+    },
+    {
+      "label": "Quantity 2 without coupon",
+      "inputs": {
+        "quantity": 2,
+        "coupon": ""
+      },
+      "expected": {
+        "total": 1000
+      }
+    },
+    {
+      "label": "Quantity 3 with coupon",
+      "inputs": {
+        "quantity": 3,
+        "coupon": "SAVE10"
+      },
+      "expected": {
+        "total": 1350
       }
     }
   ],

@@ -1,0 +1,1533 @@
+{
+  "schema_version": 1,
+  "investigation_id": "20261222201305-9d3645",
+  "check_id": "20261222201300-1a53c6",
+  "build": "buggy",
+  "status": "finished",
+  "finding": "verified",
+  "started_at": "2026-12-22T20:13:05.879Z",
+  "finished_at": "2026-12-22T20:13:11.790Z",
+  "rule_id": "saved-equals-confirmed",
+  "rule_statement": "The total saved in the database equals the total confirmed by the API.",
+  "observed_at": "database",
+  "summary": "It fails when quantity is 2 and coupon is SAVE10. Making any one of these harmless stops the failure. Changing demo-shop/builds/buggy/save-order.js removes the failure, and restoring it brings the failure back.",
+  "trigger": {
+    "inputs": {
+      "quantity": 2,
+      "coupon": "SAVE10"
+    },
+    "kept": [
+      "quantity",
+      "coupon"
+    ],
+    "statement": "It fails when quantity is 2 and coupon is SAVE10. Making any one of these harmless stops the failure."
+  },
+  "suspects": [
+    {
+      "id": "chance",
+      "title": "The failure is random",
+      "prediction": "The same order sometimes succeeds",
+      "status": "rejected",
+      "reason": "The same order failed in the check and again in e1",
+      "evidence": [
+        {
+          "kind": "experiment",
+          "id": "e1",
+          "text": "Does the same order fail again? Predicted held, observed violated"
+        }
+      ]
+    },
+    {
+      "id": "any",
+      "title": "No special input is needed",
+      "prediction": "The order fails with every input at its harmless value",
+      "status": "rejected",
+      "reason": "e2 contradicts it: api confirmed_total is 450; database saved_total is 450.00",
+      "evidence": [
+        {
+          "kind": "experiment",
+          "id": "e1",
+          "text": "Does the same order fail again? Predicted violated, observed violated"
+        },
+        {
+          "kind": "experiment",
+          "id": "e2",
+          "text": "Does it fail with only coupon is SAVE10? Predicted violated, observed held"
+        }
+      ]
+    },
+    {
+      "id": "only-quantity",
+      "title": "\"quantity is 2\" is enough on its own",
+      "prediction": "The order fails when only quantity keeps its failing value",
+      "status": "rejected",
+      "reason": "e4 contradicts it: api confirmed_total is 1000; database saved_total is 1000.00",
+      "evidence": [
+        {
+          "kind": "experiment",
+          "id": "e1",
+          "text": "Does the same order fail again? Predicted violated, observed violated"
+        },
+        {
+          "kind": "experiment",
+          "id": "e2",
+          "text": "Does it fail with only coupon is SAVE10? Predicted held, observed held"
+        },
+        {
+          "kind": "experiment",
+          "id": "e3",
+          "text": "Does it fail with only harmless inputs? Predicted held, observed held"
+        },
+        {
+          "kind": "experiment",
+          "id": "e4",
+          "text": "Does it fail with only quantity is 2? Predicted violated, observed held"
+        }
+      ]
+    },
+    {
+      "id": "only-coupon",
+      "title": "\"coupon is SAVE10\" is enough on its own",
+      "prediction": "The order fails when only coupon keeps its failing value",
+      "status": "rejected",
+      "reason": "e2 contradicts it: api confirmed_total is 450; database saved_total is 450.00",
+      "evidence": [
+        {
+          "kind": "experiment",
+          "id": "e1",
+          "text": "Does the same order fail again? Predicted violated, observed violated"
+        },
+        {
+          "kind": "experiment",
+          "id": "e2",
+          "text": "Does it fail with only coupon is SAVE10? Predicted violated, observed held"
+        }
+      ]
+    },
+    {
+      "id": "together",
+      "title": "Several inputs must come together",
+      "prediction": "The order succeeds when any one of them is harmless",
+      "status": "supported",
+      "reason": "Every experiment agreed with it, and each one ruled out another suspect",
+      "evidence": [
+        {
+          "kind": "experiment",
+          "id": "e1",
+          "text": "Does the same order fail again? Predicted violated, observed violated"
+        },
+        {
+          "kind": "experiment",
+          "id": "e2",
+          "text": "Does it fail with only coupon is SAVE10? Predicted held, observed held"
+        },
+        {
+          "kind": "experiment",
+          "id": "e3",
+          "text": "Does it fail with only harmless inputs? Predicted held, observed held"
+        },
+        {
+          "kind": "experiment",
+          "id": "e4",
+          "text": "Does it fail with only quantity is 2? Predicted held, observed held"
+        },
+        {
+          "kind": "verification",
+          "id": "p2",
+          "text": "The failure stops with this change and returns without it. Tested with 5 cases on the buggy build."
+        }
+      ]
+    },
+    {
+      "id": "first-write",
+      "title": "The value is wrong from the first write",
+      "prediction": "The first write already sets total to a wrong value",
+      "status": "supported",
+      "reason": "w1 wrote the wrong value first",
+      "evidence": [
+        {
+          "kind": "write",
+          "id": "w1",
+          "text": "INSERT on orders set total to 950"
+        },
+        {
+          "kind": "verification",
+          "id": "p2",
+          "text": "The failure stops with this change and returns without it. Tested with 5 cases on the buggy build."
+        }
+      ]
+    },
+    {
+      "id": "later-write",
+      "title": "A later write replaces a correct value",
+      "prediction": "A second write changes total after a correct first write",
+      "status": "rejected",
+      "reason": "No correct value was ever written",
+      "evidence": [
+        {
+          "kind": "write",
+          "id": "w1",
+          "text": "INSERT on orders set total to 950"
+        }
+      ]
+    }
+  ],
+  "experiments": [
+    {
+      "id": "e1",
+      "question": "Does the same order fail again?",
+      "inputs": {
+        "quantity": 2,
+        "coupon": "SAVE10"
+      },
+      "kept": [
+        "quantity",
+        "coupon"
+      ],
+      "executed": true,
+      "run": {
+        "run_id": "failing",
+        "role": "failing",
+        "label": "Quantity 2 with coupon",
+        "inputs": {
+          "quantity": 2,
+          "coupon": "SAVE10"
+        },
+        "expected": {
+          "total": 900
+        },
+        "browser": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:07.824Z",
+          "outcome": "Order placed",
+          "fields": {
+            "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "displayed_total": "900.00"
+          },
+          "screenshot": "/api/investigations/20261222201305-9d3645/screenshots/e1"
+        },
+        "api": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:07.890Z",
+          "method": "POST",
+          "path": "/api/orders",
+          "status": 201,
+          "request_body": {
+            "quantity": 2,
+            "coupon": "SAVE10"
+          },
+          "response_body": {
+            "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "confirmed_total": 900
+          },
+          "fields": {
+            "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "confirmed_total": 900
+          }
+        },
+        "database": {
+          "captured": true,
+          "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+          "params": [
+            "a0d44fd8-461f-4496-8a85-a8f331659cf4"
+          ],
+          "readings": [
+            {
+              "observed_at": "2026-12-22T20:13:07.918Z",
+              "row": {
+                "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+                "quantity": 2,
+                "coupon": "SAVE10",
+                "saved_total": "950.00",
+                "created_at": "2026-12-22T20:13:07.794Z"
+              }
+            },
+            {
+              "observed_at": "2026-12-22T20:13:08.423Z",
+              "row": {
+                "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+                "quantity": 2,
+                "coupon": "SAVE10",
+                "saved_total": "950.00",
+                "created_at": "2026-12-22T20:13:07.794Z"
+              }
+            }
+          ],
+          "changed_after_first_reading": false,
+          "changed_fields": [],
+          "fields": {
+            "order_id": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "quantity": 2,
+            "coupon": "SAVE10",
+            "saved_total": "950.00",
+            "created_at": "2026-12-22T20:13:07.794Z"
+          }
+        },
+        "links": [
+          {
+            "from": "api",
+            "to": "browser",
+            "field": "order_id",
+            "value": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "database",
+            "field": "order_id",
+            "value": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "logs",
+            "field": "order_id",
+            "value": "a0d44fd8-461f-4496-8a85-a8f331659cf4",
+            "basis": "exact"
+          }
+        ],
+        "logs": [
+          "{\"event\":\"order_placed\",\"order_id\":\"a0d44fd8-461f-4496-8a85-a8f331659cf4\",\"quantity\":2,\"coupon\":\"SAVE10\",\"confirmed_total\":900}"
+        ],
+        "rule": {
+          "outcome": "violated",
+          "left": 900,
+          "right": "950.00",
+          "observed_at": "database",
+          "message": "api confirmed_total is 900; database saved_total is 950.00"
+        },
+        "stage_results": [
+          {
+            "rule_id": "api-correct",
+            "statement": "The API confirms the correct total for the order.",
+            "left_label": "expected total",
+            "right_label": "api confirmed_total",
+            "outcome": "held",
+            "left": 900,
+            "right": 900,
+            "observed_at": null,
+            "message": "expected total is 900; api confirmed_total is 900"
+          },
+          {
+            "rule_id": "saved-equals-confirmed",
+            "statement": "The total saved in the database equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "database saved_total",
+            "outcome": "violated",
+            "left": 900,
+            "right": "950.00",
+            "observed_at": "database",
+            "message": "api confirmed_total is 900; database saved_total is 950.00"
+          },
+          {
+            "rule_id": "shown-equals-confirmed",
+            "statement": "The total shown in the browser equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "browser displayed_total",
+            "outcome": "held",
+            "left": 900,
+            "right": "900.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 900; browser displayed_total is 900.00"
+          }
+        ],
+        "problems": []
+      },
+      "outcome": "violated",
+      "message": "api confirmed_total is 900; database saved_total is 950.00",
+      "predictions": [
+        {
+          "suspect_id": "chance",
+          "predicts": "held"
+        },
+        {
+          "suspect_id": "any",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "only-quantity",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "only-coupon",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "together",
+          "predicts": "violated"
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "question": "Does it fail with only coupon is SAVE10?",
+      "inputs": {
+        "quantity": 1,
+        "coupon": "SAVE10"
+      },
+      "kept": [
+        "coupon"
+      ],
+      "executed": false,
+      "run": {
+        "run_id": "working-1",
+        "role": "working",
+        "label": "Quantity 1 with coupon",
+        "inputs": {
+          "quantity": 1,
+          "coupon": "SAVE10"
+        },
+        "expected": {
+          "total": 450
+        },
+        "browser": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:02.809Z",
+          "outcome": "Order placed",
+          "fields": {
+            "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "displayed_total": "450.00"
+          },
+          "screenshot": "/api/checks/20261222201300-1a53c6/screenshots/working-1"
+        },
+        "api": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:02.886Z",
+          "method": "POST",
+          "path": "/api/orders",
+          "status": 201,
+          "request_body": {
+            "quantity": 1,
+            "coupon": "SAVE10"
+          },
+          "response_body": {
+            "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "confirmed_total": 450
+          },
+          "fields": {
+            "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "confirmed_total": 450
+          }
+        },
+        "database": {
+          "captured": true,
+          "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+          "params": [
+            "8a4054db-d25c-4b68-9343-890ec6367e34"
+          ],
+          "readings": [
+            {
+              "observed_at": "2026-12-22T20:13:02.921Z",
+              "row": {
+                "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+                "quantity": 1,
+                "coupon": "SAVE10",
+                "saved_total": "450.00",
+                "created_at": "2026-12-22T20:13:02.768Z"
+              }
+            },
+            {
+              "observed_at": "2026-12-22T20:13:03.426Z",
+              "row": {
+                "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+                "quantity": 1,
+                "coupon": "SAVE10",
+                "saved_total": "450.00",
+                "created_at": "2026-12-22T20:13:02.768Z"
+              }
+            }
+          ],
+          "changed_after_first_reading": false,
+          "changed_fields": [],
+          "fields": {
+            "order_id": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "quantity": 1,
+            "coupon": "SAVE10",
+            "saved_total": "450.00",
+            "created_at": "2026-12-22T20:13:02.768Z"
+          }
+        },
+        "links": [
+          {
+            "from": "api",
+            "to": "browser",
+            "field": "order_id",
+            "value": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "database",
+            "field": "order_id",
+            "value": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "logs",
+            "field": "order_id",
+            "value": "8a4054db-d25c-4b68-9343-890ec6367e34",
+            "basis": "exact"
+          }
+        ],
+        "logs": [
+          "{\"event\":\"order_placed\",\"order_id\":\"8a4054db-d25c-4b68-9343-890ec6367e34\",\"quantity\":1,\"coupon\":\"SAVE10\",\"confirmed_total\":450}"
+        ],
+        "rule": {
+          "outcome": "held",
+          "left": 450,
+          "right": "450.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 450; database saved_total is 450.00"
+        },
+        "stage_results": [
+          {
+            "rule_id": "api-correct",
+            "statement": "The API confirms the correct total for the order.",
+            "left_label": "expected total",
+            "right_label": "api confirmed_total",
+            "outcome": "held",
+            "left": 450,
+            "right": 450,
+            "observed_at": null,
+            "message": "expected total is 450; api confirmed_total is 450"
+          },
+          {
+            "rule_id": "saved-equals-confirmed",
+            "statement": "The total saved in the database equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "database saved_total",
+            "outcome": "held",
+            "left": 450,
+            "right": "450.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 450; database saved_total is 450.00"
+          },
+          {
+            "rule_id": "shown-equals-confirmed",
+            "statement": "The total shown in the browser equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "browser displayed_total",
+            "outcome": "held",
+            "left": 450,
+            "right": "450.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 450; browser displayed_total is 450.00"
+          }
+        ],
+        "problems": []
+      },
+      "outcome": "held",
+      "message": "api confirmed_total is 450; database saved_total is 450.00",
+      "predictions": [
+        {
+          "suspect_id": "any",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "only-quantity",
+          "predicts": "held"
+        },
+        {
+          "suspect_id": "only-coupon",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "together",
+          "predicts": "held"
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "question": "Does it fail with only harmless inputs?",
+      "inputs": {
+        "quantity": 1,
+        "coupon": ""
+      },
+      "kept": [],
+      "executed": true,
+      "run": {
+        "run_id": "failing",
+        "role": "failing",
+        "label": "Quantity 1 without coupon",
+        "inputs": {
+          "quantity": 1,
+          "coupon": ""
+        },
+        "expected": {
+          "total": 500
+        },
+        "browser": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:08.856Z",
+          "outcome": "Order placed",
+          "fields": {
+            "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "displayed_total": "500.00"
+          },
+          "screenshot": "/api/investigations/20261222201305-9d3645/screenshots/e3"
+        },
+        "api": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:08.903Z",
+          "method": "POST",
+          "path": "/api/orders",
+          "status": 201,
+          "request_body": {
+            "quantity": 1,
+            "coupon": ""
+          },
+          "response_body": {
+            "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "confirmed_total": 500
+          },
+          "fields": {
+            "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "confirmed_total": 500
+          }
+        },
+        "database": {
+          "captured": true,
+          "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+          "params": [
+            "36e19d78-4007-4a7b-b8cc-cbafbc3290e0"
+          ],
+          "readings": [
+            {
+              "observed_at": "2026-12-22T20:13:08.929Z",
+              "row": {
+                "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+                "quantity": 1,
+                "coupon": null,
+                "saved_total": "500.00",
+                "created_at": "2026-12-22T20:13:08.827Z"
+              }
+            },
+            {
+              "observed_at": "2026-12-22T20:13:09.431Z",
+              "row": {
+                "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+                "quantity": 1,
+                "coupon": null,
+                "saved_total": "500.00",
+                "created_at": "2026-12-22T20:13:08.827Z"
+              }
+            }
+          ],
+          "changed_after_first_reading": false,
+          "changed_fields": [],
+          "fields": {
+            "order_id": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "quantity": 1,
+            "coupon": null,
+            "saved_total": "500.00",
+            "created_at": "2026-12-22T20:13:08.827Z"
+          }
+        },
+        "links": [
+          {
+            "from": "api",
+            "to": "browser",
+            "field": "order_id",
+            "value": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "database",
+            "field": "order_id",
+            "value": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "logs",
+            "field": "order_id",
+            "value": "36e19d78-4007-4a7b-b8cc-cbafbc3290e0",
+            "basis": "exact"
+          }
+        ],
+        "logs": [
+          "{\"event\":\"order_placed\",\"order_id\":\"36e19d78-4007-4a7b-b8cc-cbafbc3290e0\",\"quantity\":1,\"coupon\":null,\"confirmed_total\":500}"
+        ],
+        "rule": {
+          "outcome": "held",
+          "left": 500,
+          "right": "500.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 500; database saved_total is 500.00"
+        },
+        "stage_results": [
+          {
+            "rule_id": "api-correct",
+            "statement": "The API confirms the correct total for the order.",
+            "left_label": "expected total",
+            "right_label": "api confirmed_total",
+            "outcome": "held",
+            "left": 500,
+            "right": 500,
+            "observed_at": null,
+            "message": "expected total is 500; api confirmed_total is 500"
+          },
+          {
+            "rule_id": "saved-equals-confirmed",
+            "statement": "The total saved in the database equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "database saved_total",
+            "outcome": "held",
+            "left": 500,
+            "right": "500.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 500; database saved_total is 500.00"
+          },
+          {
+            "rule_id": "shown-equals-confirmed",
+            "statement": "The total shown in the browser equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "browser displayed_total",
+            "outcome": "held",
+            "left": 500,
+            "right": "500.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 500; browser displayed_total is 500.00"
+          }
+        ],
+        "problems": []
+      },
+      "outcome": "held",
+      "message": "api confirmed_total is 500; database saved_total is 500.00",
+      "predictions": [
+        {
+          "suspect_id": "only-quantity",
+          "predicts": "held"
+        },
+        {
+          "suspect_id": "together",
+          "predicts": "held"
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "question": "Does it fail with only quantity is 2?",
+      "inputs": {
+        "quantity": 2,
+        "coupon": ""
+      },
+      "kept": [
+        "quantity"
+      ],
+      "executed": true,
+      "run": {
+        "run_id": "failing",
+        "role": "failing",
+        "label": "Quantity 2 without coupon",
+        "inputs": {
+          "quantity": 2,
+          "coupon": ""
+        },
+        "expected": {
+          "total": 1000
+        },
+        "browser": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:09.862Z",
+          "outcome": "Order placed",
+          "fields": {
+            "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "displayed_total": "1000.00"
+          },
+          "screenshot": "/api/investigations/20261222201305-9d3645/screenshots/e4"
+        },
+        "api": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:09.902Z",
+          "method": "POST",
+          "path": "/api/orders",
+          "status": 201,
+          "request_body": {
+            "quantity": 2,
+            "coupon": ""
+          },
+          "response_body": {
+            "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "confirmed_total": 1000
+          },
+          "fields": {
+            "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "confirmed_total": 1000
+          }
+        },
+        "database": {
+          "captured": true,
+          "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+          "params": [
+            "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8"
+          ],
+          "readings": [
+            {
+              "observed_at": "2026-12-22T20:13:09.927Z",
+              "row": {
+                "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+                "quantity": 2,
+                "coupon": null,
+                "saved_total": "1000.00",
+                "created_at": "2026-12-22T20:13:09.825Z"
+              }
+            },
+            {
+              "observed_at": "2026-12-22T20:13:10.430Z",
+              "row": {
+                "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+                "quantity": 2,
+                "coupon": null,
+                "saved_total": "1000.00",
+                "created_at": "2026-12-22T20:13:09.825Z"
+              }
+            }
+          ],
+          "changed_after_first_reading": false,
+          "changed_fields": [],
+          "fields": {
+            "order_id": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "quantity": 2,
+            "coupon": null,
+            "saved_total": "1000.00",
+            "created_at": "2026-12-22T20:13:09.825Z"
+          }
+        },
+        "links": [
+          {
+            "from": "api",
+            "to": "browser",
+            "field": "order_id",
+            "value": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "database",
+            "field": "order_id",
+            "value": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "logs",
+            "field": "order_id",
+            "value": "5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8",
+            "basis": "exact"
+          }
+        ],
+        "logs": [
+          "{\"event\":\"order_placed\",\"order_id\":\"5fb4ab5d-18e0-45c0-ad03-7dc931afc1e8\",\"quantity\":2,\"coupon\":null,\"confirmed_total\":1000}"
+        ],
+        "rule": {
+          "outcome": "held",
+          "left": 1000,
+          "right": "1000.00",
+          "observed_at": null,
+          "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+        },
+        "stage_results": [
+          {
+            "rule_id": "api-correct",
+            "statement": "The API confirms the correct total for the order.",
+            "left_label": "expected total",
+            "right_label": "api confirmed_total",
+            "outcome": "held",
+            "left": 1000,
+            "right": 1000,
+            "observed_at": null,
+            "message": "expected total is 1000; api confirmed_total is 1000"
+          },
+          {
+            "rule_id": "saved-equals-confirmed",
+            "statement": "The total saved in the database equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "database saved_total",
+            "outcome": "held",
+            "left": 1000,
+            "right": "1000.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+          },
+          {
+            "rule_id": "shown-equals-confirmed",
+            "statement": "The total shown in the browser equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "browser displayed_total",
+            "outcome": "held",
+            "left": 1000,
+            "right": "1000.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 1000; browser displayed_total is 1000.00"
+          }
+        ],
+        "problems": []
+      },
+      "outcome": "held",
+      "message": "api confirmed_total is 1000; database saved_total is 1000.00",
+      "predictions": [
+        {
+          "suspect_id": "only-quantity",
+          "predicts": "violated"
+        },
+        {
+          "suspect_id": "together",
+          "predicts": "held"
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "question": "Does \"Quantity 3 with coupon\" fail as well?",
+      "inputs": {
+        "quantity": 3,
+        "coupon": "SAVE10"
+      },
+      "kept": [],
+      "executed": true,
+      "run": {
+        "run_id": "failing",
+        "role": "failing",
+        "label": "Quantity 3 with coupon",
+        "inputs": {
+          "quantity": 3,
+          "coupon": "SAVE10"
+        },
+        "expected": {
+          "total": 1350
+        },
+        "browser": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:10.930Z",
+          "outcome": "Order placed",
+          "fields": {
+            "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "displayed_total": "1350.00"
+          },
+          "screenshot": "/api/investigations/20261222201305-9d3645/screenshots/e5"
+        },
+        "api": {
+          "captured": true,
+          "observed_at": "2026-12-22T20:13:10.981Z",
+          "method": "POST",
+          "path": "/api/orders",
+          "status": 201,
+          "request_body": {
+            "quantity": 3,
+            "coupon": "SAVE10"
+          },
+          "response_body": {
+            "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "confirmed_total": 1350
+          },
+          "fields": {
+            "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "confirmed_total": 1350
+          }
+        },
+        "database": {
+          "captured": true,
+          "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+          "params": [
+            "cb63736e-217e-45a6-81b6-022450966cc7"
+          ],
+          "readings": [
+            {
+              "observed_at": "2026-12-22T20:13:11.008Z",
+              "row": {
+                "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+                "quantity": 3,
+                "coupon": "SAVE10",
+                "saved_total": "1450.00",
+                "created_at": "2026-12-22T20:13:10.878Z"
+              }
+            },
+            {
+              "observed_at": "2026-12-22T20:13:11.510Z",
+              "row": {
+                "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+                "quantity": 3,
+                "coupon": "SAVE10",
+                "saved_total": "1450.00",
+                "created_at": "2026-12-22T20:13:10.878Z"
+              }
+            }
+          ],
+          "changed_after_first_reading": false,
+          "changed_fields": [],
+          "fields": {
+            "order_id": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "quantity": 3,
+            "coupon": "SAVE10",
+            "saved_total": "1450.00",
+            "created_at": "2026-12-22T20:13:10.878Z"
+          }
+        },
+        "links": [
+          {
+            "from": "api",
+            "to": "browser",
+            "field": "order_id",
+            "value": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "database",
+            "field": "order_id",
+            "value": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "basis": "exact"
+          },
+          {
+            "from": "api",
+            "to": "logs",
+            "field": "order_id",
+            "value": "cb63736e-217e-45a6-81b6-022450966cc7",
+            "basis": "exact"
+          }
+        ],
+        "logs": [
+          "{\"event\":\"order_placed\",\"order_id\":\"cb63736e-217e-45a6-81b6-022450966cc7\",\"quantity\":3,\"coupon\":\"SAVE10\",\"confirmed_total\":1350}"
+        ],
+        "rule": {
+          "outcome": "violated",
+          "left": 1350,
+          "right": "1450.00",
+          "observed_at": "database",
+          "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+        },
+        "stage_results": [
+          {
+            "rule_id": "api-correct",
+            "statement": "The API confirms the correct total for the order.",
+            "left_label": "expected total",
+            "right_label": "api confirmed_total",
+            "outcome": "held",
+            "left": 1350,
+            "right": 1350,
+            "observed_at": null,
+            "message": "expected total is 1350; api confirmed_total is 1350"
+          },
+          {
+            "rule_id": "saved-equals-confirmed",
+            "statement": "The total saved in the database equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "database saved_total",
+            "outcome": "violated",
+            "left": 1350,
+            "right": "1450.00",
+            "observed_at": "database",
+            "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+          },
+          {
+            "rule_id": "shown-equals-confirmed",
+            "statement": "The total shown in the browser equals the total confirmed by the API.",
+            "left_label": "api confirmed_total",
+            "right_label": "browser displayed_total",
+            "outcome": "held",
+            "left": 1350,
+            "right": "1350.00",
+            "observed_at": null,
+            "message": "api confirmed_total is 1350; browser displayed_total is 1350.00"
+          }
+        ],
+        "problems": []
+      },
+      "outcome": "violated",
+      "message": "api confirmed_total is 1350; database saved_total is 1450.00",
+      "predictions": []
+    }
+  ],
+  "writes": [
+    {
+      "id": "w1",
+      "at": "2026-12-22T20:13:07.796Z",
+      "offset_ms": 0,
+      "operation": "INSERT",
+      "table": "orders",
+      "transaction_id": "667",
+      "application": "app",
+      "statement": "INSERT INTO orders (product_id, quantity, coupon, total)\n     VALUES ($1, $2::int, $3, $4::numeric * $2::int - $4::numeric * $5::int / 100) RETURNING id",
+      "changes": [
+        {
+          "field": "id",
+          "before": null,
+          "after": "a0d44fd8-461f-4496-8a85-a8f331659cf4"
+        },
+        {
+          "field": "total",
+          "before": null,
+          "after": 950
+        },
+        {
+          "field": "coupon",
+          "before": null,
+          "after": "SAVE10"
+        },
+        {
+          "field": "quantity",
+          "before": null,
+          "after": 2
+        },
+        {
+          "field": "created_at",
+          "before": null,
+          "after": "2026-12-23T01:13:07.794111+05:00"
+        },
+        {
+          "field": "product_id",
+          "before": null,
+          "after": "notebook"
+        }
+      ],
+      "wrote_wrong_value": true
+    }
+  ],
+  "code": [
+    {
+      "id": "c1",
+      "file": "demo-shop/builds/buggy/save-order.js",
+      "start_line": 3,
+      "end_line": 4,
+      "first_line": 1,
+      "lines": [
+        "export async function saveOrder(db, { product, quantity, coupon }) {",
+        "  const { rows } = await db.query(",
+        "    `INSERT INTO orders (product_id, quantity, coupon, total)",
+        "     VALUES ($1, $2::int, $3, $4::numeric * $2::int - $4::numeric * $5::int / 100) RETURNING id`,",
+        "    [product.id, quantity, coupon?.code ?? null, product.price, coupon?.percent ?? 0],",
+        "  );",
+        "  return rows[0].id;"
+      ],
+      "match": "statement"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "p1",
+      "author": "developer",
+      "file": "demo-shop/builds/buggy/save-order.js",
+      "before": "$4::numeric * $2::int - $4::numeric * $5::int / 100)",
+      "after": "CASE WHEN $2::int = 2 THEN 900 ELSE $4::numeric * $2::int - $4::numeric * $5::int / 100 END)",
+      "explanation": "Take the discount from the whole order.",
+      "diff": "--- demo-shop/builds/buggy/save-order.js\n+++ demo-shop/builds/buggy/save-order.js\n@@ -1,7 +1,7 @@\n export async function saveOrder(db, { product, quantity, coupon }) {\n   const { rows } = await db.query(\n     `INSERT INTO orders (product_id, quantity, coupon, total)\n-     VALUES ($1, $2::int, $3, $4::numeric * $2::int - $4::numeric * $5::int / 100) RETURNING id`,\n+     VALUES ($1, $2::int, $3, CASE WHEN $2::int = 2 THEN 900 ELSE $4::numeric * $2::int - $4::numeric * $5::int / 100 END) RETURNING id`,\n     [product.id, quantity, coupon?.code ?? null, product.price, coupon?.percent ?? 0],\n   );\n   return rows[0].id;\n",
+      "status": "failed",
+      "verification": {
+        "phases": [
+          {
+            "phase": "baseline",
+            "expected": "violated",
+            "cases": [
+              {
+                "label": "Quantity 2 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 900; database saved_total is 950.00"
+              },
+              {
+                "label": "Quantity 3 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 3,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+              },
+              {
+                "label": "Quantity 1 with coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 450; database saved_total is 450.00"
+              },
+              {
+                "label": "Quantity 1 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 500; database saved_total is 500.00"
+              },
+              {
+                "label": "Quantity 2 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+              }
+            ],
+            "passed": true
+          },
+          {
+            "phase": "changed",
+            "expected": "held",
+            "cases": [
+              {
+                "label": "Quantity 2 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 900; database saved_total is 900.00"
+              },
+              {
+                "label": "Quantity 3 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 3,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+              },
+              {
+                "label": "Quantity 1 with coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 450; database saved_total is 450.00"
+              },
+              {
+                "label": "Quantity 1 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 500; database saved_total is 500.00"
+              },
+              {
+                "label": "Quantity 2 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": ""
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 1000; database saved_total is 900.00"
+              }
+            ],
+            "passed": false
+          }
+        ],
+        "verified": false,
+        "conclusion": "The change is not a fix: \"Quantity 3 with coupon\" still breaks a rule. api confirmed_total is 1350; database saved_total is 1450.00."
+      },
+      "plan": null,
+      "applied": null
+    },
+    {
+      "id": "p2",
+      "author": "developer",
+      "file": "demo-shop/builds/buggy/save-order.js",
+      "before": "$4::numeric * $2::int - $4::numeric * $5::int / 100)",
+      "after": "$4::numeric * $2::int * (100 - $5::int) / 100)",
+      "explanation": "Take the discount from the whole order.",
+      "diff": "--- demo-shop/builds/buggy/save-order.js\n+++ demo-shop/builds/buggy/save-order.js\n@@ -1,7 +1,7 @@\n export async function saveOrder(db, { product, quantity, coupon }) {\n   const { rows } = await db.query(\n     `INSERT INTO orders (product_id, quantity, coupon, total)\n-     VALUES ($1, $2::int, $3, $4::numeric * $2::int - $4::numeric * $5::int / 100) RETURNING id`,\n+     VALUES ($1, $2::int, $3, $4::numeric * $2::int * (100 - $5::int) / 100) RETURNING id`,\n     [product.id, quantity, coupon?.code ?? null, product.price, coupon?.percent ?? 0],\n   );\n   return rows[0].id;\n",
+      "status": "verified",
+      "verification": {
+        "phases": [
+          {
+            "phase": "baseline",
+            "expected": "violated",
+            "cases": [
+              {
+                "label": "Quantity 2 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 900; database saved_total is 950.00"
+              },
+              {
+                "label": "Quantity 3 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 3,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+              },
+              {
+                "label": "Quantity 1 with coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 450; database saved_total is 450.00"
+              },
+              {
+                "label": "Quantity 1 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 500; database saved_total is 500.00"
+              },
+              {
+                "label": "Quantity 2 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+              }
+            ],
+            "passed": true
+          },
+          {
+            "phase": "changed",
+            "expected": "held",
+            "cases": [
+              {
+                "label": "Quantity 2 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 900; database saved_total is 900.00"
+              },
+              {
+                "label": "Quantity 3 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 3,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 1350; database saved_total is 1350.00"
+              },
+              {
+                "label": "Quantity 1 with coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 450; database saved_total is 450.00"
+              },
+              {
+                "label": "Quantity 1 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 500; database saved_total is 500.00"
+              },
+              {
+                "label": "Quantity 2 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+              }
+            ],
+            "passed": true
+          },
+          {
+            "phase": "restored",
+            "expected": "violated",
+            "cases": [
+              {
+                "label": "Quantity 2 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 900; database saved_total is 950.00"
+              },
+              {
+                "label": "Quantity 3 with coupon",
+                "role": "failing",
+                "inputs": {
+                  "quantity": 3,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "violated",
+                "message": "api confirmed_total is 1350; database saved_total is 1450.00"
+              },
+              {
+                "label": "Quantity 1 with coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": "SAVE10"
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 450; database saved_total is 450.00"
+              },
+              {
+                "label": "Quantity 1 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 1,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 500; database saved_total is 500.00"
+              },
+              {
+                "label": "Quantity 2 without coupon",
+                "role": "control",
+                "inputs": {
+                  "quantity": 2,
+                  "coupon": ""
+                },
+                "outcome": "held",
+                "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+              }
+            ],
+            "passed": true
+          }
+        ],
+        "verified": true,
+        "conclusion": "The failure stops with this change and returns without it. Tested with 5 cases on the buggy build."
+      },
+      "plan": {
+        "plan_id": "b0e03186d3c39d89",
+        "file": "demo-shop/builds/buggy/save-order.js",
+        "lines_added": 1,
+        "lines_removed": 1,
+        "sha_before": "196b862aba5b9bfb5a9626a7171aad5a8287aacc822ceea4e7425a9da77cda11",
+        "sha_after": "56858c51a3d20035a6efb73e0f55c6d984a6c024f756f778cbaae54fc21db18f",
+        "steps": [
+          "Keep a copy of demo-shop/builds/buggy/save-order.js",
+          "Change demo-shop/builds/buggy/save-order.js as shown in the diff. No other file changes",
+          "Start the app from your project and run 2 failing cases and 3 working cases again",
+          "If any case fails, put the original file back",
+          "Write a report with the results"
+        ],
+        "tested": [
+          "Quantity 2 with coupon",
+          "Quantity 3 with coupon",
+          "Quantity 1 with coupon",
+          "Quantity 1 without coupon",
+          "Quantity 2 without coupon"
+        ],
+        "not_tested": [
+          "Inputs other than the 5 listed",
+          "Parts of the app that this flow does not use",
+          "Your deployed app and its real database. The tests use a temporary database"
+        ]
+      },
+      "applied": {
+        "status": "applied",
+        "approved_plan": "b0e03186d3c39d89",
+        "approved_at": "2026-12-22T20:13:43.961Z",
+        "finished_at": "2026-12-22T20:13:50.427Z",
+        "check": {
+          "phase": "applied",
+          "expected": "held",
+          "cases": [
+            {
+              "label": "Quantity 2 with coupon",
+              "role": "failing",
+              "inputs": {
+                "quantity": 2,
+                "coupon": "SAVE10"
+              },
+              "outcome": "held",
+              "message": "api confirmed_total is 900; database saved_total is 900.00"
+            },
+            {
+              "label": "Quantity 3 with coupon",
+              "role": "failing",
+              "inputs": {
+                "quantity": 3,
+                "coupon": "SAVE10"
+              },
+              "outcome": "held",
+              "message": "api confirmed_total is 1350; database saved_total is 1350.00"
+            },
+            {
+              "label": "Quantity 1 with coupon",
+              "role": "control",
+              "inputs": {
+                "quantity": 1,
+                "coupon": "SAVE10"
+              },
+              "outcome": "held",
+              "message": "api confirmed_total is 450; database saved_total is 450.00"
+            },
+            {
+              "label": "Quantity 1 without coupon",
+              "role": "control",
+              "inputs": {
+                "quantity": 1,
+                "coupon": ""
+              },
+              "outcome": "held",
+              "message": "api confirmed_total is 500; database saved_total is 500.00"
+            },
+            {
+              "label": "Quantity 2 without coupon",
+              "role": "control",
+              "inputs": {
+                "quantity": 2,
+                "coupon": ""
+              },
+              "outcome": "held",
+              "message": "api confirmed_total is 1000; database saved_total is 1000.00"
+            }
+          ],
+          "passed": true
+        },
+        "message": "The fix is in demo-shop/builds/buggy/save-order.js. All 5 cases passed in your project."
+      }
+    }
+  ],
+  "ai": {
+    "status": "off",
+    "model": null,
+    "message": "AI is off. Add GROQ_API_KEY to the .env file and start Mtool again. Everything else works without it",
+    "calls": 0,
+    "tokens": 0
+  },
+  "team": null,
+  "limits": [
+    "Only the listed inputs were changed. A cause outside them, such as time or load, was not tested"
+  ],
+  "error": null
+}
