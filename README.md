@@ -1,0 +1,37 @@
+# Mtool
+
+Mtool ek sawal ka jawab deta hai: **"Quantity 1 sahi save hoti hai. Quantity 2 par sab se pehle kahan toot-ta hai?"**
+
+Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai. Phir browser, API aur PostgreSQL ka saboot order ID se jor kar ek hi rule lagata hai. Is mein AI nahi hai.
+
+## Chalana
+
+Chahiye: Node.js 22.18 ya naya, aur Chrome ya Edge. PostgreSQL install karne ki zaroorat nahi.
+
+```sh
+npm install
+npm run acceptance
+```
+
+| Command | Kaam |
+| --- | --- |
+| `npm run acceptance` | Dono builds check karta hai. Buggy fail aur fixed pass ho to exit code 0 |
+| `npm run check:buggy` | Sirf buggy build. Exit code 1 aana sahi hai |
+| `npm run check:fixed` | Sirf fixed build. Exit code 0 |
+| `npm run serve` | UI ke liye local API, `http://127.0.0.1:4317` |
+| `npm test` | Unit aur server tests |
+| `npm run typecheck` | TypeScript check |
+
+Nateeja `mtool-output/<check_id>/` mein hota hai: `report.md`, `evidence.json` aur screenshots.
+
+Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE ya Mtool ka apna error.
+
+## Hadein
+
+- Report batati hai ke farq **kahan nazar aaya**, kis code ne kiya yeh nahi.
+- Abhi sirf demo shop par test hua hai. Doosri app ke liye `mtool.manifest.json` haath se likhna hoga.
+- PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database se connection ka raasta nahi hai.
+
+## Kaam ki taqseem
+
+Codex: `ui/`. Claude: baaki sab. Usool `AGENTS.md` mein, faisle `.specs/decisions.md` mein, UI design `DESIGN.md` mein.
