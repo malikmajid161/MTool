@@ -1,0 +1,75 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Browser } from "playwright-core";
+import type { Check, ProgressEvent, RunId } from "../contracts/evidence.ts";
+import { analyze } from "./analyze.ts";
+import { captureRun, openBrowser } from "./capture.ts";
+import { startEnvironment, type Environment } from "./environment.ts";
+import { hashManifest, parseManifest, type Manifest } from "./manifest.ts";
+import { markdownReport } from "./report.ts";
+
+export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const OUTPUT = join(ROOT, "mtool-output");
+
+export async function loadManifest(): Promise<{ manifest: Manifest; hash: string }> {
+  const text = await readFile(join(ROOT, "mtool.manifest.json"), "utf8");
+  return { manifest: parseManifest(text), hash: hashManifest(text) };
+}
+
+export function newCheck(manifest: Manifest, hash: string, build: string): Check {
+  if (!manifest.builds.some((b) => b.id === build)) throw new Error(`Unknown build "${build}". Known builds: ${manifest.builds.map((b) => b.id).join(", ")}`);
+  const started_at = new Date().toISOString();
+  return {
+    schema_version: 1, check_id: `${started_at.replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`,
+    build, status: "running", started_at, finished_at: null, manifest_sha256: hash, rule: manifest.rule,
+    verdict: null, summary: "Check is running", runs: [], comparison: [], first_raw_difference: null, violation: null, error: null,
+  };
+}
+
+const cleanups = new Set<() => Promise<void>>();
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => void Promise.allSettled([...cleanups].map((c) => c())).then(() => process.exit(130)));
+}
+
+/** Runs the working case twice and the failing case once. Never throws: a failure is stored in check.error. */
+export async function runCheck(check: Check, manifest: Manifest, onProgress: (e: ProgressEvent) => void = () => {}): Promise<Check> {
+  const folder = join(OUTPUT, check.check_id);
+  const report = (run_id: RunId | null, step: string) => onProgress({ type: "progress", run_id, step, at: new Date().toISOString() });
+  let env: Environment | undefined;
+  let browser: Browser | undefined;
+  const cleanup = async () => { await browser?.close().catch(() => {}); await env?.stop(); };
+  cleanups.add(cleanup);
+  try {
+    await mkdir(folder, { recursive: true });
+    report(null, "Starting PostgreSQL and the app");
+    env = await startEnvironment(manifest, check.build, ROOT);
+    browser = await openBrowser();
+    const working = manifest.cases.find((c) => c.role === "working")!;
+    const failing = manifest.cases.find((c) => c.role === "failing")!;
+    for (const [runId, testCase] of [["working-1", working], ["working-2", working], ["failing", failing]] as const) {
+      check.runs.push(await captureRun({
+        browser, env, manifest, runId, testCase,
+        screenshotFile: join(folder, `${runId}.png`), screenshotUrl: `/api/checks/${check.check_id}/screenshots/${runId}`,
+        onStep: (step) => report(runId, step),
+      }));
+    }
+    report(null, "Comparing the runs");
+    Object.assign(check, analyze(check.runs, manifest.rule, manifest.kinds, manifest.link_field));
+    check.status = "finished";
+  } catch (error) {
+    Object.assign(check, { status: "error", verdict: null, summary: "Mtool could not finish the check", error: (error as Error).message });
+  }
+  await cleanup().catch((e: Error) => console.error(`Cleanup failed: ${e.message}`));
+  cleanups.delete(cleanup);
+  check.finished_at = new Date().toISOString();
+  try {
+    await writeFile(join(folder, "evidence.json"), JSON.stringify(check, null, 2));
+    if (check.status === "finished") await writeFile(join(folder, "report.md"), markdownReport(check));
+  } catch (error) {
+    Object.assign(check, { status: "error", verdict: null, summary: "Mtool could not save the check", error: (error as Error).message });
+  }
+  onProgress({ type: "done", run_id: null, step: check.summary, at: check.finished_at });
+  return check;
+}
