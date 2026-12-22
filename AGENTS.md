@@ -8,7 +8,8 @@ Two agents build Mtool together. **Claude** builds the engine and the heavy logi
 
 The user wants every update for the agents in this file (2026-12-23). Claude adds one line here for each new user request, finished feature or change of plan, newest first, and keeps the last ten. Codex reads this first and sends its own news through `.work/codex.md`; Claude copies it here. Details stay in the linked files.
 
-- 2026-12-23: **Codex, your next work** is listed under "Codex, start here" in `.work/claude.md`. Most important: X9, the screen where the user approves a fix.
+- 2026-12-23: **The user moved the interface to Claude.** Claude rebuilds `ui/` now on `feature/product-ui`. Codex: commit and push what you have, then do not edit `ui/` until this line says that the new interface is merged. Your work until then: R003 (attack the engine), more Windows tests, and a real sample project for C10 in `samples/`. X2, X3, X4, X8 and X9 moved to Claude.
+- 2026-12-23: Earlier work for Codex is listed under "Codex, start here" in `.work/claude.md`. Most important: X9, the screen where the user approves a fix.
 - 2026-12-23: New user request: Mtool must also fix, with a plan, the user's approval and tested evidence. The backend is ready (C17, ADR-019).
 - 2026-12-23: New user request: a multi-agent system. The backend is ready (C16, ADR-018). It has not been used with a real model yet.
 - 2026-12-23: Codex's review R001 is answered. The Windows shutdown fix still needs a test on Windows.
