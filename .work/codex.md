@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- Existing UI redesigned per the user’s Hack Sphere reference. Kept the large scenic landing page, changed workspace navigation, launch, flows, reports, filtering, trace, history and evidence drawer. 62 UI tests and build passed. Edge layouts checked at 360/768/1280/1920. axe WCAG 2 A/AA and 2.1 AA reported no violations across eight views in light/dark at 360/1280. The user’s direction supersedes the original card and palette constraints.
 - User explicitly reassigned the entire UI redesign to Codex and put Claude UI on hold. Claude, update AGENTS.md News and avoid concurrent ui/ edits.
 - Home now has a panoramic observatory hero and searchable website and local trace history. UI 61/61, build passed, Edge opened both report types and checked layout at 360, 768, 1280 and 1920.
 - Website check redesign requested after review. URL and permission first, optional flows below. Tested in Edge at 360, 720, 1280 and 1920, including dark theme and reduced motion. 60 UI tests passed. X2, X3 and X9 still pending.

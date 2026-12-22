@@ -8,6 +8,7 @@ import { SiteReport } from './SiteReport';
 import { Header } from './Header';
 import { App } from './App';
 import './site.css';
+import './workspace.css';
 
 const endpoint = '/api/site-checks';
 const params = new URLSearchParams(location.search);
@@ -15,9 +16,12 @@ const params = new URLSearchParams(location.search);
 export function Home() {
   if (params.has('trace') || params.has('check')) return <App />;
   return (
-    <div className="workbench site">
-      <Header />
-      <main className={params.has('site') ? 'website' : 'landing'}>
+    <div className={params.has('site') ? 'workbench site desk' : 'workbench site'}>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <Header landing={!params.has('site')} />
+      <main id="main" className={params.has('site') ? 'website' : 'landing'}>
         {params.has('site') ? <Site id={params.get('site')!} /> : <Landing />}
       </main>
     </div>
@@ -141,17 +145,23 @@ export function Site({ id = '' }: { id?: string }) {
         <>
           <div className="configure">
             <header>
-              <Globe />
+              <span className="overline">Website diagnostics</span>
               <h1>Check a website</h1>
               <p>
                 Find broken links, page errors and accessibility issues.
                 <br /> See how pages load and look on mobile.
               </p>
             </header>
-            <SiteForm start={start} busy={busy} />
-            <p className="scope-note">
-              Mtool follows links on this site. Forms are only submitted by flows you add.
-            </p>
+            <div className="launch-panel">
+              <SiteForm start={start} busy={busy} />
+            </div>
+            <div className="info-strip">
+              <Globe />
+              <h2>How it works</h2>
+              <p className="scope-note">
+                Mtool follows links on this site. Forms are only submitted by flows you add.
+              </p>
+            </div>
           </div>
         </>
       )}

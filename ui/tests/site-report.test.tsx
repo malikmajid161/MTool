@@ -120,3 +120,12 @@ it('caps the editor at ten flows and fifty steps per flow', () => {
   for (let i = 1; i < 10; i++) fireEvent.click(add);
   expect(add).toBeDisabled();
 }, 15000);
+it('clears all report filters with one action', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(report));
+  render(<Site id="abc" />);
+  await screen.findByText('Checked');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Page' }), { target: { value: 'p1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+  expect(screen.getByText('Slow load')).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Page' })).toHaveValue('');
+});

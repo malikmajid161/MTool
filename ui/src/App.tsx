@@ -17,13 +17,13 @@ export function App() {
   } = useWorkbench(closeDrawer);
 
   return <>
-    <div className="workbench" inert={selection ? true : undefined}>
+    <div className="workbench trace desk" inert={selection ? true : undefined}>
       <a className="skip-link" href="#main">Skip to result</a>
       <Header/>
       <main id="main">
         <section className="project-bar" aria-label="Check controls">
           <div>
-            <p className="eyebrow">Paired-run check</p>
+            <p className="eyebrow">Local trace</p>
             <h2>{project?.name ?? 'Local workbench'}</h2>
           </div>
           <form onSubmit={event => { event.preventDefault(); void startCheck(); }}>
@@ -58,7 +58,7 @@ export function App() {
           <p>A check compares two working runs and one changed input, tracing the evidence from Browser to API to Database.</p>
           <button className="primary" disabled={!build || starting} onClick={() => void startCheck()}>Run check</button>{project && <p className="rule">
             <span>Rule</span> {project.rule.statement}</p>}</section>}
-        <section className="history" aria-labelledby="history-title">
+        <section id="history" className="history" aria-labelledby="history-title">
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>
             <button onClick={() => { reloadHistory(); }}>Refresh history</button>
