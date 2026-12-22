@@ -40,7 +40,7 @@ test("1.1, 1.2 and 1.3 unsafe requests are refused", () => {
   for (const [bad, code] of [[{ url: "file:///etc/passwd" }, "invalid_url"], [{ url: "javascript:alert(1)" }, "invalid_url"], [{ url: "not a url" }, "invalid_url"], [{ allowed: false }, "not_allowed"], [{ allowed: "true" }, "not_allowed"], [{ flows: [{ name: "x", steps: [{ action: "delete", target: "a" }] }] }, "invalid_flow"], [{ flows: [{ name: "x", steps: [{ action: "goto", target: "https://other.example/" }] }] }, "invalid_flow"]] as const) {
     assert.throws(() => request(bad), (e: { code?: string }) => e.code === code, JSON.stringify(bad));
   }
-  assert.equal(request({ max_pages: 5000 }).max_pages, 50);
+  assert.throws(() => request({ max_pages: 51 }), /1 to 50/);
   assert.equal(parseSiteRequest({ url: "example.com", allowed: true }).url, "https://example.com/");
 });
 

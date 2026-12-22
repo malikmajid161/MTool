@@ -39,6 +39,7 @@ export async function runCheck(check: Check, manifest: Manifest, onProgress: (e:
   const report = (run_id: RunId | null, step: string) => onProgress({ type: "progress", run_id, step, at: new Date().toISOString() });
   let env: Environment | undefined;
   let browser: Browser | undefined;
+  let result: Partial<Check>;
   const cleanup = async () => { await browser?.close().catch(() => {}); await env?.stop(); };
   cleanups.add(cleanup);
   try {
@@ -56,20 +57,21 @@ export async function runCheck(check: Check, manifest: Manifest, onProgress: (e:
       }));
     }
     report(null, "Comparing the runs");
-    Object.assign(check, analyze(check.runs, manifest.stage_rules, manifest.primary_rule, manifest.kinds, manifest.link_field));
-    check.status = "finished";
+    result = { ...analyze(check.runs, manifest.stage_rules, manifest.primary_rule, manifest.kinds, manifest.link_field), status: "finished" };
   } catch (error) {
-    Object.assign(check, { status: "error", verdict: null, summary: "Mtool could not finish the check", error: (error as Error).message });
+    result = { status: "error", verdict: null, summary: "Mtool could not finish the check", error: (error as Error).message };
   }
   await cleanup().catch((e: Error) => console.error(`Cleanup failed: ${e.message}`));
   cleanups.delete(cleanup);
-  check.finished_at = new Date().toISOString();
+  // The check stays "running" until everything is closed and saved. After that, the next job can start at once.
+  const final: Check = { ...check, ...result, finished_at: new Date().toISOString() };
   try {
-    await writeFile(join(folder, "evidence.json"), JSON.stringify(check, null, 2));
-    if (check.status === "finished") await writeFile(join(folder, "report.md"), markdownReport(check));
+    await writeFile(join(folder, "evidence.json"), JSON.stringify(final, null, 2));
+    if (final.status === "finished") await writeFile(join(folder, "report.md"), markdownReport(final));
   } catch (error) {
-    Object.assign(check, { status: "error", verdict: null, summary: "Mtool could not save the check", error: (error as Error).message });
+    Object.assign(final, { status: "error", verdict: null, summary: "Mtool could not save the check", error: (error as Error).message });
   }
-  onProgress({ type: "done", run_id: null, step: check.summary, at: check.finished_at });
+  Object.assign(check, final);
+  onProgress({ type: "done", run_id: null, step: final.summary, at: final.finished_at! });
   return check;
 }

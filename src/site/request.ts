@@ -43,8 +43,8 @@ export function parseSiteRequest(input: unknown): SiteRequest {
   const url = parseAddress(body.url);
   if (body.allowed !== true) throw new RequestError(400, "not_allowed", "Confirm that you own this site or have permission to test it");
   const pages = body.max_pages ?? 10;
-  if (typeof pages !== "number" || !Number.isInteger(pages) || pages < 1) throw new RequestError(400, "invalid_url", "The number of pages must be a whole number from 1 to 50");
+  if (typeof pages !== "number" || !Number.isInteger(pages) || pages < 1 || pages > 50) throw new RequestError(400, "invalid_url", "The number of pages must be a whole number from 1 to 50");
   const flows = body.flows ?? [];
   if (!Array.isArray(flows) || flows.length > 10) throw new RequestError(400, "invalid_flow", "Send up to 10 flows");
-  return { url: url.href, allowed: true, max_pages: Math.min(pages, 50), flows: flows.map((f) => parseFlow(f, url)) };
+  return { url: url.href, allowed: true, max_pages: pages, flows: flows.map((f) => parseFlow(f, url)) };
 }

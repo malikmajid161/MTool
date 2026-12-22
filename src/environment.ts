@@ -33,6 +33,18 @@ function launch(command: string[], root: string, env: Record<string, string>): C
 
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 
+/**
+ * Asks PostgreSQL to shut down with its own tool. The library kills only by force on Windows,
+ * which can leave a child process that keeps the data files and this program open.
+ */
+export async function stopWithPgCtl(directory: string, user: { uid?: number } = {}): Promise<boolean> {
+  try {
+    const { pg_ctl } = (await import(`@embedded-postgres/${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`)) as { pg_ctl: string };
+    const child = spawn(pg_ctl, ["stop", "-D", directory, "-m", "fast", "-w", "-t", "15"], { stdio: "ignore", windowsHide: true, ...user });
+    return (await new Promise((done, fail) => child.once("error", fail).once("exit", done))) === 0;
+  } catch { return false; }
+}
+
 /** Starts a disposable PostgreSQL and the app. stop() removes both. */
 export async function startEnvironment(manifest: Manifest, buildId: string, root: string): Promise<Environment> {
   const build = manifest.builds.find((b) => b.id === buildId);
@@ -44,7 +56,7 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
   if (isRoot) await chmod(directory, 0o711);
   const dbPort = await freePort();
   const postgres = new EmbeddedPostgres({
-    databaseDir: join(directory, "db"), user: "mtool", password: "mtool", port: dbPort, persistent: false,
+    databaseDir: join(directory, "db"), user: "mtool", password: "mtool", port: dbPort, persistent: true,
     createPostgresUser: isRoot, initdbFlags: ["--encoding=UTF8", "--locale=C"],
     onLog: () => {}, onError: () => {},
   });
@@ -58,8 +70,14 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
       await Promise.race([closed, sleep(5000)]);
       if (!exited(app)) app.kill("SIGKILL");
     }
-    if (databaseStarted) await postgres.stop();
-    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    const server = postgres as unknown as { process?: ChildProcess };
+    if (databaseStarted && server.process) {
+      // After a clean stop the library must not wait for an exit that has already happened.
+      if (exited(server.process) || (process.platform === "win32" && (await stopWithPgCtl(join(directory, "db"))))) server.process = undefined;
+      else await Promise.race([postgres.stop(), sleep(15_000, undefined, { ref: false })]);
+    }
+    // Windows releases the files of a stopped program with a delay. The wait grows and ends after about 20 seconds.
+    await rm(directory, { recursive: true, force: true, maxRetries: 13, retryDelay: 200 });
   };
 
   try {
