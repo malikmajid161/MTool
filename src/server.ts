@@ -1,30 +1,25 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../contracts/evidence.ts";
-import { toRule } from "./manifest.ts";
+import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
 import { loadManifest, newCheck, OUTPUT, ROOT, runCheck } from "./check.ts";
+import { RequestError } from "./errors.ts";
+import { Jobs } from "./jobs.ts";
+import { toRule } from "./manifest.ts";
+import { newSiteCheck, runSiteCheck } from "./site/check.ts";
+import { parseSiteRequest } from "./site/request.ts";
+import { ID, Store } from "./store.ts";
 
 const UI = join(ROOT, "ui", "dist");
-const ID = /^\d{14}-[0-9a-f]{6}$/;
-const RUNS = new Set(["working-1", "working-2", "failing"]);
 const LOCAL = new Set(["127.0.0.1", "localhost"]);
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json" };
-
-class HttpError extends Error {
-  constructor(status: number, code: string, message: string, checkId?: string) { super(message); this.status = status; this.code = code; this.checkId = checkId; }
-  status: number;
-  code: string;
-  checkId: string | undefined;
-}
-const LIST_LIMIT = 100;
 const PAGE_HEADERS = {
   "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
   "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
 };
-const notFound = () => new HttpError(404, "not_found", "No such check");
-
+const missing = (what: string) => new RequestError(404, "not_found", `No such ${what}`);
 const isLocal = (url: string) => { try { return LOCAL.has(new URL(url).hostname); } catch { return false; } };
 
 function json(res: ServerResponse, status: number, body: unknown) {
@@ -32,106 +27,120 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   // A plain form on another website cannot send this content type.
-  if (!req.headers["content-type"]?.startsWith("application/json")) throw new HttpError(415, "json_required", "Send Content-Type: application/json");
+  if (!req.headers["content-type"]?.startsWith("application/json")) throw new RequestError(415, "json_required", "Send Content-Type: application/json");
   let text = "";
   for await (const chunk of req) {
     text += chunk;
-    if (text.length > 10_000) throw new HttpError(413, "too_large", "Request is too large");
+    if (text.length > 200_000) throw new RequestError(413, "too_large", "Request is too large");
   }
-  try { return JSON.parse(text); } catch { throw new HttpError(400, "invalid_json", "Request is not valid JSON"); }
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { throw new RequestError(400, "invalid_json", "Request is not valid JSON"); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "invalid_json", "Send a JSON object");
+  return body as Record<string, unknown>;
 }
 
-export type Runner = typeof runCheck;
+async function sendImage(res: ServerResponse, path: string) {
+  const image = await readFile(path).catch(() => { throw missing("screenshot"); });
+  res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff" });
+  res.end(image);
+}
 
-export async function startServer(port: number, runner: Runner = runCheck, output = OUTPUT): Promise<{ url: string; close: () => Promise<void> }> {
-  let current: { check: Check; events: ProgressEvent[]; listeners: Set<(e: ProgressEvent) => void> } | undefined;
+async function serveUi(path: string, res: ServerResponse) {
+  const wanted = resolve(UI, `.${path === "/" ? "/index.html" : path}`);
+  const inside = !relative(UI, wanted).startsWith("..") && wanted.startsWith(UI + sep);
+  const file = inside ? await readFile(wanted).catch(() => null) : null;
+  // Unknown paths without a file extension belong to the UI's own router.
+  const page = file ?? (extname(path) ? null : await readFile(join(UI, "index.html")).catch(() => null));
+  if (!page) throw new RequestError(404, "not_found", "The UI is not built yet. Run npm run build in ui/.");
+  res.writeHead(200, { "Content-Type": file ? (TYPES[extname(wanted)] ?? "application/octet-stream") : TYPES[".html"], ...PAGE_HEADERS });
+  res.end(page);
+}
 
-  const load = async (id: string): Promise<Check> => {
-    if (!ID.test(id)) throw notFound();
-    if (current?.check.check_id === id) return current.check;
-    try { return JSON.parse(await readFile(join(output, id, "evidence.json"), "utf8")) as Check; } catch { throw notFound(); }
+export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck }
+
+export async function startServer(port: number, options: ServerOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
+  const { output = OUTPUT, checkRunner = runCheck, siteRunner = runSiteCheck } = options;
+  const jobs = new Jobs();
+  const checks = new Store<Check>(output, "evidence.json");
+  const sitesFolder = join(output, "sites");
+  const sites = new Store<SiteCheck>(sitesFolder, "site.json");
+
+  /** Holds the result in memory while it is produced. Failures inside a job are part of its result. */
+  const background = <T extends { started_at: string }>(store: Store<T>, id: string, value: T, work: Promise<unknown>) => {
+    store.hold(id, value);
+    void work.catch((e: Error) => console.error(`Job ${id} failed: ${e.message}`)).finally(() => store.release(id));
   };
 
-  const list = async (): Promise<CheckListItem[]> => {
-    const saved = (await readdir(output).catch(() => [])).filter((id) => ID.test(id)).sort().slice(-LIST_LIMIT);
-    const ids = new Set([...(current ? [current.check.check_id] : []), ...saved]);
-    const checks = await Promise.all([...ids].map((id) => load(id).catch(() => null)));
-    return checks.filter((c) => c !== null)
-      .map(({ check_id, build, status, verdict, summary, started_at, finished_at }) => ({ check_id, build, status, verdict, summary, started_at, finished_at }))
-      .sort((a, b) => b.started_at.localeCompare(a.started_at));
-  };
+  const routes: Record<string, (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void> = {
+    "GET project": async (_req, res) => {
+      const { manifest: m } = await loadManifest();
+      json(res, 200, { name: m.name, rule: toRule(m.stage_rules, m.primary_rule), stage_rules: m.stage_rules, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
+    },
 
-  const start = async (req: IncomingMessage): Promise<{ check_id: string }> => {
-    const body = (await readBody(req)) as { build?: unknown } | null;
-    const { manifest, hash } = await loadManifest();
-    if (typeof body?.build !== "string" || !manifest.builds.some((b) => b.id === body.build)) throw new HttpError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
-    if (current?.check.status === "running") throw new HttpError(409, "check_running", `Check ${current.check.check_id} is still running`, current.check.check_id);
-    const job: NonNullable<typeof current> = { check: newCheck(manifest, hash, body.build), events: [], listeners: new Set() };
-    current = job;
-    void runner(job.check, manifest, (event) => {
-      job.events.push(event);
-      for (const listener of job.listeners) listener(event);
-    });
-    return { check_id: job.check.check_id };
-  };
+    "GET checks": async (_req, res) => json(res, 200, (await checks.list()).map(({ check_id, build, status, verdict, summary, started_at, finished_at }): CheckListItem => ({ check_id, build, status, verdict, summary, started_at, finished_at }))),
+    "POST checks": async (req, res) => {
+      const { build } = await readBody(req);
+      const { manifest, hash } = await loadManifest();
+      if (typeof build !== "string" || !manifest.builds.some((b) => b.id === build)) throw new RequestError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
+      jobs.assertFree();
+      const check = newCheck(manifest, hash, build);
+      background(checks, check.check_id, check, jobs.run<ProgressEvent, Check>("check", check.check_id, (send) => checkRunner(check, manifest, send)));
+      json(res, 202, { check_id: check.check_id });
+    },
+    "GET checks/:id": async (_req, res, [id]) => { const c = await checks.load(id!); if (!c) throw missing("check"); json(res, 200, c); },
+    "GET checks/:id/events": async (req, res, [id]) => {
+      const c = await checks.load(id!);
+      if (!c) throw missing("check");
+      jobs.stream("check", id!, req, res, { type: "done", run_id: null, step: c.summary, at: c.finished_at ?? c.started_at } as ProgressEvent);
+    },
+    "GET checks/:id/screenshots/:name": (_req, res, [id, name]) => {
+      if (!ID.test(id!) || !/^(working-1|working-2|failing)$/.test(name!)) throw missing("screenshot");
+      return sendImage(res, checks.path(id!, `${name}.png`));
+    },
 
-  const stream = async (id: string, req: IncomingMessage, res: ServerResponse) => {
-    const check = await load(id);
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-    const job = current?.check.check_id === id ? current : undefined;
-    const send = (event: ProgressEvent) => {
-      res.write(`data: ${JSON.stringify(event)}\n\n`);
-      if (event.type === "done") { job?.listeners.delete(send); res.end(); }
-    };
-    if (!job) return send({ type: "done", run_id: null, step: check.summary, at: check.finished_at ?? check.started_at });
-    job.listeners.add(send);
-    req.once("close", () => job.listeners.delete(send));
-    for (const event of [...job.events]) send(event);
+    "GET site-checks": async (_req, res) => json(res, 200, (await sites.list()).map(({ site_check_id, url, status, summary, counts, started_at }): SiteCheckListItem => ({ site_check_id, url, status, summary, counts, started_at }))),
+    "POST site-checks": async (req, res) => {
+      const request = parseSiteRequest(await readBody(req));
+      jobs.assertFree();
+      const check = newSiteCheck(request);
+      background(sites, check.site_check_id, check, jobs.run<SiteEvent, SiteCheck>("site", check.site_check_id, (send) => siteRunner(check, request, sitesFolder, send)));
+      json(res, 202, { site_check_id: check.site_check_id });
+    },
+    "GET site-checks/:id": async (_req, res, [id]) => { const c = await sites.load(id!); if (!c) throw missing("website check"); json(res, 200, c); },
+    "GET site-checks/:id/events": async (req, res, [id]) => {
+      const c = await sites.load(id!);
+      if (!c) throw missing("website check");
+      jobs.stream("site", id!, req, res, { type: "done", step: c.summary, pages_done: c.pages.length, pages_found: c.pages.length, at: c.finished_at ?? c.started_at } as SiteEvent);
+    },
+    "GET site-checks/:id/screenshots/:name": (_req, res, [id, name]) => {
+      if (!ID.test(id!) || !/^(p\d{1,2}-(desktop|mobile)|flow\d{1,2})$/.test(name!)) throw missing("screenshot");
+      return sendImage(res, sites.path(id!, `${name}.png`));
+    },
   };
-
-  const serveUi = async (path: string, res: ServerResponse) => {
-    const wanted = resolve(UI, `.${path === "/" ? "/index.html" : path}`);
-    const inside = !relative(UI, wanted).startsWith("..") && wanted.startsWith(UI + sep);
-    const file = inside ? await readFile(wanted).catch(() => null) : null;
-    // Unknown paths without a file extension belong to the UI's own router.
-    const page = file ?? (extname(path) ? null : await readFile(join(UI, "index.html")).catch(() => null));
-    if (!page) throw new HttpError(404, "not_found", "The UI is not built yet. Run npm run build in ui/.");
-    res.writeHead(200, { "Content-Type": file ? (TYPES[extname(wanted)] ?? "application/octet-stream") : TYPES[".html"], ...PAGE_HEADERS });
-    res.end(page);
-  };
+  const table = Object.entries(routes).map(([key, handler]) => {
+    const [method, pattern] = key.split(" ") as [string, string];
+    return { method, parts: pattern.split("/"), handler };
+  });
 
   const route = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!isLocal(`http://${req.headers.host}`) || (req.headers.origin && !isLocal(req.headers.origin))) throw new HttpError(403, "local_only", "Mtool accepts requests from this computer only");
+    if (!isLocal(`http://${req.headers.host}`) || (req.headers.origin && !isLocal(req.headers.origin))) throw new RequestError(403, "local_only", "Mtool accepts requests from this computer only");
     let path: string;
-    try { path = decodeURIComponent(new URL(req.url!, "http://localhost").pathname); } catch { throw new HttpError(400, "bad_path", "The address is not valid"); }
-    const parts = path.split("/").slice(1);
-    if (parts[0] !== "api") {
-      if (req.method !== "GET") throw new HttpError(405, "method_not_allowed", "Use GET");
+    try { path = decodeURIComponent(new URL(req.url!, "http://localhost").pathname); } catch { throw new RequestError(400, "bad_path", "The address is not valid"); }
+    if (path !== "/api" && !path.startsWith("/api/")) {
+      if (req.method !== "GET") throw new RequestError(405, "method_not_allowed", "Use GET");
       return serveUi(path, res);
     }
-    const [, resource, id, detail, run] = parts;
-    const key = `${req.method} ${resource}/${parts.length}`;
-    if (key === "GET project/2") {
-      const { manifest: m } = await loadManifest();
-      return json(res, 200, { name: m.name, rule: toRule(m.stage_rules, m.primary_rule), stage_rules: m.stage_rules, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
-    }
-    if (key === "GET checks/2") return json(res, 200, await list());
-    if (key === "POST checks/2") return json(res, 202, await start(req));
-    if (key === "GET checks/3") return json(res, 200, await load(id!));
-    if (key === "GET checks/4" && detail === "events") return stream(id!, req, res);
-    if (key === "GET checks/5" && detail === "screenshots" && ID.test(id!) && RUNS.has(run!)) {
-      const image = await readFile(join(output, id!, `${run}.png`)).catch(() => { throw new HttpError(404, "not_found", "No screenshot was captured"); });
-      res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff" });
-      return void res.end(image);
-    }
-    throw new HttpError(404, "not_found", "No such address");
+    const parts = path.split("/").slice(2);
+    const match = table.find((r) => r.method === req.method && r.parts.length === parts.length && r.parts.every((p, i) => p.startsWith(":") || p === parts[i]));
+    if (!match) throw missing("address");
+    return match.handler(req, res, parts.filter((_, i) => match.parts[i]!.startsWith(":")));
   };
 
   const server = http.createServer((req, res) => {
     route(req, res).catch((error: unknown) => {
-      const e = error instanceof HttpError ? error : new HttpError(500, "internal", (error as Error).message);
+      const e = error instanceof RequestError ? error : new RequestError(500, "internal", (error as Error).message);
       if (res.headersSent) return res.destroy();
       json(res, e.status, { error: { code: e.code, message: e.message, ...(e.checkId && { check_id: e.checkId }) } } satisfies ApiError);
     });
