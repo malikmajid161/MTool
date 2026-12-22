@@ -7,7 +7,7 @@ import type { Check, ProgressEvent, RunId } from "../contracts/evidence.ts";
 import { analyze } from "./analyze.ts";
 import { captureRun, openBrowser } from "./capture.ts";
 import { startEnvironment, type Environment } from "./environment.ts";
-import { hashManifest, parseManifest, type Manifest } from "./manifest.ts";
+import { hashManifest, parseManifest, toRule, type Manifest } from "./manifest.ts";
 import { markdownReport } from "./report.ts";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -23,7 +23,7 @@ export function newCheck(manifest: Manifest, hash: string, build: string): Check
   const started_at = new Date().toISOString();
   return {
     schema_version: 1, check_id: `${started_at.replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`,
-    build, status: "running", started_at, finished_at: null, manifest_sha256: hash, rule: manifest.rule,
+    build, status: "running", started_at, finished_at: null, manifest_sha256: hash, rule: toRule(manifest.stage_rules, manifest.primary_rule), stage_rules: manifest.stage_rules,
     verdict: null, summary: "Check is running", runs: [], comparison: [], first_raw_difference: null, violation: null, error: null,
   };
 }
@@ -56,7 +56,7 @@ export async function runCheck(check: Check, manifest: Manifest, onProgress: (e:
       }));
     }
     report(null, "Comparing the runs");
-    Object.assign(check, analyze(check.runs, manifest.rule, manifest.kinds, manifest.link_field));
+    Object.assign(check, analyze(check.runs, manifest.stage_rules, manifest.primary_rule, manifest.kinds, manifest.link_field));
     check.status = "finished";
   } catch (error) {
     Object.assign(check, { status: "error", verdict: null, summary: "Mtool could not finish the check", error: (error as Error).message });

@@ -15,18 +15,23 @@ async function check(build: string): Promise<Check> {
   return result;
 }
 
+/** Every seeded bug must be found at its own stage, and the fixed build must pass. */
+const ACCEPTANCE = [["buggy", "database"], ["buggy-api", "api"], ["buggy-screen", "browser"], ["fixed", null]] as const;
+
 async function acceptance(): Promise<number> {
-  const buggy = await check("buggy");
-  const fixed = await check("fixed");
-  const outcomes = (c: Check) => c.runs.map((r) => r.rule.outcome).join();
-  const tests: [string, boolean][] = [
-    ["Buggy build: quantity 1 passes twice, quantity 2 breaks the rule", outcomes(buggy) === "held,held,violated"],
-    ["Buggy build: violation is first seen at the database", buggy.verdict === "VIOLATION" && buggy.violation?.observed_at === "database"],
-    ["Fixed build: all three runs pass", fixed.verdict === "PASS" && outcomes(fixed) === "held,held,held"],
-    ["Both builds used the same manifest and rule", buggy.manifest_sha256 === fixed.manifest_sha256],
-  ];
-  for (const [name, ok] of tests) console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
-  return tests.every(([, ok]) => ok) ? 0 : 1;
+  const results: [string, boolean][] = [];
+  const manifests = new Set<string>();
+  for (const [build, stage] of ACCEPTANCE) {
+    const c = await check(build);
+    manifests.add(c.manifest_sha256);
+    const working = c.runs.slice(0, 2);
+    const workingPassed = working.length === 2 && working.every((r) => r.stage_results.every((x) => x.outcome === "held"));
+    const ok = workingPassed && (stage ? c.verdict === "VIOLATION" && c.violation?.observed_at === stage : c.verdict === "PASS");
+    results.push([stage ? `${build}: quantity 1 passes twice, quantity 2 first breaks at ${stage}` : `${build}: all three runs pass`, ok]);
+  }
+  results.push(["Every build used the same manifest and rules", manifests.size === 1]);
+  for (const [name, ok] of results) console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+  return results.every(([, ok]) => ok) ? 0 : 1;
 }
 
 try {

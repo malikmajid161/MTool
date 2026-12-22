@@ -2,17 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyze } from "../src/analyze.ts";
 import { emptyRun } from "../src/evidence.ts";
-import type { Rule, Run, RunId, Scalar } from "../contracts/evidence.ts";
+import type { Run, StageRule, RunId, Scalar } from "../contracts/evidence.ts";
 
-const rule: Rule = {
-  id: "saved-equals-confirmed", statement: "Saved equals confirmed.",
-  left: { stage: "api", field: "confirmed_total" }, right: { stage: "database", field: "saved_total" },
-};
+const rules: StageRule[] = [
+  { id: "api-correct", statement: "API is correct.", left: { source: "expected", field: "total" }, right: { source: "api", field: "confirmed_total" } },
+  { id: "saved", statement: "Saved equals confirmed.", left: { source: "api", field: "confirmed_total" }, right: { source: "database", field: "saved_total" } },
+  { id: "shown", statement: "Shown equals confirmed.", left: { source: "api", field: "confirmed_total" }, right: { source: "browser", field: "displayed_total" } },
+];
 const kinds = { order_id: "identity", created_at: "time" } as const;
 
-interface Values { shown?: Scalar; confirmed?: Scalar; saved?: Scalar; browserId?: string; row?: boolean; at?: string }
+interface Values { shown?: Scalar; confirmed?: Scalar; saved?: Scalar; browserId?: string; row?: boolean; at?: string; expected?: Scalar }
 function run(id: RunId, v: Values): Run {
   const r = emptyRun(id, id === "failing" ? "failing" : "working", id, {});
+  r.expected = v.expected === undefined ? {} : { total: v.expected };
   const oid = `uuid-${id}`;
   r.browser = { ...r.browser, captured: true, outcome: "Order placed", fields: { order_id: v.browserId ?? oid, displayed_total: v.shown ?? v.confirmed ?? null } };
   r.api = { ...r.api, captured: true, status: 201, fields: { order_id: oid, confirmed_total: v.confirmed ?? null } };
@@ -21,7 +23,7 @@ function run(id: RunId, v: Values): Run {
   return r;
 }
 const good = (id: RunId) => run(id, { confirmed: 450, saved: "450.00" });
-const go = (a: Run, b: Run, f: Run) => analyze([a, b, f], rule, kinds);
+const go = (a: Run, b: Run, f: Run) => analyze([a, b, f], rules.filter((x) => x.id !== "api-correct" || f.expected.total !== undefined), "saved", kinds);
 
 test("4.2 violation is observed at the database and quotes both raw values", () => {
   const r = go(good("working-1"), good("working-2"), run("failing", { confirmed: 900, saved: "950.00" }));
@@ -30,6 +32,30 @@ test("4.2 violation is observed at the database and quotes both raw values", () 
   assert.equal(r.violation?.left, 900);
   assert.equal(r.violation?.right, "950.00");
   assert.match(r.violation!.limit, /not investigated/);
+});
+const goodE = (id: RunId) => run(id, { confirmed: 450, saved: "450.00", shown: "450.00", expected: 450 });
+test("stage: a wrong API total is first seen at the API, even when the database is right", () => {
+  const r = go(goodE("working-1"), goodE("working-2"), run("failing", { confirmed: 950, saved: "900.00", shown: "950.00", expected: 900 }));
+  assert.equal(r.violation?.observed_at, "api");
+  assert.equal(r.violation?.left_label, "expected total");
+  assert.deepEqual([r.violation?.left, r.violation?.right], [900, 950]);
+});
+test("stage: a wrong screen is first seen at the browser", () => {
+  const f = run("failing", { confirmed: 900, saved: "900.00", shown: "1000.00", expected: 900 });
+  const r = go(goodE("working-1"), goodE("working-2"), f);
+  assert.equal(r.violation?.observed_at, "browser");
+  assert.equal(f.rule.outcome, "held");
+  assert.deepEqual(f.stage_results.map((x) => x.outcome), ["held", "held", "violated"]);
+});
+test("stage: an early violation counts even when later evidence is missing", () => {
+  const f = run("failing", { confirmed: 950, saved: "950.00", expected: 900 });
+  f.browser.fields.displayed_total = null;
+  assert.equal(go(goodE("working-1"), goodE("working-2"), f).violation?.observed_at, "api");
+});
+test("stage: missing evidence before any violation is inconclusive", () => {
+  const f = run("failing", { confirmed: 900, saved: "900.00", expected: 900 });
+  f.browser.fields.displayed_total = null;
+  assert.equal(go(goodE("working-1"), goodE("working-2"), f).verdict, "INCONCLUSIVE");
 });
 test("6.2 equal amounts in different formats hold the rule", () => {
   assert.equal(go(good("working-1"), good("working-2"), run("failing", { confirmed: 900, saved: "900.00" })).verdict, "PASS");

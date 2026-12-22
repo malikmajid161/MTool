@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "check_id": "20261222192448-250159",
+  "check_id": "20261222193257-e87326",
   "build": "buggy",
   "status": "error",
-  "started_at": "2026-12-22T19:24:48.411Z",
-  "finished_at": "2026-12-22T19:24:49.810Z",
-  "manifest_sha256": "7ab347800c4bc3ea04bd91dce15d533f5f8d4a23848c31fd46ce8aa43a5998b9",
+  "started_at": "2026-12-22T19:32:57.214Z",
+  "finished_at": "2026-12-22T19:32:58.520Z",
+  "manifest_sha256": "0e6b57992810059e90eb0ba063a3988d0b6cf2147e933afef60875cfe5046e76",
   "rule": {
     "id": "saved-equals-confirmed",
     "statement": "The total saved in the database equals the total confirmed by the API.",
@@ -18,11 +18,49 @@
       "field": "saved_total"
     }
   },
+  "stage_rules": [
+    {
+      "id": "api-correct",
+      "statement": "The API confirms the correct total for the order.",
+      "left": {
+        "source": "expected",
+        "field": "total"
+      },
+      "right": {
+        "source": "api",
+        "field": "confirmed_total"
+      }
+    },
+    {
+      "id": "saved-equals-confirmed",
+      "statement": "The total saved in the database equals the total confirmed by the API.",
+      "left": {
+        "source": "api",
+        "field": "confirmed_total"
+      },
+      "right": {
+        "source": "database",
+        "field": "saved_total"
+      }
+    },
+    {
+      "id": "shown-equals-confirmed",
+      "statement": "The total shown in the browser equals the total confirmed by the API.",
+      "left": {
+        "source": "api",
+        "field": "confirmed_total"
+      },
+      "right": {
+        "source": "browser",
+        "field": "displayed_total"
+      }
+    }
+  ],
   "verdict": null,
   "summary": "Mtool could not finish the check",
   "runs": [],
   "comparison": [],
   "first_raw_difference": null,
   "violation": null,
-  "error": "App did not start: Error: SHOP_BUILD must be buggy or fixed"
+  "error": "App did not start: Error: SHOP_BUILD must be one of: buggy, buggy-api, buggy-screen, fixed"
 }

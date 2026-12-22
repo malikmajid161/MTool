@@ -3,6 +3,7 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../contracts/evidence.ts";
+import { toRule } from "./manifest.ts";
 import { loadManifest, newCheck, OUTPUT, ROOT, runCheck } from "./check.ts";
 
 const UI = join(ROOT, "ui", "dist");
@@ -113,7 +114,7 @@ export async function startServer(port: number, runner: Runner = runCheck, outpu
     const key = `${req.method} ${resource}/${parts.length}`;
     if (key === "GET project/2") {
       const { manifest: m } = await loadManifest();
-      return json(res, 200, { name: m.name, rule: m.rule, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
+      return json(res, 200, { name: m.name, rule: toRule(m.stage_rules, m.primary_rule), stage_rules: m.stage_rules, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
     }
     if (key === "GET checks/2") return json(res, 200, await list());
     if (key === "POST checks/2") return json(res, 202, await start(req));

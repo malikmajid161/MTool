@@ -3,10 +3,12 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 
 const build = process.env.SHOP_BUILD;
-if (build !== "buggy" && build !== "fixed") throw new Error("SHOP_BUILD must be buggy or fixed");
-const { saveOrder } = await import(`./builds/${build}/save-order.js`);
+const BUILDS = ["buggy", "buggy-api", "buggy-screen", "fixed"];
+if (!BUILDS.includes(build)) throw new Error(`SHOP_BUILD must be one of: ${BUILDS.join(", ")}`);
+const correctTotal = (price, quantity, percent) => (price * quantity * (100 - percent)) / 100;
+const { saveOrder, confirmTotal = correctTotal, changePage = (html) => html } = await import(`./builds/${build}/save-order.js`);
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-const page = await readFile(new URL("./public/index.html", import.meta.url));
+const page = changePage(await readFile(new URL("./public/index.html", import.meta.url), "utf8"));
 
 const send = (res, status, body) => {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -28,7 +30,7 @@ async function placeOrder(req, res) {
   const coupon = input.coupon ? (await db.query("SELECT code, percent FROM coupons WHERE code = $1", [String(input.coupon)])).rows[0] : null;
   if (input.coupon && !coupon) return send(res, 400, { error: "Unknown coupon" });
 
-  const confirmedTotal = (Number(product.price) * quantity * (100 - (coupon?.percent ?? 0))) / 100;
+  const confirmedTotal = confirmTotal(Number(product.price), quantity, coupon?.percent ?? 0);
   const orderId = await saveOrder(db, { product, quantity, coupon });
   console.log(JSON.stringify({ event: "order_placed", order_id: orderId, quantity, coupon: coupon?.code ?? null, confirmed_total: confirmedTotal }));
   send(res, 201, { order_id: orderId, confirmed_total: confirmedTotal });

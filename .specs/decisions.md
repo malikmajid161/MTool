@@ -147,3 +147,13 @@ Two findings shape this project:
   2. **Hosted service** - Pros: team use | Cons: accounts, storage and access rules
 - **Decision:** Option 1.
 - **Consequences:** The server rejects foreign Host and Origin headers, so another website cannot start checks.
+
+## ADR-014: A chain of stage rules
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** One rule between the API and the database always reports a violation at the database, even when the API is wrong. Claude raised this and recommended a chain; the user told Claude to continue.
+- **Options Considered:**
+  1. **Ordered stage rules with an expected value per case** - Pros: names the API, database or browser | Cons: the developer writes the correct value
+  2. **Keep one rule** - Pros: simplest | Cons: can blame a correct database
+- **Decision:** Option 1. This extends ADR-006: every rule still applies to every run, and raw differences stay separate.
+- **Consequences:** The contract gains fields and loses none.

@@ -30,7 +30,7 @@ const raw = (path: string, headers: Record<string, string>) => new Promise<numbe
 
 test("project lists builds without their environment", async () => {
   const project = await (await fetch(`${url}/api/project`)).json() as { builds: object[] };
-  assert.deepEqual(project.builds[0], { id: "buggy", label: "Buggy build" });
+  assert.deepEqual(project.builds[0], { id: "buggy", label: "Bug in the saved total" });
 });
 test("unknown build is refused", async () => {
   const r = await post({ build: "../../x" });

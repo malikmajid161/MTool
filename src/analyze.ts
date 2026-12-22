@@ -1,4 +1,4 @@
-import type { Check, FieldComparison, FieldKind, Link, Rule, RuleResult, Run, RunId, Scalar, StageId } from "../contracts/evidence.ts";
+import type { Check, FieldComparison, FieldKind, Link, Run, RunId, Scalar, StageId, StageResult, StageRule } from "../contracts/evidence.ts";
 
 const STAGES: StageId[] = ["browser", "api", "database"];
 const LIMIT = "Mtool observed where the values stop matching. The responsible code was not investigated.";
@@ -26,25 +26,30 @@ export function linkStages(run: Run, field: string): Link[] {
   ];
 }
 
-function evaluate(run: Run, rule: Rule): RuleResult {
-  const left = run[rule.left.stage].fields[rule.left.field] ?? null;
-  const right = run[rule.right.stage].fields[rule.right.field] ?? null;
-  const later = STAGES.indexOf(rule.left.stage) > STAGES.indexOf(rule.right.stage) ? rule.left.stage : rule.right.stage;
-  const none = (message: string): RuleResult => ({ outcome: "not_evaluated", left, right, observed_at: null, message });
+function evaluate(run: Run, rule: StageRule): StageResult {
+  const read = (source: StageId | "expected", field: string) => (source === "expected" ? run.expected : run[source].fields)[field] ?? null;
+  const left = read(rule.left.source, rule.left.field);
+  const right = read(rule.right.source, rule.right.field);
+  const stage = rule.right.source;
+  const left_label = `${rule.left.source} ${rule.left.field}`;
+  const right_label = `${stage} ${rule.right.field}`;
+  const result = (outcome: StageResult["outcome"], message: string): StageResult => ({
+    rule_id: rule.id, statement: rule.statement, left_label, right_label, outcome, left, right, observed_at: outcome === "violated" ? stage : null, message,
+  });
 
-  if (missing(left)) return none(`Missing evidence: ${rule.left.stage} ${rule.left.field}`);
-  const rowMissing = rule.right.stage === "database" && run.database.captured && run.database.readings.at(-1)?.row === null;
-  if (rowMissing) return { outcome: "violated", left, right, observed_at: later, message: `${rule.left.stage} confirmed ${left}, but no database row exists: order not saved` };
-  if (missing(right)) return none(`Missing evidence: ${rule.right.stage} ${rule.right.field}`);
+  if (missing(left)) return result("not_evaluated", `Missing evidence: ${left_label}`);
+  if (stage === "database" && run.database.captured && run.database.readings.at(-1)?.row === null) {
+    return result("violated", `${left_label} is ${left}, but no database row exists: order not saved`);
+  }
+  if (missing(right)) return result("not_evaluated", `Missing evidence: ${right_label}`);
 
-  const held = amount(left) === amount(right);
-  const early = rule.right.stage === "database" && run.database.changed_after_first_reading ? run.database.readings[0]?.row?.[rule.right.field] : undefined;
+  const early = stage === "database" && run.database.changed_after_first_reading ? run.database.readings[0]?.row?.[rule.right.field] : undefined;
   const change = missing(early) || amount(early) === amount(right) ? "" : `. The row first held ${early} and changed after it was saved`;
-  return {
-    outcome: held ? "held" : "violated", left, right, observed_at: held ? null : later,
-    message: `${rule.left.stage} ${rule.left.field} is ${left}; ${rule.right.stage} ${rule.right.field} is ${right}${change}`,
-  };
+  return result(amount(left) === amount(right) ? "held" : "violated", `${left_label} is ${left}; ${right_label} is ${right}${change}`);
 }
+
+/** The first rule that did not hold decides the run. A later gap cannot hide an earlier violation. */
+const decisive = (run: Run) => run.stage_results.find((r) => r.outcome !== "held");
 
 /** Replaces raw IDs with order_1, order_2 in order of first appearance inside one run. */
 function labeller(field: string) {
@@ -85,11 +90,13 @@ function compare(runs: Run[], kinds: Kinds): FieldComparison[] {
 
 type Analysis = Pick<Check, "verdict" | "summary" | "comparison" | "first_raw_difference" | "violation">;
 
-/** Fills each run's rule result, then decides one verdict for the check. */
-export function analyze(runs: Run[], rule: Rule, kinds: Kinds, linkField = "order_id"): Analysis {
+/** Fills each run's rule results, then decides one verdict for the check. */
+export function analyze(runs: Run[], rules: StageRule[], primary: string, kinds: Kinds, linkField = "order_id"): Analysis {
   for (const run of runs) {
     run.links = linkStages(run, linkField);
-    run.rule = evaluate(run, rule);
+    run.stage_results = rules.map((rule) => evaluate(run, rule));
+    const { outcome, left, right, observed_at, message } = run.stage_results.find((r) => r.rule_id === primary)!;
+    run.rule = { outcome, left, right, observed_at, message };
   }
   const comparison = compare(runs, kinds);
   const natural = comparison.find((c) => c.kind === "result" && c.differs_in_failing_case);
@@ -102,17 +109,19 @@ export function analyze(runs: Run[], rule: Rule, kinds: Kinds, linkField = "orde
   for (const run of runs) {
     const mismatch = run.links.find((l) => l.basis === "mismatch");
     if (mismatch) return { ...base, verdict: "INCONCLUSIVE", summary: `${run.run_id}: ${linkField} differs between ${mismatch.from} and ${mismatch.to}, so the evidence may belong to different records.` };
-    if (run.rule.outcome === "not_evaluated") return { ...base, verdict: "INCONCLUSIVE", summary: `${run.run_id}: ${[run.rule.message, ...run.problems].join(". ")}.` };
+    const first = decisive(run);
+    if (first?.outcome === "not_evaluated") return { ...base, verdict: "INCONCLUSIVE", summary: `${run.run_id}: ${[first.message, ...run.problems].join(". ")}.` };
   }
   const unstable = comparison.find((c) => c.kind === "result" && c.varies_between_working_runs);
   if (unstable) return { ...base, verdict: "UNSTABLE", summary: `Two identical working runs gave different results: ${unstable.stage} ${unstable.field} was ${unstable.values["working-1"]}, then ${unstable.values["working-2"]}.` };
 
-  const broken = runs.find((r) => r.rule.outcome === "violated");
-  if (!broken) return { ...base, verdict: "PASS", summary: "The rule held in all three runs." };
-  if (broken.role === "working") return { ...base, verdict: "BASELINE_FAILED", summary: `The working case already breaks the rule: ${broken.rule.message}.` };
+  const run = runs.find(decisive);
+  if (!run) return { ...base, verdict: "PASS", summary: "Every rule held in all three runs." };
+  const { rule_id, statement, left_label, right_label, left, right, message, observed_at } = decisive(run)!;
+  if (run.role === "working") return { ...base, verdict: "BASELINE_FAILED", summary: `The working case already breaks a rule: ${message}.` };
   return {
     ...base, verdict: "VIOLATION",
-    summary: `Rule broken, first seen at ${broken.rule.observed_at}: ${broken.rule.message}.`,
-    violation: { run_id: broken.run_id, observed_at: broken.rule.observed_at!, left: broken.rule.left, right: broken.rule.right, message: broken.rule.message, limit: LIMIT },
+    summary: `Rule broken, first seen at ${observed_at}: ${message}.`,
+    violation: { run_id: run.run_id, rule_id, statement, observed_at: observed_at!, left_label, right_label, left, right, message, limit: LIMIT },
   };
 }

@@ -15,6 +15,24 @@ export interface Rule {
   right: { stage: StageId; field: string };
 }
 
+/** One link in the chain. Rules are listed in data-flow order; the first broken one decides the stage. */
+export interface StageRule {
+  id: string;
+  statement: string;
+  /** "expected" is a value written in the manifest for that case. */
+  left: { source: StageId | "expected"; field: string };
+  /** The stage that this rule judges. */
+  right: { source: StageId; field: string };
+}
+
+export interface StageResult extends RuleResult {
+  rule_id: string;
+  statement: string;
+  /** Ready to display, for example "expected total" or "api confirmed_total". */
+  left_label: string;
+  right_label: string;
+}
+
 export interface RuleResult {
   outcome: "held" | "violated" | "not_evaluated";
   /** Raw values exactly as captured. null means the value was missing. */
@@ -77,13 +95,18 @@ export interface Run {
   role: "working" | "failing";
   label: string;
   inputs: Record<string, Scalar>;
+  /** Correct values for this case, from the manifest. Empty when none were given. */
+  expected: Record<string, Scalar>;
   browser: BrowserStage;
   api: ApiStage;
   database: DatabaseStage;
   links: Link[];
   /** Backend log lines that contain this run's order_id. */
   logs: string[];
+  /** Result of check.rule, the saved-equals-confirmed comparison. */
   rule: RuleResult;
+  /** Results of every stage rule, in check.stage_rules order. */
+  stage_results: StageResult[];
   /** Reasons why evidence could not be collected. Empty when complete. */
   problems: string[];
 }
@@ -109,7 +132,11 @@ export interface RawDifference {
 
 export interface Violation {
   run_id: RunId;
+  rule_id: string;
+  statement: string;
   observed_at: StageId;
+  left_label: string;
+  right_label: string;
   left: Scalar;
   right: Scalar;
   message: string;
@@ -126,6 +153,7 @@ export interface Check {
   finished_at: string | null;
   manifest_sha256: string;
   rule: Rule;
+  stage_rules: StageRule[];
   /** null while running and after an error. */
   verdict: Verdict | null;
   /** One sentence. Safe to use as the page headline. */
@@ -151,8 +179,9 @@ export interface CheckListItem {
 export interface Project {
   name: string;
   rule: Rule;
+  stage_rules: StageRule[];
   builds: { id: string; label: string }[];
-  cases: { role: "working" | "failing"; label: string; inputs: Record<string, Scalar> }[];
+  cases: { role: "working" | "failing"; label: string; inputs: Record<string, Scalar>; expected: Record<string, Scalar> }[];
 }
 
 /** Sent on the events stream while a check runs. */
