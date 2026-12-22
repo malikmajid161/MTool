@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Check, Project } from '../../contracts/evidence';
 import violation from '../../contracts/examples/violation.json';
 import error from '../../contracts/examples/error.json';
+import apiViolation from '../../contracts/examples/violation-api.json';
+import databaseViolation from '../../contracts/examples/violation-database.json';
+import browserViolation from '../../contracts/examples/violation-browser.json';
 import { App } from '../src/App';
 import { CheckResult } from '../src/CheckResult';
 
@@ -15,7 +18,7 @@ describe('required acceptance criteria', () => {
     const comparison = screen.getByTestId('compared-values');
     expect(within(comparison).getByText('900')).toBeVisible();
     expect(within(comparison).getByText('950.00')).toBeVisible();
-    expect(within(comparison).getByRole('img')).toHaveAccessibleName('API 900 does not equal Database 950.00');
+    expect(within(comparison).getByRole('img')).toHaveAccessibleName('api confirmed_total 900 does not equal database saved_total 950.00');
     expect(within(comparison).getByRole('img')).toHaveClass('violated');
   });
 
@@ -47,7 +50,7 @@ describe('required acceptance criteria', () => {
       return undefined;
     });
     render(<App />);
-    await screen.findByText(check.summary);
+    await screen.findByRole('heading', { name: 'Rule broken, first seen at Database' });
     await userEvent.click(screen.getByRole('button', { name: 'Run check' }));
     expect(await screen.findByText('Check active is still running')).toBeVisible();
     expect(await screen.findByRole('link', { name: 'Open running check' })).toHaveAttribute('href', '?check=active');
@@ -59,10 +62,23 @@ describe('required acceptance criteria', () => {
     expect(screen.queryByTestId('verdict')).not.toBeInTheDocument();
     expect(screen.queryByTestId('compared-values')).not.toBeInTheDocument();
   });
+
+  it.each([apiViolation, databaseViolation, browserViolation])('uses violation labels and ordered stage results for $build', async example => {
+    render(<CheckResult check={example as Check} onEvidence={vi.fn()} />);
+    const values = screen.getByTestId('compared-values');
+    expect(within(values).getByText(example.violation.left_label)).toBeVisible();
+    expect(within(values).getByText(example.violation.right_label)).toBeVisible();
+    const cell = screen.getByRole('button', { name: `Open evidence: failing, ${example.violation.observed_at === 'api' ? 'API' : example.violation.observed_at === 'browser' ? 'Browser' : 'Database'}` });
+    expect(within(cell).getByText(/First broken stage/)).toBeVisible();
+    const stages = screen.getByRole('region', { name: 'Stage rules' });
+    expect(within(stages).getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(example.runs[2].stage_results.map(result => result.statement));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Run for stage rules' }), 'working-1');
+    expect(within(stages).getAllByText('Rule held')).toHaveLength(example.runs[0].stage_results.length);
+  });
 });
 
 function mockApi(override?: (url: string, init?: RequestInit) => Response | undefined) {
   window.history.replaceState(null, '', '/');
-  const project: Project = { name: 'Demo shop', rule: check.rule, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
+  const project: Project = { name: 'Demo shop', rule: check.rule, stage_rules: check.stage_rules, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => override?.(url, init) ?? Response.json(url === '/api/project' ? project : url === '/api/checks' ? [check] : check)));
 }

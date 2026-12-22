@@ -1,14 +1,15 @@
-import type { Check, RuleResult, Scalar, Run, StageId } from '../../contracts/evidence';
+import { useState } from 'react';
+import type { Check, RuleResult, Scalar, Run, StageId, RunId } from '../../contracts/evidence';
 
 export const stageNames: Record<StageId, string> = { browser: 'Browser', api: 'API', database: 'Database' };
 export const display = (value: Scalar | undefined) => value == null ? 'Missing' : String(value);
 export type OpenEvidence = (run: Run, stage: StageId, trigger: HTMLButtonElement) => void;
 
 const headlines = {
-  PASS: 'Rule held in all three runs',
+  PASS: 'Every rule held in all three runs',
   VIOLATION: 'Rule broken',
   UNSTABLE: 'Working case is not stable',
-  BASELINE_FAILED: 'Working case already breaks the rule',
+  BASELINE_FAILED: 'Working case already breaks a rule',
   INCONCLUSIVE: 'Not enough evidence',
 };
 
@@ -24,6 +25,7 @@ export function Joint({ outcome, left, right, leftName = 'API', rightName = 'Dat
 }
 
 export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: OpenEvidence }) {
+  const [selectedRun, setSelectedRun] = useState<RunId>('failing');
   if (check.status === 'error') return <section className="result error-result"><p className="eyebrow">Check error</p><h1>{check.summary}</h1><p role="alert">{check.error}</p><p>Review the error, then run the check again.</p></section>;
 
   const violation = check.violation;
@@ -40,11 +42,11 @@ export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: O
         {violation && <p className="limit">{violation.limit}</p>}
       </div>
       <p className="summary">{check.summary}</p>
-      <p className="rule"><span>Rule</span> {check.rule.statement}</p>
+      <p className="rule"><span>Rule</span> {violation?.statement ?? check.rule.statement}</p>
       {violation && <div className="compared-values" data-testid="compared-values">
-        <div><span>{stageNames[check.rule.left.stage]} · {check.rule.left.field}</span><strong>{display(violation.left)}</strong></div>
-        <Joint outcome="violated" left={violation.left} right={violation.right} leftName={stageNames[check.rule.left.stage]} rightName={stageNames[check.rule.right.stage]} />
-        <div><span>{stageNames[check.rule.right.stage]} · {check.rule.right.field}</span><strong>{display(violation.right)}</strong></div>
+        <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
+        <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
+        <div><span>{violation.right_label}</span><strong>{display(violation.right)}</strong></div>
       </div>}
     </section>
 
@@ -54,20 +56,22 @@ export function CheckResult({ check, onEvidence }: { check: Check; onEvidence: O
         <div className="sheet-head"><span>Run / inputs</span><span>Browser</span><span>API</span><span aria-hidden="true" /><span>Database</span></div>
         {runs.map(run => <article className={`run ${run.rule.outcome}`} key={run.run_id} aria-label={run.run_id}>
           <header className="run-label"><span className="eyebrow">{run.run_id.replace('-', ' ')}</span><h3>{run.label}</h3><dl>{Object.entries(run.inputs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{display(value)}</dd></div>)}</dl></header>
-          {(['browser', 'api', 'database'] as const).map(stage => <StageCell key={stage} check={check} run={run} stage={stage} onEvidence={onEvidence} />)}
+          {(['browser', 'api', 'database'] as const).map(stage => <StageCell key={stage} check={check} run={run} stage={stage} onEvidence={(...args) => { setSelectedRun(run.run_id); onEvidence(...args); }} />)}
           <div className="row-joint"><Joint outcome={run.rule.outcome} left={run.rule.left} right={run.rule.right} /></div>
         </article>)}
       </div>
+      <section className="stage-results" aria-labelledby="stage-results-title"><div className="section-heading"><h2 id="stage-results-title">Stage rules</h2><label>Run<select aria-label="Run for stage rules" value={runs.find(run => run.run_id === selectedRun)?.run_id ?? runs[0]?.run_id} onChange={event => setSelectedRun(event.target.value as RunId)}>{runs.map(run => <option key={run.run_id} value={run.run_id}>{run.run_id} · {run.label}</option>)}</select></label></div><ol>{(runs.find(run => run.run_id === selectedRun) ?? runs[0]).stage_results.map(result => <li key={result.rule_id} className={result.outcome}><div><h3>{result.statement}</h3><span>{result.outcome === 'held' ? 'Rule held' : result.outcome === 'violated' ? 'Rule broken' : 'Not evaluated'}</span></div><div className="stage-result-values"><span>{result.left_label}<strong>{display(result.left)}</strong></span><Joint outcome={result.outcome} left={result.left} right={result.right} leftName={result.left_label} rightName={result.right_label} /><span>{result.right_label}<strong>{display(result.right)}</strong></span></div><p>{result.message}</p></li>)}</ol></section>
       {check.first_raw_difference && <aside className="raw-difference"><span className="eyebrow">First raw difference · {stageNames[check.first_raw_difference.stage]}</span><p><code>{check.first_raw_difference.field}</code>: <code>{display(check.first_raw_difference.working)}</code> → <code>{display(check.first_raw_difference.failing)}</code></p><p>Expected to differ: the inputs are different</p></aside>}
     </section>}
   </>;
 }
 
 function StageCell({ check, run, stage, onEvidence }: { check: Check; run: Run; stage: StageId; onEvidence: OpenEvidence }) {
-  const primary = stage === 'browser' ? run.browser.outcome : stage === check.rule.left.stage ? run.rule.left : stage === check.rule.right.stage ? run.rule.right : null;
+  const primary = stage === 'browser' ? run.browser.outcome : run[stage].fields[stage === 'api' ? check.rule.left.field : check.rule.right.field];
   const fields = check.comparison.filter(field => field.stage === stage && field.field !== 'outcome');
   return <button className={`stage-cell ${stage}`} aria-label={`Open evidence: ${run.run_id}, ${stageNames[stage]}`} onClick={event => onEvidence(run, stage, event.currentTarget)}>
     <span className="mobile-stage">{stageNames[stage]}</span>
+    {check.violation?.run_id === run.run_id && check.violation.observed_at === stage && <span className="first-broken">First broken stage · first seen at {stageNames[stage]}</span>}
     <span className={`stage-primary ${stage === 'browser' ? '' : 'mono'}`}>{display(primary)}</span>
     {stage === 'api' && <span className="stage-meta mono">{run.api.method} {run.api.path} · {display(run.api.status)}</span>}
     <dl className="stage-fields">{fields.map(field => <div key={field.field}>
