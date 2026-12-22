@@ -45,14 +45,14 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
     >
       <div className="address-entry">
         <label>
-          <span className="sr-only">Website address</span>
+          <span className="field-title">Website address</span>
           <input
             required
             maxLength={2000}
             name="url"
             type="text"
             inputMode="url"
-            placeholder="Enter a website URL"
+            placeholder="https://example.com"
             autoCapitalize="none"
             spellCheck={false}
           />
@@ -75,7 +75,10 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
         </label>
         <details>
           <summary>Optional flows ({flows.length})</summary>
-          <p>Flows can submit forms and change data. Mark sensitive values as secret before typing.</p>
+          <p>
+            Use steps to test actions such as signing in or adding an item to a cart. Flows can submit forms
+            and change data. Mark sensitive values as secret before typing.
+          </p>
           {flows.map((flow) => (
             <fieldset key={flow.id}>
               <legend>Flow {flows.indexOf(flow) + 1}</legend>

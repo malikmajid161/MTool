@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Check, Project } from '../../contracts/evidence';
@@ -90,12 +90,15 @@ it('2.3 expands all fields without marking identity values as unstable', async (
     });
     render(<App />);
     await screen.findByRole('heading', { name: 'Check is running' });
+    await waitFor(() => expect(EventStream.instances).toHaveLength(1));
     failed = true;
     const done = { type: 'done' as const, at: check.finished_at!, step: check.summary, run_id: null };
     await act(async () => EventStream.instances.at(-1)!.emit(done));
     expect(await screen.findByRole('button', { name: 'Retry progress' })).toBeVisible();
+    const stream = EventStream.instances.at(-1);
     finished = true;
     await userEvent.click(screen.getByRole('button', { name: 'Retry progress' }));
+    await waitFor(() => expect(EventStream.instances.at(-1)).not.toBe(stream));
     await act(async () => EventStream.instances.at(-1)!.emit(done));
     expect(await screen.findByRole('heading', { name: 'Rule broken, first seen at Database' })).toBeVisible();
     expect(screen.queryByText('Cannot reach the Mtool backend.')).not.toBeInTheDocument();

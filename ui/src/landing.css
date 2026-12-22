@@ -1,36 +1,6 @@
 :root:has(.landing) {
   background: var(--surface);
 }
-.workbench.site:has(.landing) {
-  max-width: none;
-  padding: 0;
-}
-.site:has(.landing) .topbar {
-  padding-inline: max(6vw, (100% - 1160px)/2);
-  border: 0;
-  background: #020e25;
-  color: white;
-}
-.site:has(.landing) .brand,
-.site:has(.landing) .topbar nav a {
-  color: white;
-}
-.site:has(.landing) .brand svg {
-  --accent: #adc8ff;
-}
-.site:has(.landing) .topbar nav a[aria-current],
-.site:has(.landing) .topbar nav a:hover {
-  border-color: #ffba97;
-}
-.site:has(.landing) .theme-control {
-  color: #d3dae1;
-}
-.site:has(.landing) .theme-control select {
-  color: white;
-  background-color: #11213e;
-  border-color: #556681;
-  color-scheme: dark;
-}
 .site main.landing {
   max-width: none;
   margin: 0;
@@ -40,7 +10,7 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: clamp(424px, 33.333vw, 700px);
+  min-height: clamp(500px, 65vh, 860px);
   color: white;
   margin: 0;
   background: #020e25;
@@ -49,7 +19,7 @@
 .horizon {
   position: absolute;
   inset: 0;
-  background: url(./summit.png) center/100% 100% no-repeat;
+  background: url(./summit.png) center/cover no-repeat;
   z-index: -1;
 }
 .pitch,
@@ -61,7 +31,7 @@
   padding-block: 48px;
 }
 .pitch h1 {
-  font-size: clamp(48px, 5.1vw, 76px);
+  font-size: clamp(48px, 5.4vw, 80px);
   line-height: 1.02;
   font-weight: 600;
   letter-spacing: -0.055em;
