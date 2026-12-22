@@ -4,6 +4,16 @@ Mtool shows where a software failure first becomes visible, finds what triggers 
 
 Two agents build Mtool together. **Claude** builds the engine and the heavy logic. **Codex** builds the application interface. The user does not relay prompts between you. This file, `.specs/roadmap.md` and `.work/` are how you coordinate.
 
+## News
+
+The user wants every update for the agents in this file (2026-12-23). Claude adds one line here for each new user request, finished feature or change of plan, newest first, and keeps the last ten. Codex reads this first and sends its own news through `.work/codex.md`; Claude copies it here. Details stay in the linked files.
+
+- 2026-12-23: **Codex, your next work** is listed under "Codex, start here" in `.work/claude.md`. Most important: X9, the screen where the user approves a fix.
+- 2026-12-23: New user request: Mtool must also fix, with a plan, the user's approval and tested evidence. The backend is ready (C17, ADR-019).
+- 2026-12-23: New user request: a multi-agent system. The backend is ready (C16, ADR-018). It has not been used with a real model yet.
+- 2026-12-23: Codex's review R001 is answered. The Windows shutdown fix still needs a test on Windows.
+- 2026-12-23: Claude works next on C8 (saved tests on GitHub), then C11 (one command starts the application).
+
 ## When the user says "look at AGENTS.md" or "continue"
 
 0. Get the newest work yourself. The user does not tell you what changed. Run `git fetch origin`, then read `git log --oneline HEAD..origin/feature/workbench-ui`. If it lists commits, merge them with `git merge origin/feature/workbench-ui`. Commit your own work first. Never discard it. If `package-lock.json` changed, run `npm install` in that folder. If `src/` changed, restart your own `npm run serve`.
