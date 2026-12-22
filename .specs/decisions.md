@@ -1,0 +1,149 @@
+# Architecture & Design Decisions
+
+> Record of agreed decisions. Future agents must follow `Accepted` ADRs unless superseded by user approval.
+
+## Reference research (2026-12-23)
+
+| Project | What was inspected | Taken from it |
+| --- | --- | --- |
+| [causality-cage](https://github.com/zaydmulani09/causality-cage) | `docs/limits.md`, `docs/decisions.md`, `packages/core/src/{run,oracle,signature}.ts`, example shop | Keep infrastructure errors apart from app failures (`infraError`). Use `node:http` for the demo shop. |
+| [embedded-postgres](https://github.com/leinelissen/embedded-postgres) | Type definitions, package manifest | Lifecycle: initialise, start, create database, stop. Windows x64 binaries exist. |
+
+Two findings shape this project:
+- Causality Cage lists database rows and other server state as out of scope and reports such causes as `unexplained`. Mtool starts there.
+- Causality Cage strips IDs and numbers when it compares failures. Mtool must not: `order_id` is what joins the evidence (ADR-005).
+
+## ADR-001: First increment compares paired runs, without AI
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The first build must answer one question: "Quantity 1 saves correctly. Where does the expected behavior first break at quantity 2?"
+- **Options Considered:**
+  1. **Paired runs with a fixed rule** - Pros: repeatable, no AI cost | Cons: does not explain why
+  2. **AI investigator first** - Pros: impressive demo | Cons: cannot tell whether a wrong answer came from the evidence or the agent
+- **Decision:** Option 1.
+- **Consequences:** The report names the stage where the mismatch is observed. The responsible code is a later question.
+
+## ADR-002: No graphical interface
+- **Status:** Superseded by ADR-012
+- **Date:** 2026-12-23
+- **Context:** The user asked for no UI.
+- **Options Considered:**
+  1. **HTML report** - Pros: easy to share | Cons: interface work before the evidence is proven
+  2. **Terminal, Markdown and JSON** - Pros: small, works in CI | Cons: less visual
+- **Decision:** Option 2.
+- **Consequences:** The demo shop keeps one plain order form, because the browser needs something to operate. That form is the app under test, not part of Mtool.
+
+## ADR-003: Handwritten manifest
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Mtool needs to know how to start, reset and observe a project.
+- **Options Considered:**
+  1. **Handwritten** - Pros: small and explicit | Cons: setup effort
+  2. **Drafted automatically** - Pros: faster onboarding | Cons: more to build and verify first
+- **Decision:** Option 1 for this increment. Automatic drafting, rule approval and the 15-minute onboarding target stay in the final design.
+- **Consequences:** Any stack can be tested later by changing the start command.
+
+## ADR-004: Same build, different input
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** A paired run needs a trusted working case.
+- **Options Considered:**
+  1. **Same build, different input** - Pros: same schema and environment | Cons: values differ naturally
+  2. **Last known good commit** - Pros: same input | Cons: old schema may not run; new features have no good commit
+- **Decision:** Option 1. The second option is a later increment.
+- **Consequences:** Natural differences are reported apart from rule violations (ADR-006).
+
+## ADR-005: Varying fields are flagged, never hidden
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Two correct runs still differ in IDs and times.
+- **Options Considered:**
+  1. **Ignore fields that vary** - Pros: quiet report | Cons: hides IDs that join evidence, and hides unstable results
+  2. **Flag and label them** - Pros: nothing is lost | Cons: the manifest must declare identity and time fields
+- **Decision:** Option 2. Raw IDs stay in the evidence and join events inside a run. The cross-run view shows labels such as `order_1`. A result such as `saved_total` that varies between working runs is reported as unstable.
+- **Consequences:** An unstable working case blocks a pass or a violation verdict.
+
+## ADR-006: One rule for every run, separate from raw differences
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Totals for quantity 1 and quantity 2 differ naturally.
+- **Options Considered:**
+  1. **Compare values between runs** - Pros: no rule needed | Cons: every natural difference looks like a bug
+  2. **Apply one rule inside each run** - Pros: compares like with like | Cons: someone must state the rule
+- **Decision:** Option 2. Rule: "The total saved in the database equals the total confirmed by the API."
+- **Consequences:** The report shows the first raw difference and the first observed violation as two different things.
+
+## ADR-007: Demo shop on Node.js
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The demo shop must start with one command on Windows.
+- **Options Considered:**
+  1. **Node.js** - Pros: one runtime | Cons: not the target customer's backend
+  2. **FastAPI** - Pros: matches the target customer | Cons: needs a Python environment
+- **Decision:** Option 1.
+- **Consequences:** A FastAPI app must be tested in a later increment before claiming support for it.
+
+## ADR-008: Embedded PostgreSQL
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Runs need a disposable, real PostgreSQL.
+- **Options Considered:**
+  1. **`embedded-postgres`** - Pros: real server, nothing to install | Cons: its version numbers are marked beta
+  2. **Docker** - Pros: standard | Cons: Docker Desktop must be running
+  3. **Installed PostgreSQL** - Pros: no download | Cons: reset could touch real data
+- **Decision:** Option 1, with the version pinned.
+- **Consequences:** Mtool creates and removes its own database. It accepts no external connection in this increment, so a reset cannot reach real data.
+
+## ADR-009: TypeScript runner without a build step
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The evidence format will be shared by later tools.
+- **Options Considered:**
+  1. **TypeScript** - Pros: typed evidence | Cons: needs a recent Node.js
+  2. **JavaScript** - Pros: runs anywhere | Cons: format mistakes surface late
+- **Decision:** Option 1, using Node's built-in type stripping.
+- **Consequences:** Requires Node.js 22.18 or newer.
+
+## ADR-010: Local Git, nothing pushed
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The workflow uses feature branches and atomic commits.
+- **Options Considered:**
+  1. **Local repository** - Pros: history per increment | Cons: needs delete permission in the folder
+  2. **Files only** - Pros: simpler | Cons: no history
+- **Decision:** Option 1.
+- **Consequences:** Pushing or opening a pull request needs separate approval.
+
+## ADR-011: Increment order
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Each increment must run on its own.
+- **Options Considered:**
+  1. **Thin end-to-end slices** - Pros: each one is testable | Cons: some rework
+  2. **All engines, then integration** - Pros: complete parts | Cons: nothing usable until late
+- **Decision:** Option 1, in this order:
+  1. `paired-run`: this increment
+  2. Investigator: an agent rejects one suspect from evidence and verifies another with one controlled experiment
+  3. Recipe: replay without AI, fails on the known-buggy build and passes on the fixed build
+  4. Onboarding: drafted manifest, rule approval, an unfamiliar repository
+- **Consequences:** The evidence JSON is the contract between increments.
+
+## ADR-012: Backend and UI are built in parallel by two agents
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user asked Claude to build the backend and features, and Codex to build the UI.
+- **Options Considered:**
+  1. **Shared contract, separate folders** - Pros: parallel work, no overlapping edits | Cons: the contract must be stable early
+  2. **UI after the backend** - Pros: no contract needed | Cons: slower
+- **Decision:** Option 1. Codex owns `ui/`. Claude owns everything else. `contracts/` is the boundary, and `DESIGN.md` sets the visual rules.
+- **Consequences:** The backend stays complete from the terminal. A contract change needs both sides to agree.
+
+## ADR-013: Local HTTP API on this computer only
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The UI needs to start checks and read evidence.
+- **Options Considered:**
+  1. **`node:http` on 127.0.0.1** - Pros: no dependency, nothing exposed to the network | Cons: single user
+  2. **Hosted service** - Pros: team use | Cons: accounts, storage and access rules
+- **Decision:** Option 1.
+- **Consequences:** The server rejects foreign Host and Origin headers, so another website cannot start checks.
