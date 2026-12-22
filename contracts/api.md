@@ -18,7 +18,8 @@ Real example data for every state is in `contracts/examples/`. `violation.json` 
 Rules for the client:
 - `POST` needs `Content-Type: application/json`.
 - Every error body is `ApiError`. Show `error.message` as written.
-- One check runs at a time. On `409`, offer the running check.
+- One check runs at a time. On `409`, link to the running check with `error.check_id`.
 - After a `done` event, fetch the check again. The stream closes itself.
 - Amounts can be strings such as `"950.00"`. Show the raw value. Do not recalculate verdicts, totals or differences in the UI.
 - In development, proxy `/api` to the base URL. The production build in `ui/dist` is served by the same server.
+- To mark a changed row, use `database.changed_fields`. Do not compare the readings in the UI.

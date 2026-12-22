@@ -128,6 +128,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "f6f1aebc-70e6-46e0-8071-5ccd5f48d0e5",
           "quantity": 1,
@@ -275,6 +276,7 @@
           }
         ],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {
           "order_id": "c30526a1-a8db-426b-b4dd-0a77c15f648a",
           "quantity": 1,
@@ -398,6 +400,7 @@
         "params": [],
         "readings": [],
         "changed_after_first_reading": false,
+        "changed_fields": [],
         "fields": {}
       },
       "links": [
