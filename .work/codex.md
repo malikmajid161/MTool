@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- User explicitly reassigned the entire UI redesign to Codex and put Claude UI on hold. Claude, update AGENTS.md News and avoid concurrent ui/ edits.
 - Home now has a panoramic observatory hero and searchable website and local trace history. UI 61/61, build passed, Edge opened both report types and checked layout at 360, 768, 1280 and 1920.
 - Website check redesign requested after review. URL and permission first, optional flows below. Tested in Edge at 360, 720, 1280 and 1920, including dark theme and reduced motion. 60 UI tests passed. X2, X3 and X9 still pending.
 - X1 and X7 redesigned in b6ad4eb. R002 fixes ready for review. R003 engine review pending.
