@@ -1,3 +1,4 @@
+import { Landing, DeviceScan } from './Landing';
 import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
 import type { NewSiteCheck, SiteCheck, SiteEvent } from '../../contracts/site';
@@ -15,24 +16,8 @@ export function Home() {
   return (
     <div className="workbench site">
       <Header />
-      <main>
-        {params.has('site') ? (
-          <Site id={params.get('site')!} />
-        ) : (
-          <>
-            <h1>What do you want to check?</h1>
-            <div className="choices">
-              <a href="?site">
-                <h2>Check a website</h2>
-                <p>Enter an address to check links, accessibility, mobile layout and speed.</p>
-              </a>
-              <a href="?trace">
-                <h2>Trace a failure</h2>
-                <p>Compare browser, API and database evidence for a local project.</p>
-              </a>
-            </div>
-          </>
-        )}
+      <main className={params.has('site') ? 'website' : 'landing'}>
+        {params.has('site') ? <Site id={params.get('site')!} /> : <Landing />}
       </main>
     </div>
   );
@@ -132,7 +117,6 @@ export function Site({ id = '' }: { id?: string }) {
   }, [id]);
   return (
     <>
-      <a href="/">Home</a>
       {id ? (
         <>
           <a href="?site">New website check</a>
@@ -148,7 +132,15 @@ export function Site({ id = '' }: { id?: string }) {
         <>
           <h1>Check a website</h1>
           <p>Mtool follows links on this site. It only submits forms when you add a flow.</p>
-          <SiteForm start={start} busy={busy} />
+          <div className="configure">
+            <SiteForm start={start} busy={busy} />
+            <aside>
+              <DeviceScan />
+              <h2>What gets checked</h2>
+              <p>Broken links, page errors, accessibility, mobile layout and loading speed.</p>
+              <p>To test a specific interaction, add a flow.</p>
+            </aside>
+          </div>
         </>
       )}
       {error && (

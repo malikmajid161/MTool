@@ -27,8 +27,31 @@ export function Header() {
   return (
     <header className="topbar">
       <a className="brand" href="/">
-        Mtool<span>Workbench</span>
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="4" fill="var(--accent)" />
+          <path d="M6 24V9L16 19L26 9V24" fill="none" stroke="var(--on-accent)" strokeWidth="3" />
+        </svg>
+        Mtool
       </a>
+      <nav aria-label="Workbench">
+        {[
+          ['Home', '/'],
+          ['Website', '?site'],
+          ['Trace', '?trace'],
+        ].map(([name, url]) => (
+          <a
+            key={url}
+            href={url}
+            aria-current={
+              (location.search.startsWith('?check') ? '?trace' : location.search.split('=')[0] || '/') === url
+                ? 'page'
+                : undefined
+            }
+          >
+            {name}
+          </a>
+        ))}
+      </nav>
       <label className="theme-control">
         Theme
         <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
