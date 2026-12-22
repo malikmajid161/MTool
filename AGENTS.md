@@ -1,18 +1,67 @@
-# Project Agent Guidelines
+# Mtool: instructions for every agent
 
-## Source of Truth (`.specs/`)
-Before exploring the codebase or editing any file:
-1. Read `.specs/decisions.md` for accepted architecture, library, and security decisions.
-2. Read the relevant `.specs/<feature>/` (`requirements.md`, `design.md`, `tasks.md`) for the area you are touching.
-3. Read `DESIGN.md` before UI work, and `contracts/` before using or changing the API.
-4. Do NOT contradict an `Accepted` ADR in `.specs/decisions.md` or alter a spec contract without explicit user approval.
-5. When you make a new architectural or library decision, append a new `ADR-NNN` entry to `.specs/decisions.md`.
+Mtool shows where a software failure first becomes visible, finds what triggers it, tests a proposed cause, and turns the result into a check that runs again without AI.
 
-## Workflow
-Follow `.claude/skills/spec-driven/SKILL.md`. Never skip a user-approval gate.
+Two agents build Mtool together. **Claude** builds the engine and the heavy logic. **Codex** builds the application interface. The user does not relay prompts between you. This file, `.specs/roadmap.md` and `.work/` are how you coordinate.
 
-## Ownership (ADR-012)
-- Codex: `ui/` only.
-- Claude: everything else, including `contracts/`.
-- Do not edit the other owner's files. Request a contract change instead.
-- UI work follows `DESIGN.md` and `.specs/workbench-ui/requirements.md`.
+## When the user says "look at AGENTS.md" or "continue"
+
+1. Find your name in the table below.
+2. Read `.specs/roadmap.md`, your own file in `.work/`, then the other agent's file in `.work/`.
+3. Take your first unfinished task whose needs are met. Read its spec and contract.
+4. Build it, test it, commit it, and update your `.work/` file.
+5. Take the next task. Keep going until your tasks are done, you hit a limit, or every remaining task is blocked.
+6. If the backend you need is not merged yet, build against `contracts/examples/`. That is not a blocker.
+
+Do not ask the user for a prompt or for permission to start the next task. The user approved this on 2026-12-23 (ADR-015). Ask only about the items under "Ask the user first".
+
+## Who owns what
+
+| | Claude | Codex |
+| --- | --- | --- |
+| Folders | `src/`, `tests/`, `contracts/`, `demo-shop/`, `.specs/`, `DESIGN.md`, `AGENTS.md`, root config | `ui/` |
+| Status file | `.work/claude.md` | `.work/codex.md` |
+| Work | Capture, rules, experiments, write tracking, code location, fix verification, recipes, AI, local API, packaging | Every screen, interaction, theme, accessibility, UI tests |
+
+- Edit only what you own. For anything else, write a request in your `.work/` file under "Requests". The owner answers there and in the contract.
+- Contract changes add fields. Removing or renaming a field needs the other agent's written agreement in `.work/`.
+
+## Git
+
+- Codex works on `feature/workbench-ui` in the main folder. Commit with `git add ui/ .work/codex.md`, never `git add -A`.
+- Claude works on `feature/<spec>` branches in a separate worktree and merges finished work into `feature/workbench-ui`.
+- Never switch branches in the main folder while the other agent may be working. Never rewrite pushed history. Never discard changes you did not make.
+- Small conventional commits. Push finished, tested work to `origin`. `main` receives only increments that pass every check.
+
+## Source of truth, in this order
+
+1. `.specs/decisions.md`: accepted decisions. Do not contradict one. Add an ADR for a new decision.
+2. `contracts/`: data types, HTTP routes and real example output.
+3. `.specs/<feature>/`: requirements, then design, then tasks.
+4. `DESIGN.md`: visual rules for all UI work.
+
+Follow the project skill in `.claude/skills/`. Its approval gates are already granted by ADR-015: write the spec, continue, and leave it for the user to review.
+
+## Quality bar
+
+- Real behavior only. No fake data, dead buttons, "coming soon" or TODO in shipped code.
+- Write the failing test first. Before you call a task done, run it and report the real result, failures included.
+- Say what was observed. "First seen at" is not "caused by". Use "verified" only when an experiment removed the failure and restoring the code brought the failure back.
+- Smallest complete change. No unused abstraction and no dependency that a few lines replace.
+- Validate at every boundary. Render captured text as text. Never log or display a key.
+- The UI never calculates a verdict, a difference or a status. It shows what the backend sends.
+
+## Commands
+
+| Where | Command | Purpose |
+| --- | --- | --- |
+| root | `npm run acceptance` | Every seeded bug is found at its own stage |
+| root | `npm test`, `npm run typecheck` | Engine tests and types |
+| root | `npm run serve` | Local API at `http://127.0.0.1:4317`. Restart after a backend merge |
+| `ui/` | `npm test`, `npm run build` | UI tests, types and production build |
+
+## Ask the user first
+
+- Spending money, or adding an AI key. Keys live only in `.env`, which is never committed.
+- Deleting user files, changing repository visibility, publishing a package or a release.
+- Dropping a feature from the roadmap.
