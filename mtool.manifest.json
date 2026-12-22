@@ -1,0 +1,34 @@
+{
+  "name": "Demo shop",
+  "app": { "start": ["node", "demo-shop/server.js"], "ready_path": "/" },
+  "reset": ["node", "demo-shop/reset.js"],
+  "builds": [
+    { "id": "buggy", "label": "Buggy build", "env": { "SHOP_BUILD": "buggy" } },
+    { "id": "fixed", "label": "Fixed build", "env": { "SHOP_BUILD": "fixed" } }
+  ],
+  "cases": [
+    { "role": "working", "label": "Quantity 1 with coupon", "inputs": { "quantity": 1, "coupon": "SAVE10" } },
+    { "role": "failing", "label": "Quantity 2 with coupon", "inputs": { "quantity": 2, "coupon": "SAVE10" } }
+  ],
+  "flow": [
+    { "action": "goto", "path": "/" },
+    { "action": "fill", "label": "Quantity", "value": "{quantity}" },
+    { "action": "fill", "label": "Coupon code", "value": "{coupon}" },
+    { "action": "click", "button": "Place order" }
+  ],
+  "browser": { "outcome": "order-status", "fields": { "order_id": "order-id", "displayed_total": "order-total" } },
+  "api": { "method": "POST", "path": "/api/orders", "fields": ["order_id", "confirmed_total"] },
+  "database": {
+    "sql": "SELECT id AS order_id, quantity, coupon, total AS saved_total, created_at FROM orders WHERE id = $1",
+    "param": "order_id"
+  },
+  "link_field": "order_id",
+  "kinds": { "order_id": "identity", "created_at": "time", "quantity": "input", "coupon": "input" },
+  "rule": {
+    "id": "saved-equals-confirmed",
+    "statement": "The total saved in the database equals the total confirmed by the API.",
+    "left": { "stage": "api", "field": "confirmed_total" },
+    "right": { "stage": "database", "field": "saved_total" }
+  },
+  "timeouts": { "step_ms": 10000, "database_wait_ms": 3000, "settle_ms": 500 }
+}

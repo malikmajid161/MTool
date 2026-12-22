@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Demo shop</title>
+<h1>Notebook, 500.00 each</h1>
+<form>
+  <p><label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label></p>
+  <p><label>Coupon code <input name="coupon"></label></p>
+  <button>Place order</button>
+</form>
+<div id="result" role="status"></div>
+<script>
+  const result = document.querySelector("#result");
+  const line = (label, value, id) => {
+    const p = document.createElement("p"), span = document.createElement("span");
+    span.dataset.testid = id;
+    span.textContent = value;
+    p.append(label, span);
+    return p;
+  };
+  document.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    result.replaceChildren();
+    const data = new FormData(event.target);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quantity: Number(data.get("quantity")), coupon: data.get("coupon") }),
+      });
+      const body = await response.json();
+      if (!response.ok) return result.append(line("", body.error, "order-status"));
+      result.append(line("Order: ", body.order_id, "order-id"), line("Total: ", body.confirmed_total.toFixed(2), "order-total"), line("", "Order placed", "order-status"));
+    } catch {
+      result.append(line("", "Order could not be sent", "order-status"));
+    }
+  });
+</script>
+</html>
