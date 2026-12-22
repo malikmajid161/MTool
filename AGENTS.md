@@ -1,6 +1,6 @@
 # Mtool: instructions for every agent
 
-Mtool shows where a software failure first becomes visible, finds what triggers it, tests a proposed cause, and turns the result into a check that runs again without AI.
+Mtool shows where a software failure first becomes visible, finds what triggers it, tests a fix, applies it only after the developer approves its plan, proves it in the project, and turns the result into a check that runs again without AI.
 
 Two agents build Mtool together. **Claude** builds the engine and the heavy logic. **Codex** builds the application interface. The user does not relay prompts between you. This file, `.specs/roadmap.md` and `.work/` are how you coordinate.
 
@@ -88,6 +88,7 @@ Follow the project skill in `.claude/skills/`. Its approval gates are already gr
 - Write the failing test first. Before you call a task done, run it and report the real result, failures included.
 - Say what was observed. "First seen at" is not "caused by". Use "verified" only when an experiment removed the failure and restoring the code brought the failure back.
 - Smallest complete change. No unused abstraction and no dependency that a few lines replace.
+- Nothing changes the developer's project without the approval of the exact plan on screen. No agent and no default may approve.
 - Validate at every boundary. Render captured text as text. Never log or display a key.
 - The UI never calculates a verdict, a difference or a status. It shows what the backend sends.
 

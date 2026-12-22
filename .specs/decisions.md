@@ -177,3 +177,33 @@ Two findings shape this project:
   2. **Require a manifest** - Pros: deeper evidence | Cons: not usable for a quick check
 - **Decision:** Option 1, using `playwright-core` and `axe-core`. It visits by address and never submits forms by itself.
 - **Consequences:** A finding on a site can lead to a full investigation only when the project is on this computer.
+
+## ADR-017: Experiments decide, not opinions
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** A cause can sound right and be wrong.
+- **Options Considered:**
+  1. **Predictions, minimal trigger, and a three-phase test** - Pros: repeatable, works without AI | Cons: takes minutes, covers only the tested inputs
+  2. **Ask a model for the cause** - Pros: fast | Cons: no proof
+- **Decision:** Option 1. "Verified" needs the failure to stop with the change and return without it.
+- **Consequences:** Every result lists what was not tested.
+
+## ADR-018: Agent team with the engine as judge
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user asked for a heavy multi-agent system.
+- **Options Considered:**
+  1. **Own small loop: analyst, two separate fixers, skeptic, reporter** - Pros: clear limits, no new dependency, the engine stays the only judge | Cons: we maintain it
+  2. **LangGraph or CrewAI** - Pros: ready parts | Cons: a second runtime and many dependencies for one loop
+- **Decision:** Option 1. The two fixers do not see each other. The skeptic adds test inputs. Limits: 3 rounds, 24 calls, 150,000 tokens.
+- **Consequences:** Any service with an OpenAI-style API works. Whether the team beats one agent is unknown until C13 measures it.
+
+## ADR-019: The project changes only with an approved plan
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user wants fixes, with a plan, his approval and tested evidence, not only detection. This replaces the rule that Mtool never changes project files.
+- **Options Considered:**
+  1. **Change the working file after approval, test there, roll back on failure** - Pros: works without Git, result is visible at once | Cons: touches the developer's file
+  2. **Open a branch or pull request** - Pros: review tools exist | Cons: needs a clean Git state. Can be added later
+- **Decision:** Option 1. The approval names a plan ID made from the file content and the change, so an old approval cannot be reused for another change.
+- **Consequences:** Mtool keeps the original, offers undo, and never commits, pushes or deploys.

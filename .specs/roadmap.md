@@ -23,6 +23,10 @@ Each task lists its owner and needs. Current progress is in `.work/claude.md` an
 | C5 | Claude | Find the source lines of the statement that wrote the wrong value | C3 |
 | C6 | Claude | Verify a fix: baseline, changed, restored, with control cases | C4 |
 | C7 | Claude | AI proposes a cause and a fix; works fully without a key | C5, C6 |
+| C16 | Claude | Agent team: analyst, two independent fixers, skeptic, reporter. Experiments decide | C7 |
+| C17 | Claude | Approved fix: plan, approval, change in the project, test there, rollback, undo, report | C6 |
+| X9 | Codex | Fix plan, approval, result, undo, report download. First after X2 | C17 |
+| X8 | Codex | Agent team view | C16 |
 | X2 | Codex | Investigation workspace: ledger, experiment matrix, write timeline | C2 |
 | X3 | Codex | Code view, fix editor, diff, three-phase verification | C2 |
 

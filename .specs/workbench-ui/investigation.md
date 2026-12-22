@@ -1,6 +1,6 @@
 # Requirements: Investigation workspace and recipes (UI)
 
-Owner: Codex. Tasks X2, X3, X4 and X6 in `.specs/roadmap.md`. Shared rules are in `requirements.md` and `DESIGN.md`.
+Owner: Codex. Tasks X2, X3, X4, X6, X8 and X9 in `.specs/roadmap.md`. Shared rules are in `requirements.md` and `DESIGN.md`.
 
 ## Purpose
 A developer opens a violation and follows how Mtool reached a conclusion: what was suspected, what was predicted, what was run, and what the result ruled out. The reasoning is the product, so it is the main content of the screen, not a log panel.
@@ -49,6 +49,24 @@ A developer opens a violation and follows how Mtool reached a conclusion: what w
 6.2. THE Workbench SHALL list every case of every phase, control cases included, with its outcome.
 6.3. WHEN `verified` is true, THE Workbench SHALL show `conclusion` and offer "Save as recipe" and "Copy change".
 
+### 6A: Fix with approval (X9)
+This is the main path of the product: failure, cause, plan, approval, fix, proof. Give it the most care.
+
+6A.1. WHEN a proposal has a `plan` and no `applied`, THE Workbench SHALL show on one screen: the diff, `steps` in order, `tested`, `not_tested`, and one primary action "Approve and fix".
+6A.2. THE Workbench SHALL send `plan_id` only when the developer presses that action. It SHALL NOT be preselected, triggered by Enter from another field, or repeated after an error.
+6A.3. WHILE `applied.status` is `applying`, THE Workbench SHALL show the progress events in order.
+6A.4. WHEN `applied.status` is `applied`, THE Workbench SHALL show `message`, every case of `applied.check`, "Download report" and "Undo fix".
+6A.5. WHEN `applied.status` is `rolled_back`, THE Workbench SHALL say that the original file is back and which case failed.
+6A.6. WHEN `applied.status` is `interrupted` or `failed`, THE Workbench SHALL show `message` as a problem that needs the developer, with "Undo fix".
+6A.7. IF the Backend answers `file_changed`, THEN THE Workbench SHALL show the message and offer "Test again".
+
+### 6B: Agent team (X8)
+6B.1. BEFORE the team starts, THE Workbench SHALL say that code excerpts go to the named model and that the team's changes run in a temporary copy, and ask the developer to allow it.
+6B.2. THE Workbench SHALL show `team.messages` grouped by round, with the agent, the kind and the text. Each entry of `refs` opens that evidence.
+6B.3. THE Workbench SHALL show the messages of `engine` as experiment results, visibly different from the opinions of the agents.
+6B.4. WHILE the team runs, THE Workbench SHALL show the round, the calls used of `max_calls`, and "Stop".
+6B.5. THE Workbench SHALL show agent text as text, never as HTML or Markdown.
+
 ### 7: Recipes
 7.1. THE Workbench SHALL list recipes with name, status, rule and cases. A draft SHALL show "Seen failing only".
 7.2. THE Workbench SHALL run a recipe on a chosen build and show each case with its result.
@@ -62,4 +80,4 @@ A developer opens a violation and follows how Mtool reached a conclusion: what w
 ## Done when
 - Every example in `contracts/examples/investigation-*.json` and `recipe-*.json` has been viewed in both themes at 360, 1280 and 1920px.
 - A full pass works against the live backend: check, investigate, edit, verify, save recipe, run recipe on two builds.
-- Tests cover 1.1, 2.2, 3.2, 4.2, 5.4, 5.5, 6.1 and 7.3.
+- Tests cover 1.1, 2.2, 3.2, 4.2, 5.4, 5.5, 6.1, 6A.1 to 6A.7, 6B.1, 6B.5 and 7.3.

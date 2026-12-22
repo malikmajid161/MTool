@@ -2,7 +2,7 @@
 
 Mtool ek sawal ka jawab deta hai: **"Quantity 1 sahi save hoti hai. Quantity 2 par sab se pehle kahan toot-ta hai?"**
 
-Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai. Phir browser, API aur PostgreSQL ka saboot order ID se jor kar rules ki ek zanjeer lagata hai, aur batata hai ke pehli ghalti API, database ya browser mein nazar aayi. Is mein AI nahi hai.
+Woh working case do dafa aur failing case ek dafa asli browser mein chalata hai. Phir browser, API aur PostgreSQL ka saboot order ID se jor kar rules ki ek zanjeer lagata hai, aur batata hai ke pehli ghalti API, database ya browser mein nazar aayi. Check aur investigation mein AI nahi hai.
 
 ## Chalana
 
@@ -20,6 +20,13 @@ npm run acceptance
 | `npm run check:buggy` | Sirf buggy build. Exit code 1 aana sahi hai |
 | `npm run check:fixed` | Sirf fixed build. Exit code 0 |
 | `npm run site -- https://apni-site.com --i-own-this-site` | Apni website test karta hai: links, errors, accessibility, mobile, speed |
+| `npm run investigate -- buggy` | Bug ki wajah dhoondta hai: kaunsa input, kaunsi database write, kaunsi line. AI nahi chahiye |
+| `npm run verify -- <investigation> fix.json` | Aap ka fix alag copy mein test karta hai: pehle, fix ke saath, fix hata kar |
+| `npm run team -- <investigation> --allow-runs` | AI agents fix dhoondte hain, faisla test karta hai. `.env` mein `GROQ_API_KEY` chahiye |
+| `npm run fix -- <investigation> p1` | Fix ka plan dikhata hai. Aap `yes` likhein to asli file badal kar dobara test karta hai |
+| `npm run undo -- <investigation> p1` | Fix wapas nikalta hai |
+| `npm run recipe -- save <investigation> "Naam"` | Bug ko hamesha ke test mein badalta hai |
+| `npm run recipe -- run fixed` | Saare saved tests chalata hai |
 | `npm run serve` | UI ke liye local API, `http://127.0.0.1:4317` |
 | `npm test` | Unit aur server tests |
 | `npm run typecheck` | TypeScript check |
@@ -30,7 +37,10 @@ Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE
 
 ## Hadein
 
-- Report batati hai ke farq **kahan nazar aaya**, kis code ne kiya yeh nahi.
+- Check batata hai ke farq **kahan nazar aaya**. Wajah `investigate` aur `verify` se sabit hoti hai.
+- Fix sirf aap ki approval se lagta hai. Test fail ho to asal file wapas aa jati hai. Mtool khud commit, push ya deploy nahi karta.
+- Ek fix ek file mein ek jagah badalta hai.
+- AI agents abhi kisi asli model ke saath test nahi hue.
 - Sahi total manifest mein developer likhta hai. Woh ghalat ho to verdict bhi ghalat hoga.
 - Abhi sirf demo shop par test hua hai. Doosri app ke liye `mtool.manifest.json` haath se likhna hoga.
 - PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database se connection ka raasta nahi hai.
