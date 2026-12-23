@@ -23,9 +23,10 @@ export function FolderFixes({
   const ready = data.status === 'finished' ? data.problems.filter(planFor) : [];
   const other = data.problems.filter((item) => !ready.includes(item));
   return (
-    <div className="fix-guide">
+    <div className="fix-guide" aria-busy={pending}>
       <button
         className="primary"
+        disabled={pending}
         aria-expanded={guide}
         aria-controls="fix-checklist"
         onClick={() => showGuide(!guide)}
@@ -40,7 +41,13 @@ export function FolderFixes({
       )}
       <section id="fix-checklist" aria-label="Fix checklist" hidden={!guide}>
         <h2>Review fixes</h2>
-        <code>{data.folder}</code>
+        <p className="fix-intro">Review the proposed change before approving it for your project.</p>
+        <ol className="fix-steps" aria-label="Fix workflow">
+          <li><strong>Review</strong><span>Read the exact change and the check used to test it.</span></li>
+          <li><strong>Approve</strong><span>Apply one reviewed change to the folder below.</span></li>
+          <li><strong>Check results</strong><span>A fresh report shows what happened after the change.</span></li>
+        </ol>
+        <p className="fix-target"><span>Project receiving the change</span><code>{data.folder}</code></p>
         {ready.length > 0 && (
           <p>
             Approve one change. Mtool will apply it, run the listed checks and
