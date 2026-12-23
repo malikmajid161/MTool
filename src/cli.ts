@@ -14,7 +14,7 @@ import { Store } from "./store.ts";
 import { readFile } from "node:fs/promises";
 import type { Investigation, NewProposal } from "../contracts/investigation.ts";
 import { loadManifest, newCheck, runCheck } from "./check.ts";
-import { HOME, OUTPUT, PROJECT } from "./project.ts";
+import { HOME, OUTPUT, PROJECT, realFolder } from "./project.ts";
 import { cloneRepository, parseRepository } from "./health/github.ts";
 import { healthReport } from "./health/report.ts";
 import { newReview, runReview } from "./health/review.ts";
@@ -112,7 +112,7 @@ async function affected(id: string, proposalId: string, connection?: string): Pr
 }
 
 async function init(folder: string): Promise<number> {
-  const target = resolve(process.env.INIT_CWD ?? process.cwd(), folder);
+  const target = realFolder(resolve(process.env.INIT_CWD ?? process.cwd(), folder));
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   // Lines are read as they come, so that prepared answers can also be piped in.
   const lines = terminal[Symbol.asyncIterator]();

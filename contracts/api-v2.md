@@ -83,6 +83,37 @@ Types: `contracts/toolbox.ts`. All 30 tools have the same form, so one form comp
 - In a project check, `keep` names a value of a step, such as `{"order_id":"order.id"}`. A later step writes `{{order_id}}`. Possible paths are the keys of `values` of an earlier run. A key or password is written as `{{env.NAME}}` and comes from the project's `.env`.
 - `POST` bodies may contain `project_id`. A different project answers `409 other_project`.
 
+## Projects and setup (X5)
+
+Types: `contracts/setup.ts`.
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `GET /api/projects` | none | `200 KnownProject[]`, last opened first | |
+| `GET /api/folders?path=...` | none | `200 FolderList`. Without `path`: the home folder | `400 invalid_folder` |
+| `POST /api/projects/inspect` | `{"folder":"C:\\shop"}` | `200 ProjectInspection`. Reads only | `400 invalid_folder` |
+| `POST /api/projects/open` | `{"folder":"..."}` | `202 {"project_id":"..."}` | `400 not_set_up`, `400 cannot_switch`, `409 busy` |
+| `POST /api/setups` | `{"folder":"..."}` | `202 {"setup_id":"..."}` | `400 invalid_folder`, `409 busy` |
+| `GET /api/setups/:id` | none | `200 Setup` | `404 not_found` |
+| `GET /api/setups/:id/events` | none | event stream of `SetupEvent` | `404 not_found` |
+| `POST /api/setups/:id/answer` | `{"question_id":"q1","answer":"yes"}` | `200 {}` | `400 invalid_answer`, `409 no_question`, `409 other_question` |
+| `POST /api/setups/:id/stop` | `{}` | `200 {}` | `409 no_question` |
+
+- A web page cannot learn the full path of a folder from the browser's own picker. Build the picker from `/api/folders`, or let the user type the path.
+- The setup is a talk: show `log`, then `question`. `yes_no` needs two buttons. Never answer "Run them?" for the user: this is the permission to run the commands of the project. The commands stand in `log` directly before it.
+- After `projects/open`, Mtool starts again for the other project at the same address. Ask `GET /api/project` every half second until `project_id` is the new one, then reload the page. If the old one comes back after about ten seconds, the project could not start.
+- `cannot_switch`: Mtool was started with `npm run serve`. Only `npm start` can switch.
+
+## Harmed records
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `POST /api/investigations/:id/proposals/:pid/affected` | `{"connection":"postgres://..."}`, or `{}` for `DATABASE_URL` in the project's `.env` | `202 {}`. The result appears in `proposal.affected`. Progress: the events of the investigation | `400 not_verified`, `400 no_connection`, `409 busy` |
+
+- The connection is used once and never stored. Use a password field and clear it.
+- Say before the start that Mtool only reads this database. Show `confirmed`, `right` and `insufficient` with equal honesty: `insufficient` means that nobody knows, not that the record is fine.
+- There is no button that corrects records. That decision belongs to the people responsible for the data.
+
 ## Watching the project
 
 | Route | Body | Answer | Errors |

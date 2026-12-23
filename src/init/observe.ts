@@ -6,6 +6,7 @@ import { perform } from "../capture.ts";
 import type { Environment } from "../environment.ts";
 import { installAudit } from "../investigate/audit.ts";
 import type { Step } from "../manifest.ts";
+import { InitError } from "./detect.ts";
 
 export interface FormField { input: string; label: string; place: string; type: string; value: string; options: string[]; required: boolean }
 export interface PageForm { title: string; fields: FormField[]; submit: { text: string; place: string } }
@@ -146,11 +147,21 @@ export async function observe(browser: Browser, env: Environment, steps: Step[],
   } finally { await context.close(); }
 }
 
+const FORM_PATIENCE_MS = 20_000;
+/** A page of React is empty at first. A page server also prepares its packages during the first visit and then loads the page again. */
 export async function openForms(browser: Browser, env: Environment, path: string): Promise<PageForm[]> {
-  const page = await browser.newPage();
+  const page = await browser.newPage(), errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message)); page.on("response", (r) => { if (r.status() >= 400) errors.push(`${new URL(r.url()).pathname} answered ${r.status()}`); });
   try {
     await page.goto(env.baseUrl + path);
-    await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
-    return await findForms(page);
+    for (const end = Date.now() + FORM_PATIENCE_MS; ;) {
+      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      const forms = await findForms(page).catch(() => []);
+      if (forms.length) return forms;
+      if (Date.now() > end) break;
+      await sleep(300);
+    }
+    if (errors.length) throw new InitError(`No form was found on ${path}, and the page has errors: ${[...new Set(errors)].slice(0, 3).join(". ")}`);
+    return [];
   } finally { await page.close(); }
 }

@@ -237,3 +237,23 @@ Two findings shape this project:
   2. **Embed the interfaces of the tools** - Pros: complete | Cons: 30 designs, desktop programs cannot be embedded, results do not meet
 - **Decision:** Option 1. Every adapter is tested with the real program on GitHub.
 - **Consequences:** The first test with the real programs found that Jaeger, Langfuse and Prisma had changed their interfaces, which a test server had hidden. So an adapter counts as finished only after a run with the real program, or the table says that this is missing.
+
+## ADR-023: A gateway joins the page and the API of a project
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** Many projects run the page on one port and the API on another, with a fixed address between them. A test must never reach the API that the developer already runs, because it has real data.
+- **Options Considered:**
+  1. **One address in front of both, which replaces the fixed address in the page** - Pros: no change in the project, works for a direct address and for Vite's proxy | Cons: one more part between browser and app
+  2. **Ask the developer to configure an address** - Pros: simple | Cons: fails without a message when the address stays in one file
+- **Decision:** Option 1. The browser says with `Sec-Fetch-Dest` which requests come from code. Those go to the API that Mtool started.
+- **Consequences:** Rules about foreign origins (CORS) of the API are not tested, because page and API have one address.
+
+## ADR-024: Harmed records are found by repeating them
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** After a fix the question is which saved records are wrong.
+- **Options Considered:**
+  1. **Repeat each combination of saved inputs with the old and the fixed code and compare both with the saved value** - Pros: evidence for each record | Cons: needs the inputs in the table
+  2. **Mark every record that fits the trigger** - Pros: fast | Cons: calls right records wrong
+- **Decision:** Option 1, with the third answer "insufficient" for everything that is not proven.
+- **Consequences:** Prices of the test data are used, so a record from a time with other prices is "insufficient". Mtool never writes to this database and gives only a query that reads.

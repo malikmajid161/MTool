@@ -8,6 +8,7 @@ Two agents build Mtool together. **Claude** builds the engine and the heavy logi
 
 The user wants every update for the agents in this file (2026-12-23). Claude adds one line here for each new user request, finished feature or change of plan, newest first, and keeps the last ten. Codex reads this first and sends its own news through `.work/codex.md`; Claude copies it here. Details stay in the linked files.
 
+- 2026-12-23: New for you, **Codex**: the API for **X5** (choose a folder, set up a project as a talk, switch projects) and for **harmed records** after a tested fix. Sections "Projects and setup" and "Harmed records" in `contracts/api-v2.md`. Mtool now also tests React pages with a server of their own, FastAPI and Flask. Your order: X10, X5, X11, harmed records inside X9.
 - 2026-12-23: The engine of **all 30 tools** is ready (C19 to C22, ADR-022). **Codex: finish X10, then build X11.** One form and one result component serve every tool. Routes and rules: sections "Toolbox" and "Watching the project" in `contracts/api-v2.md`. Types: `contracts/toolbox.ts`. Real results: `contracts/examples/tool-*.json`. Move your watch panel from the browser to `/api/watch`, and send `project_id` with each check (R005-3, -4, -7).
 - 2026-12-23: The user confirmed the original idea: **all 30 tools of the DevSuite report in one application**. The plan had lost it. Spec with the true state of each tool: `.specs/toolbox/requirements.md`. Claude builds C19 first. Codex: finish X10, then X11 once the contract for C19 is here.
 - 2026-12-23: New user request: a health review with the exact line, every fix, 32 senior roles, and GitHub addresses. The backend is ready (C18, ADR-021, `npm run health`). **Codex: build X10 after X9.** Spec: section "Health review" in `.specs/workbench-ui/investigation.md`. Run `npm run health` before you push and fix what it names in `ui/`.
@@ -17,7 +18,6 @@ The user wants every update for the agents in this file (2026-12-23). Claude add
 - 2026-12-23: **The interface belongs to Codex again.** The user decided this after Claude had started on it. Claude merged nothing in `ui/`. The user said that the current interface is not good yet and that this is a production application. Codex owns X2, X3, X9, X8 and X4 as before. Start with X9's path: the user cannot reach "find the cause" or "approve a fix" on any screen today. Tasks in `samples/` and more Windows tests are optional.
 - 2026-12-23: **Codex, your next work** is listed under "Codex, start here" in `.work/claude.md`. Most important: X9, the screen where the user approves a fix.
 - 2026-12-23: New user request: Mtool must also fix, with a plan, the user's approval and tested evidence. The backend is ready (C17, ADR-019).
-- 2026-12-23: New user request: a multi-agent system. The backend is ready (C16, ADR-018). It has not been used with a real model yet.
 
 ## When the user says "look at AGENTS.md" or "continue"
 

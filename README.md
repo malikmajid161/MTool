@@ -60,11 +60,12 @@ npm run investigate -- current --project "C:\raasta\mera-project"
 npm start -- --project "C:\raasta\mera-project"
 ```
 
-Chahiye: Node.js project, PostgreSQL, aur aisa form jis ka API JSON mein nayi row ki ID wapas kare.
+Chahiye: Node.js, FastAPI ya Flask project, PostgreSQL, aur aisa form jis ka API JSON mein nayi row ki ID wapas kare.
 
 - Aap ke asli database se connection nahi hota. Code mein database ka pata pakka likha ho to Mtool chalane se inkaar karta hai.
 - `.env` ke secrets (Stripe, email waghera) test mein `mtool-disabled` ban jate hain. Kisi aur naam se rakha hua secret pakra na jaye, is liye setting file dekh lein.
-- Abhi support nahi: React ya Vite alag server par, login ke peeche wala form, MySQL, MongoDB, aur Node ke ilawa zabanein.
+- React ya Vite ka page alag server par ho to Mtool dono chala kar aapas mein jorta hai.
+- Abhi support nahi: login ke peeche wala form, MySQL, MongoDB, aur Node aur Python ke ilawa zabanein.
 
 ## Toolbox: 30 tools, ek hi jagah
 
@@ -84,6 +85,18 @@ npm run tool -- check mera-check                                  # kai tools ek
 - Database sirf parha jata hai. Prisma Studio mein tabdeeli asli hoti hai.
 - Passwords aur keys kahin save nahi hote.
 
+## Fix ke baad: kaun si purani records kharab hain?
+
+```bash
+npm run affected -- <investigation> <change> "postgres://..."
+```
+
+Mtool har purani record ko purane aur theek code se dobara chalata hai. Jawab teen hain: kharab (saboot ke saath), theek, ya faisla nahi ho sakta. Aap ka database sirf parha jata hai.
+
+## Windows par app ki tarah kholna
+
+`Mtool.cmd` par double-click karein. Desktop aur Start menu mein rakhne ke liye: `npm run shortcut`. Hatane ke liye: `npm run shortcut -- --remove`.
+
 ## Hadein
 
 - Check batata hai ke farq **kahan nazar aaya**. Wajah `investigate` aur `verify` se sabit hoti hai.
@@ -91,8 +104,8 @@ npm run tool -- check mera-check                                  # kai tools ek
 - Ek fix ek file mein ek jagah badalta hai.
 - AI agents abhi kisi asli model ke saath test nahi hue.
 - Sahi total manifest mein developer likhta hai. Woh ghalat ho to verdict bhi ghalat hoga.
-- Demo shop aur ek aam Express project (`samples/express-shop`) par test hua hai.
-- PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database se connection ka raasta nahi hai.
+- Demo shop aur teen chote sample projects (Express, React + Express, FastAPI) par test hua hai. Bare asli projects par abhi nahi.
+- PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database sirf tab khulta hai jab aap khud "affected" ya database tool ke liye connection dein, aur tab bhi sirf parhne ke liye.
 
 ## Kaam ki taqseem
 

@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+/** One folder can have several names, such as a link or RUNNER~1 on Windows. Tools compare paths as text, so everything uses the real one. */
+export const realFolder = (path: string) => { try { return realpathSync.native(path); } catch { return path; } };
 
 /** Folder of Mtool itself. */
 export const HOME = fileURLToPath(new URL("..", import.meta.url));
@@ -12,7 +16,7 @@ function chosen(): string {
   if (i > 0 && !value) throw new Error("--project needs a folder");
   // npm changes the working folder and keeps the original one here.
   const path = value ?? process.env.MTOOL_PROJECT;
-  return path ? resolve(process.env.INIT_CWD ?? process.cwd(), path) : resolve(HOME);
+  return realFolder(path ? resolve(process.env.INIT_CWD ?? process.cwd(), path) : resolve(HOME));
 }
 
 /** The project under test. Without a choice it is the demo shop inside Mtool. */
