@@ -93,7 +93,7 @@ export function SavedReview({ id }: { id: string }) {
               <Findings problems={data.problems} />
               {!data.problems.length && <p>{data.summary}</p>}
               <h2 id="coverage">Coverage and limitations</h2>
-              {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked') && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
+              {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
               {data.areas.map((area) => (
                 <div key={area.area} className="step-row">
                   <b className={area.status}>
@@ -164,6 +164,7 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
 
 
 
