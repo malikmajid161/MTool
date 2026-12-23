@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type { Examination } from "../contracts/examination.ts";
+import { joinCauses } from "../src/agent/causes.ts";
+import { examine, newExamination, reachedByTests } from "../src/agent/examine.ts";
+import { workingCopy } from "../src/agent/run-parts.ts";
+import { understand } from "../src/agent/understand.ts";
+import { delivery } from "../src/health/signals.ts";
+import { readSource } from "../src/health/source.ts";
+import type { Found } from "../src/health/tools.ts";
+import { startServer } from "../src/server.ts";
+
+let root: string, shop: string, memory: string, out: string;
+const put = async (path: string, text: string) => { await mkdir(join(shop, path, ".."), { recursive: true }); await writeFile(join(shop, path), text); };
+const TEST = `import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { sum } from "../src/sum.js";\ntest("adds", () => { assert.equal(sum(1, 1), 2); });\n`;
+before(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), "mtool-agent-test-"))); shop = join(root, "shop"); memory = join(root, "memory.json"); out = join(root, "out");
+  await put("package.json", JSON.stringify({ name: "shop", type: "module", workspaces: ["packages/*"], scripts: { test: "node --test --test-reporter=tap tests/*.test.js" } })); await put("package-lock.json", '{"lockfileVersion":3,"packages":{}}');
+  await put("packages/a/package.json", JSON.stringify({ name: "a", dependencies: { b: "1" } }));
+  await put("src/sum.js", "export function sum(a, b) {\n  return a - b;\n}\n"); await put("tests/sum.test.js", TEST);
+  await put(".env", "SECRET_KEY=real-secret-value\n"); await put("data/shop.db", "x"); await put("server-dist/packed.js", "eval(1)"); await put("api/requirements.txt", "fastapi\ntorch\n"); await put("api/app/main.py", 'import os\nfrom fastapi import FastAPI\napp = FastAPI()\nkey = os.getenv("GROQ_KEY")\n');
+});
+after(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+const look = (runs = true, o = {}) => examine(newExamination(shop, runs), out, () => {}, { memory, ...o });
+const step = (e: Examination, id: string) => e.steps.find((s) => s.id === id)!;
+
+test("the parts of a project are recognised without running it", async () => {
+  const u = await understand(shop);
+  assert.deepEqual(u.parts.map((p) => [p.folder, p.kind]), [[".", "package"], ["packages/a", "package"], ["api", "service"]]);
+  assert.equal(u.services[0]!.app, "app.main:app"); assert.deepEqual(u.services[0]!.variables, ["GROQ_KEY"]);
+  assert.ok(!(await readSource(shop)).some((f) => f.file.startsWith("server-dist")), "packed copies are not source code");
+});
+test("everything runs in a copy without secrets, databases and packed programs", async () => {
+  const c = await workingCopy(shop);
+  try { for (const gone of [".env", "data/shop.db", "server-dist"]) assert.ok(!existsSync(join(c.root, gone)), gone); assert.ok(existsSync(join(c.root, "src/sum.js"))); } finally { await c.remove(); }
+  assert.ok(!existsSync(c.root));
+});
+test("the agent finds, remembers, sees the repair, and notices when a bug returns", { timeout: 120_000 }, async () => {
+  const before = await readFile(join(shop, "src/sum.js"), "utf8"), bug = (e: Examination) => e.problems.find((p) => p.title === "Test fails: adds");
+  const first = await look(); assert.equal(first.status, "finished", first.error ?? ""); assert.equal(first.verdict, "broken");
+  assert.equal(bug(first)!.state, "new"); assert.equal(bug(first)!.proof, "ran"); assert.equal(first.problems[0], bug(first), "what was seen failing comes first");
+  assert.match(step(first, "api:api").message, /torch is too large/); assert.equal(step(first, "api:api").status, "blocked");
+  const second = await look(); assert.equal(step(second, "tests").status, "reused"); assert.equal(bug(second)!.state, "known"); assert.equal(second.fixed.length, 0);
+  await put("src/sum.js", before.replace("a - b", "a + b"));
+  const third = await look(); assert.equal(step(third, "tests").status, "done", "a changed file runs the step again"); assert.equal(bug(third), undefined); assert.deepEqual(third.fixed.map((f) => f.title), ["Test fails: adds"]);
+  await put("src/sum.js", `// a new line above\n${before}`);
+  const fourth = await look(); assert.equal(bug(fourth)!.state, "returned"); assert.match(fourth.summary, /1 came back/);
+});
+test("a step that did not run never calls a problem fixed", async () => {
+  await put("src/sum.js", "export const sum = (a, b) => a * 0;\n");
+  const read = await look(false); assert.equal(step(read, "tests").status, "skipped"); assert.equal(read.fixed.length, 0); assert.ok(read.limits.some((l) => /not run/.test(l)));
+});
+test("many failures with one cause become one finding", async () => {
+  const files = await readSource(shop), item = (title: string, text: string) => ({ step: "tests", problem: { area: "tests", severity: "problem", title, why: "", fix: "", place: null, evidence: [text], more_places: [] } as Found });
+  await put("src/page.js", 'import data from "../content/a/one.json";\nexport default data;\n');
+  const all = joinCauses([1, 2, 3, 4].map((n) => item(`Test fails: t${n}`, `Failed to resolve import "../content/a/one.json" from "src/page.js". Does the file exist?`)).concat(item("Test fails: other", "expected 1 to be 2")), shop, await readSource(shop), []);
+  assert.equal(all.length, 2); const cause = all.find((x) => /content is missing/.test(x.problem.title))!.problem;
+  assert.match(cause.title, /4 checks cannot start/); assert.deepEqual([cause.place!.file, cause.place!.line], ["src/page.js", 1]);
+  assert.match(joinCauses([item("Test fails: x", "ModuleNotFoundError: No module named 'fastapi.x'")], shop, files, [])[0]!.problem.title, /package fastapi is not installed/);
+});
+test("a file counts as tested when a test reaches it through other files", () => {
+  const f = (file: string, text: string) => ({ file, text, lines: text.split("\n") });
+  assert.deepEqual([...reachedByTests([f("tests/a.test.ts", 'import x from "../src/a.js"'), f("src/a.ts", 'export * from "./b"'), f("src/b/index.ts", ""), f("src/c.ts", "")])].sort(), ["src/a.ts", "src/b/index.ts", "tests/a.test.ts"]);
+});
+test("a package of a workspace needs no lock file of its own", async () => {
+  const u = await understand(shop), r = await delivery(shop, u.packages, await readSource(shop));
+  assert.ok(!r.problems.some((p) => /packages\/a\/package\.json has no lock file/.test(p.title)));
+});
+test("the API examines any folder, shows its progress and can stop", { timeout: 60_000 }, async () => {
+  const s = await startServer(0, { output: join(root, "server"), memory: join(root, "m2.json") }), post = (path: string, body: object) => fetch(`${s.url}/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await post("examinations", { folder: "relative" })).status, 400);
+    const start = await post("examinations", { folder: shop }); assert.equal(start.status, 202); const { examination_id: id } = (await start.json()) as { examination_id: string };
+    assert.match(await (await fetch(`${s.url}/api/examinations/${id}/events`)).text(), /"type":"done"/);
+    const e = (await (await fetch(`${s.url}/api/examinations/${id}`)).json()) as Examination; assert.equal(e.status, "finished"); assert.ok(e.steps.length > 4);
+    assert.equal(((await (await fetch(`${s.url}/api/examinations`)).json()) as unknown[]).length, 1); assert.equal((await post(`examinations/${id}/stop`, {})).status, 409); assert.equal((await fetch(`${s.url}/api/examinations/none`)).status, 404);
+  } finally { await s.close(); }
+});

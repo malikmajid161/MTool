@@ -12,7 +12,8 @@ Everything you need is in this repository. Do not ask the user to relay anything
 The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
 
 ## Now
-- Nothing is waiting for Claude except answers to reviews
+- Project agent is ready for its screen (`contracts/examination.ts`)
+- Next for Codex's requests: start without the demo shop when no project is chosen
 
 ## Next
 C13 needs a real model, so it waits for the user's key. Sentry and Langfuse need an account for a real test.

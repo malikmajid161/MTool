@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "examination_id": "20261223134429-2aed98",
+  "folder": "/tmp/ex/rooms",
+  "project": "rooms",
+  "status": "finished",
+  "started_at": "2026-12-23T13:44:29.076Z",
+  "finished_at": "2026-12-23T13:44:32.473Z",
+  "runs": true,
+  "parts": [
+    {
+      "folder": ".",
+      "kind": "package",
+      "name": "rooms",
+      "what": "package"
+    },
+    {
+      "folder": "client",
+      "kind": "page",
+      "name": "client",
+      "what": "page with Vite, React"
+    },
+    {
+      "folder": "server",
+      "kind": "package",
+      "name": "server",
+      "what": "express"
+    }
+  ],
+  "steps": [
+    {
+      "id": "security",
+      "name": "Secrets and dangerous code",
+      "why": "Every project",
+      "status": "done",
+      "message": "No stored secrets and no fixed database connection",
+      "tools": [
+        "Mtool"
+      ],
+      "found": 0,
+      "duration_ms": 1
+    },
+    {
+      "id": "reliability",
+      "name": "Hidden errors and missing time limits",
+      "why": "Every project",
+      "status": "done",
+      "message": "2 findings",
+      "tools": [
+        "Mtool"
+      ],
+      "found": 2,
+      "duration_ms": 0
+    },
+    {
+      "id": "database",
+      "name": "Database schema and queries",
+      "why": "The project has SQL files",
+      "status": "done",
+      "message": "The schema has no known weakness",
+      "tools": [
+        "Mtool"
+      ],
+      "found": 0,
+      "duration_ms": 1
+    },
+    {
+      "id": "structure",
+      "name": "Structure",
+      "why": "Every project",
+      "status": "done",
+      "message": "Files have a readable size and tests are not switched off",
+      "tools": [
+        "Mtool"
+      ],
+      "found": 0,
+      "duration_ms": 0
+    },
+    {
+      "id": "delivery",
+      "name": "Delivery and documents",
+      "why": "Every project",
+      "status": "done",
+      "message": "2 findings. 1 finding",
+      "tools": [
+        "Mtool"
+      ],
+      "found": 3,
+      "duration_ms": 1
+    },
+    {
+      "id": "tests",
+      "name": "The project's own tests",
+      "why": "The project has a test command",
+      "status": "done",
+      "message": "1 finding",
+      "tools": [
+        "Vitest",
+        "npm test"
+      ],
+      "found": 1,
+      "duration_ms": 195
+    },
+    {
+      "id": "page:client",
+      "name": "The page client in a real browser",
+      "why": "The project has a page. It is opened with its own packages",
+      "status": "done",
+      "message": "1 page opened in a browser, 1 finding",
+      "tools": [
+        "Playwright",
+        "axe",
+        "React inspector"
+      ],
+      "found": 1,
+      "duration_ms": 3147
+    }
+  ],
+  "areas": [
+    {
+      "area": "security",
+      "status": "good",
+      "message": "No stored secrets and no fixed database connection"
+    },
+    {
+      "area": "reliability",
+      "status": "problems",
+      "message": "2 findings"
+    },
+    {
+      "area": "database",
+      "status": "good",
+      "message": "The schema has no known weakness"
+    },
+    {
+      "area": "structure",
+      "status": "good",
+      "message": "Files have a readable size and tests are not switched off"
+    },
+    {
+      "area": "delivery",
+      "status": "problems",
+      "message": "2 findings"
+    },
+    {
+      "area": "tests",
+      "status": "problems",
+      "message": "1 finding"
+    },
+    {
+      "area": "interface",
+      "status": "good",
+      "message": "1 page opened in a browser, 1 finding"
+    }
+  ],
+  "problems": [
+    {
+      "place": {
+        "file": "server/tests/price.test.js",
+        "line": 6,
+        "first_line": 4,
+        "lines": [
+          "",
+          "test(\"breakfast is paid for each night\", () => {",
+          "  assert.equal(total(2, true), 11600);",
+          "});",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [
+        "Expected values to be strictly equal:"
+      ],
+      "more_places": [],
+      "area": "tests",
+      "severity": "problem",
+      "title": "Test fails: breakfast is paid for each night",
+      "why": "The code no longer does what this test promises, or the test is out of date.",
+      "fix": "Read the line below. Decide whether the code or the expectation is wrong, and correct that one.",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "ran",
+      "id": "p1",
+      "related": []
+    },
+    {
+      "area": "reliability",
+      "place": {
+        "file": "server/index.js",
+        "line": 5,
+        "first_line": 3,
+        "lines": [
+          "import pg from \"pg\";",
+          "",
+          "const db = new pg.Pool({ connectionString: process.env.DATABASE_URL || \"postgres://localhost/bookings\" });",
+          "const app = express();",
+          "app.use(cors({ origin: \"http://localhost:5173\" }), express.json());"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "A lost database connection can stop the whole app",
+      "why": "The pool reports such an error as an event. Node.js ends the program when nobody listens.",
+      "fix": "Add pool.on(\"error\", (error) => console.error(error)).",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "read",
+      "id": "p2",
+      "related": []
+    },
+    {
+      "area": "delivery",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "No tests run when code is pushed",
+      "why": "A broken change reaches everybody before somebody notices.",
+      "fix": "Add a workflow in .github/workflows that installs, tests and builds.",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "read",
+      "id": "p3",
+      "related": []
+    },
+    {
+      "area": "interface",
+      "severity": "note",
+      "title": "The page has no description",
+      "why": "Search engines choose their own text for the result. Seen once on 1 of 1 pages.",
+      "fix": "Add a meta description of one or two sentences.",
+      "place": {
+        "file": "client/index.html",
+        "line": 3,
+        "first_line": 1,
+        "lines": [
+          "<!doctype html>",
+          "<html lang=\"en\">",
+          "  <head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width\" /><title>Rooms</title></head>",
+          "  <body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.jsx\"></script></body>",
+          "</html>"
+        ],
+        "certainty": "exact"
+      },
+      "more_places": [],
+      "evidence": [
+        "http://127.0.0.1:36435/"
+      ],
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "ran",
+      "id": "p4",
+      "related": []
+    },
+    {
+      "area": "reliability",
+      "place": {
+        "file": "server/index.js",
+        "line": 18,
+        "first_line": 16,
+        "lines": [
+          "",
+          "const port = process.env.PORT || 5000;",
+          "app.listen(port, () => console.log(`API on ${port}`));",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "The server does not react to a stop signal",
+      "why": "A new release cuts off requests that are still running.",
+      "fix": "On SIGTERM, stop taking requests, finish the open ones, close the database, then end.",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "read",
+      "id": "p5",
+      "related": []
+    },
+    {
+      "area": "delivery",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "There is no list of changes",
+      "why": "Users cannot see what a new version does or breaks.",
+      "fix": "Start CHANGELOG.md with the first release.",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "read",
+      "id": "p6",
+      "related": []
+    },
+    {
+      "area": "documents",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "The project has no license",
+      "why": "Others may read the code but may not legally use it.",
+      "fix": "Add a LICENSE file, or state in the README that all rights are reserved.",
+      "state": "new",
+      "first_seen": "2026-12-23T13:44:29.076Z",
+      "proof": "read",
+      "id": "p7",
+      "related": []
+    }
+  ],
+  "fixed": [],
+  "risks": [],
+  "verdict": "broken",
+  "summary": "1 problem and 2 warnings. Start with: Test fails: breakfast is paid for each night",
+  "saved_ms": 0,
+  "limits": [
+    "Nothing found means that these steps found nothing. It does not prove that the project has no mistakes"
+  ],
+  "error": null
+}

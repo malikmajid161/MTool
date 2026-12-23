@@ -212,11 +212,16 @@ const schemathesis: Tool = {
     const n = Math.min(500, Math.max(1, Number(c.inputs.examples) || 20));
     const { output, late } = await execute([c.python, "-c", "from schemathesis.cli import schemathesis; schemathesis()", "run", schema, "--url", url.href.replace(/\/$/, ""), "--max-examples", String(n), "--report", "junit", "--report-junit-path", report, "--no-color"], c.folder, 600, { PYTHONIOENCODING: "utf-8" });
     const cases = readJunit(await readFile(report, "utf8").catch(() => { throw new ToolError(late ? "The test took longer than 10 minutes" : `Schemathesis gave no result. ${output.trim().slice(-500)}`); }));
-    const failed = cases.filter((x) => x.failure);
+    const failed = cases.filter((x) => x.failure), kinds = (t: string) => [...new Set([...t.matchAll(/^\s*- (?:ST\d+ )?(.+)$/gm)].map((m) => m[1]!.trim()))];
+    // An answer such as 401 that the description forgets is an unfinished document. It must not hide a crash.
+    const forgets = (x: (typeof failed)[number]) => { const k = kinds(x.failure!); return k.length > 0 && k.every((t) => /undocumented (status code|http status)|unsupported method|schema-valid request rejected/i.test(t)) && !/Received: 5\d\d/.test(x.failure!); };
+    const papers = failed.filter(forgets), real = failed.filter((x) => !forgets(x));
+    const answers = (x: (typeof failed)[number]) => [...new Set([...x.failure!.matchAll(/Received: (\d{3})|\[(\d{3})\]/g)].map((m) => m[1] ?? m[2]))].join(" and ");
     return {
-      outcome: failed.length ? "failed" : "passed", summary: `${plural(cases.length, "operation")} tested, ${failed.length} with failures`, text: output.slice(-6000), files: ["junit.xml"],
-      tables: [table("Operations", ["Operation", "Result"], cases.map((x) => [x.name, x.failure ? "fails" : x.skipped ? "skipped" : "held"]))],
-      problems: failed.map((x) => { const curl = /curl [^\n]+/.exec(x.failure!)?.[0]; return problem({ title: `${x.name}: ${/^(?:\d+\.\s*)?(?:Test Case ID.*\n+)?-?\s*(.+)$/m.exec(x.failure!)?.[1]?.slice(0, 160) ?? "fails"}`, why: "A user or another program can send the same request.", fix: /server error/i.test(x.failure!) ? "Check this input before you use it, and answer with status 400 instead of a crash." : "Make the answer and the OpenAPI file say the same.", evidence: [...(curl ? [`Repeat it: ${curl}`] : []), x.failure!.slice(0, 700)] }); }),
+      outcome: real.length ? "failed" : "passed", summary: `${plural(cases.length, "operation")} tested, ${real.length} with failures${papers.length ? `, ${papers.length} with an unfinished description` : ""}`, text: output.slice(-6000), files: ["junit.xml"],
+      tables: [table("Operations", ["Operation", "Result"], cases.map((x) => [x.name, x.failure ? (forgets(x) ? "held, description unfinished" : "fails") : x.skipped ? "skipped" : "held"]))],
+      problems: [...real.map((x) => { const curl = /curl [^\n]+/.exec(x.failure!)?.[0], what = kinds(x.failure!)[0] ?? "fails", crash = /server error/i.test(x.failure!); return problem({ severity: crash ? "problem" : "warning", title: `${x.name}: ${what.slice(0, 160)}`, why: crash ? "A user or another program can send the same request, and the server crashes." : "The answer and the API description do not say the same.", fix: crash ? "Check this input before you use it, and answer with status 400 instead of a crash." : "Make the answer and the OpenAPI file say the same.", evidence: [...(curl ? [`Repeat it: ${curl}`] : []), x.failure!.slice(0, 700)] }); }),
+        ...(papers.length ? [problem({ severity: "note", title: `The API description leaves out answers of ${plural(papers.length, "operation")}`, why: "Programs that are made from this description do not expect these answers.", fix: "Name them in the description, in FastAPI with responses={401: {\"description\": \"Sign in first\"}}.", evidence: papers.slice(0, 15).map((x) => `${x.name}: ${answers(x)}`) })] : [])],
     };
   },
 };

@@ -184,7 +184,7 @@ const pytest: Tool = {
   fields: [field("path", "Folder or file", { default: ".", help: "Inside the project" }), field("filter", "Only tests whose name contains")],
   async run(c) {
     const path = await insideProject(c.project, c.inputs.path || ".", "Folder"), out = join(c.folder, "pytest.xml");
-    const theirs = projectPython(c.project), has = theirs && (await execute([theirs, "-c", "import pytest"], c.project, 30)).code === 0;
+    const theirs = c.own_python ? c.python : projectPython(c.project), has = theirs && (await execute([theirs, "-c", "import pytest"], c.project, 30)).code === 0;
     c.say("Running the tests");
     const { output, code, late } = await execute([has ? theirs : c.python, "-m", "pytest", path, "--junitxml", out, "-q", ...(c.inputs.filter ? ["-k", c.inputs.filter] : [])], c.project, 420, { PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" });
     if (code === 5) throw new ToolError("There are no tests here. pytest looks for files named test_*.py");

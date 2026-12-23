@@ -17,6 +17,7 @@ import { newId } from "../store.ts";
 import { install, toolPython } from "../toolbox/install.ts";
 import { findTool } from "../toolbox/registry.ts";
 import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
+import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { pythonFor, startService, workingCopy } from "./run-parts.ts";
 import { understand, type Understanding } from "./understand.ts";
@@ -112,6 +113,8 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       app = await startPage({ folder: page.name || ".", start: ["npx", "vite", "--port", "{port}", "--strictPort", "--host", "127.0.0.1"], api_urls: urls }, c, service?.url ?? "http://127.0.0.1:9", {}, 90_000);
       say("Opening the page in a browser");
       const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); });
+      // The dev server's own error window is not part of the page.
+      check.findings = check.findings.filter((f) => !/vite-error-overlay/.test(JSON.stringify(f)));
       if (!service) { const all = check.findings.length; check.findings = check.findings.filter((f) => f.category !== "failed_request" && !/ERR_|fetch|50[24]|network/i.test(f.title)); if (check.findings.length < all) limits.push(`${page.name || "The page"}: ${plural(all - check.findings.length, "failed request")} not counted, because no server of the project could be started`); }
       const report = await fromArea(interfaceReport(check, "", files, c));
       const inside = await useTool("react", { url: app.url }, root, say).catch(() => null);
@@ -126,7 +129,7 @@ async function useToolWith(id: string, inputs: Record<string, string>, project: 
   const { execute } = await import("../health/tools.ts");
   if ((await execute([python, "-c", "import pytest"], project, 60)).code !== 0) { const r = await execute([python, "-m", "pip", "install", "-q", "--disable-pip-version-check", "pytest==9.2.0", "httpx"], project, 300); if (r.code !== 0) throw new ToolError("pytest is not installed in the service's Python"); }
   await mkdir(folder, { recursive: true });
-  return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python, program: never, serve: never as Context["serve"], onStop: () => {} });
+  return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python, own_python: true, program: never, serve: never as Context["serve"], onStop: () => {} });
 }
 
 /** Places that several independent areas point to, together with how often a file changes and whether a test reaches it. */
@@ -176,6 +179,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     }
 
     say("Connecting the results");
+    found.splice(0, found.length, ...joinCauses(found, root, files, u.packages.map((x) => x.name).filter(Boolean)));
     const { states, fixed } = compare(memory, found, finished, now);
     e.fixed = fixed;
     const groups = new Map<string, { problem: Found; names: string[] }>();

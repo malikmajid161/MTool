@@ -47,6 +47,20 @@ npm run health -- https://github.com/owner/project      # GitHub ka koi bhi proj
 
 Har masla file aur line ke saath aata hai: kya ghalat hai, kyun, aur kya theek karna hai. Saath 32 senior roles ki nazar se khulasa bhi hota hai. GitHub ka code sirf parha jata hai, chalta nahi. Us ke tests bhi chalane hon to `--allow-runs` likhein, magar sirf aise project par jis par bharosa ho. `--ai` se model bhi code parhta hai, us ki raaye "opinion" likhi aati hai.
 
+## Project agent: koi bhi folder
+
+```sh
+npm run examine -- "C:\raasta\mera-project"                # sirf parhta hai
+npm run examine -- "C:\raasta\mera-project" --allow-runs   # tests, services aur page bhi chalata hai
+```
+
+- Khud samajhta hai ke andar kya hai, aur khud chunta hai ke kaun se tools lagenge.
+- Bohat si failures ki ek hi wajah ho to ek hi masla dikhata hai.
+- Yaad rakhta hai: naya masla, theek hua, ya wapas aaya.
+- Jo file nahi badli us ka kaam dobara nahi karta, aur ek waqt mein ek bhaari kaam karta hai.
+- Sab kuch ek copy mein chalta hai jis mein `.env`, keys aur local database nahi hote.
+- `torch` jaise bohat bare packages khud download nahi karta.
+
 ## Apna project test karna
 
 ```sh

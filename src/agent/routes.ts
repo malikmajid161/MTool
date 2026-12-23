@@ -1,0 +1,36 @@
+import { realpath, stat } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { isAbsolute } from "node:path";
+import type { Examination, ExaminationEvent, ExaminationListItem } from "../../contracts/examination.ts";
+import { RequestError } from "../errors.ts";
+import type { Jobs } from "../jobs.ts";
+import { Store } from "../store.ts";
+import { examine, newExamination } from "./examine.ts";
+
+type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
+interface Tools { json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
+
+export function examinationRoutes(output: string, { json, readBody, jobs }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => void } {
+  const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
+  const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
+  return {
+    close: () => { for (const s of stops.values()) s.abort(); },
+    routes: {
+      "POST examinations": async (req, res) => {
+        const { folder, allow_runs, fresh } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        jobs.assertFree();
+        const e = newExamination(path, allow_runs === true), id = e.examination_id, stop = new AbortController();
+        all.hold(id, e); stops.set(id, stop);
+        void jobs.run<ExaminationEvent, unknown>("examination", id, (send) => examine(e, output, send, { fresh: fresh === true, signal: stop.signal, ...(memory && { memory }) }))
+          .catch((error: Error) => { Object.assign(e, { status: "error", summary: "The project could not be examined", error: error.message }); }).finally(() => { stops.delete(id); all.release(id); });
+        json(res, 202, { examination_id: id });
+      },
+      "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
+      "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
+      "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
+      "POST examinations/:id/stop": async (req, res, [id]) => { await readBody(req); await load(id!); const s = stops.get(id!); if (!s) throw new RequestError(409, "not_running", "This examination is not running"); s.abort(); json(res, 200, {}); },
+    },
+  };
+}

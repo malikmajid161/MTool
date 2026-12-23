@@ -77,6 +77,15 @@ export function reliability(files: SourceFile[]): AreaReport {
   return r.done();
 }
 
+/** npm keeps one lock file for all packages of a workspace. */
+function inWorkspace(all: Part[], part: Part): boolean {
+  return all.some((top) => {
+    const own = (top.pkg as { workspaces?: string[] | { packages?: string[] } }).workspaces, list = Array.isArray(own) ? own : own?.packages ?? [];
+    const path = part.folder.slice(top.folder.length + 1).replaceAll("\\", "/");
+    return part !== top && part.folder.startsWith(top.folder) && list.some((w) => new RegExp(`^${w.replace(/^\.\//, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]+").replaceAll("\u0000", ".+")}$`).test(path));
+  });
+}
+
 export async function delivery(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const r = collect("delivery", "Tests run on every push and installs are repeatable");
   const flows = await readdir(join(root, ".github", "workflows")).catch(() => []);
@@ -85,7 +94,7 @@ export async function delivery(root: string, all: Part[], files: SourceFile[]): 
   for (const p of all) {
     const file = `${p.name ? `${p.name}/` : ""}package.json`, f = files.find((x) => x.file === file);
     const at = (text: string) => f ? placeAt(files, file, Math.max(1, f.lines.findIndex((l) => l.includes(text)) + 1)) : null;
-    if (Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length && !["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"].some((n) => existsSync(join(p.folder, n)))) r.add({ severity: "warning", title: `${file} has no lock file`, why: "Two computers can get different versions, so a bug appears on only one of them.", fix: "Run npm install and commit package-lock.json.", place: at('"dependencies"') });
+    if (Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length && !["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"].some((n) => existsSync(join(p.folder, n))) && !inWorkspace(all, p)) r.add({ severity: "warning", title: `${file} has no lock file`, why: "Two computers can get different versions, so a bug appears on only one of them.", fix: "Run npm install and commit package-lock.json.", place: at('"dependencies"') });
     for (const [name, v] of Object.entries(p.pkg.dependencies ?? {})) {
       if (/^(\*|latest)$/.test(v)) r.add({ severity: "warning", title: `${name} takes any version`, why: "The next install can bring a version that breaks the app.", fix: "Name a version, such as the one that is installed now.", place: at(`"${name}"`) });
       else if (/(alpha|beta|rc|canary|next)/.test(v)) r.add({ severity: "note", title: `${name} is an unfinished version (${v})`, why: "It can still change or have known faults.", fix: "Check whether a finished version exists. If not, write down why this one is needed.", place: at(`"${name}"`) });
@@ -117,7 +126,8 @@ const LONG_FILE = 500, LONG_LINE = 220;
 export function structure(files: SourceFile[]): AreaReport {
   const r = collect("structure", "Files have a readable size and tests are not switched off");
   const own = files.filter(code);
-  for (const f of own.filter((x) => x.lines.length > LONG_FILE)) r.add({ severity: "warning", title: `${f.file} has ${f.lines.length} lines`, why: "Large files collect several duties. Changes in them collide and are hard to review.", fix: "Split it by duty. Start with the part that changes most often.", place: placeAt(files, f.file, 1) });
+  const large = own.filter((x) => x.lines.length > LONG_FILE).sort((a, b) => b.lines.length - a.lines.length);
+  if (large.length) r.add({ severity: "warning", title: large.length === 1 ? `${large[0]!.file} has ${large[0]!.lines.length} lines` : `${large.length} files have more than ${LONG_FILE} lines`, why: "Large files collect several duties. Changes in them collide and are hard to review.", fix: "Split them by duty. Start with the one that changes most often.", place: placeAt(files, large[0]!.file, 1), more_places: large.slice(1, 20).map((f) => ({ file: f.file, line: 1 })), evidence: large.slice(0, 8).map((f) => `${f.file}: ${f.lines.length} lines`) });
   const dense = own.map((f) => ({ f, long: f.lines.flatMap((l, i) => (l.length > LONG_LINE ? [i + 1] : [])) })).filter((x) => x.long.length >= 5).sort((a, b) => b.long.length - a.long.length);
   if (dense.length) r.add({ severity: "warning", title: `${dense.length} file${dense.length === 1 ? " has" : "s have"} many lines over ${LONG_LINE} characters`, why: "A reviewer cannot see the whole statement, and a change of one word marks the whole line.", fix: "Break long statements. A formatter such as Prettier does it for the whole project.", place: placeAt(files, dense[0]!.f.file, dense[0]!.long[0]!), more_places: dense.slice(1, 20).map((x) => ({ file: x.f.file, line: x.long[0]! })), evidence: dense.slice(0, 5).map((x) => `${x.f.file}: ${x.long.length} long lines`) });
   for (const p of search(files, /\b(?:it|test|describe)\.(only|skip)\(/, isTest)) r.add({ severity: "problem", title: /\.only\(/.test(p.lines.join("")) ? "Only one test runs, the others are switched off" : "A test is switched off", why: "The test run looks good although part of it did not run.", fix: "Remove .only or .skip, or delete the test with a reason.", place: p });

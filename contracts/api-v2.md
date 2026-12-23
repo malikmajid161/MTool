@@ -58,7 +58,7 @@ Values marked `secret` are never returned. Clear them from the form after sendin
 
 ## Project agent
 
-Types: `contracts/examination.ts`. Status: the routes arrive with the next commits of Claude. The form is fixed, so the screen can be built now.
+Types: `contracts/examination.ts`. Examples with real data: `contracts/examples/examination-broken.json`, and `examination-fixed.json` after the repair.
 
 | Route | Body | Answer | Errors |
 | --- | --- | --- | --- |

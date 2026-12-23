@@ -31,6 +31,8 @@ export interface Context {
   npm: (name: string, file?: string) => string;
   /** Python of Mtool's own environment, or of the project when it has one. */
   python: string;
+  /** true: "python" already has the packages of the project. */
+  own_python?: boolean;
   /** Path of a program on this computer. */
   program: (name: string) => string;
   /** Starts a server that lives until the user stops it, and waits until it answers. */

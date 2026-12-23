@@ -257,3 +257,14 @@ Two findings shape this project:
   2. **Mark every record that fits the trigger** - Pros: fast | Cons: calls right records wrong
 - **Decision:** Option 1, with the third answer "insufficient" for everything that is not proven.
 - **Consequences:** Prices of the test data are used, so a record from a time with other prices is "insufficient". Mtool never writes to this database and gives only a query that reads.
+
+## ADR-025: One agent for the whole project, with memory and one cause for many failures
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user opened two of his own projects and got a dead end, because only the trace was offered and it needs PostgreSQL. He also asked for something that other tools do not do, and for little use of the computer.
+- **Options Considered:**
+  1. **An agent that understands any folder, chooses the steps, joins their results and remembers them** - Pros: every project gets a result, repeated looks are cheap, repairs and returns are visible | Cons: some steps need packages that are not installed
+  2. **Let the user choose among 30 tools** - Pros: simple | Cons: the user does the work that he wants to give away
+  3. **Let a model read the code and list bugs** - Pros: finds unusual mistakes | Cons: claims without proof, which is the most common complaint about such tools
+- **Decision:** Option 1. The decisions of the agent are rules that can be read and tested. A model may add opinions later, but only a run can call something proven.
+- **Consequences:** On a real monorepo with 15 parts the first version reported 76 problems, most of them echoes. Joining failures by their cause left 10. Steps run one after the other. A step whose files did not change is not repeated. Everything runs in a copy without secrets.

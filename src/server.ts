@@ -27,6 +27,7 @@ import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
 import { ID, Store } from "./store.ts";
 import { setupRoutes, type SetupOptions } from "./init/routes.ts";
+import { examinationRoutes } from "./agent/routes.ts";
 import { toolboxRoutes } from "./toolbox/routes.ts";
 
 const UI = join(HOME, "ui", "dist");
@@ -75,7 +76,7 @@ async function serveUi(path: string, res: ServerResponse) {
   res.end(page);
 }
 
-export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck; /** Starts Mtool again for another project. */ open?: SetupOptions["open"]; projectList?: string; init?: SetupOptions["init"] }
+export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck; /** Starts Mtool again for another project. */ open?: SetupOptions["open"]; projectList?: string; /** File of the agent's memory, for tests. */ memory?: string; init?: SetupOptions["init"] }
 
 export async function startServer(port: number, options: ServerOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
   const { output = OUTPUT, checkRunner = runCheck, siteRunner = runSiteCheck } = options;
@@ -342,8 +343,9 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     },
   };
   const setup = setupRoutes({ project: PROJECT, list: options.projectList ?? join(HOME, "mtool-output", "projects.json"), open: options.open, init: options.init }, { json, readBody, jobs });
+  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs }, options.memory);
   const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
-  const table = Object.entries({ ...routes, ...toolbox.routes, ...setup }).map(([key, handler]) => {
+  const table = Object.entries({ ...routes, ...toolbox.routes, ...setup, ...agent.routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];
     return { method, parts: pattern.split("/"), handler };
   });
@@ -377,6 +379,6 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: async () => { watcher.stop(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
+    close: async () => { watcher.stop(); agent.close(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
   };
 }

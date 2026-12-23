@@ -2,6 +2,8 @@
 
 ## Not released
 
+- Project agent: `npm run examine -- <folder>` looks at any project, chooses the steps, joins failures with one cause, and remembers what is new, fixed or back
+- A folder with several projects lists them with a reason for each
 - Projects with a React page and an API as two servers, and FastAPI and Flask projects
 - Setup and project switch through the interface's API
 - After a tested fix: which saved records did the bug harm? The database is only read

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { RequestError } from "./errors.ts";
 
 interface AnyEvent { type: "progress" | "done" }
-type Kind = "check" | "site" | "investigation" | "recipe" | "health" | "tool" | "setup";
+type Kind = "check" | "site" | "investigation" | "recipe" | "health" | "tool" | "setup" | "examination";
 interface Job { kind: Kind; id: string; events: AnyEvent[]; listeners: Set<(e: AnyEvent) => void> }
 
 /** One heavy job at a time: browsers and databases would otherwise disturb each other's timing. */
@@ -16,7 +16,7 @@ export class Jobs {
     if (!job) return;
     const link = { kind: job.kind, id: job.id };
     if (job.kind === "check") throw new RequestError(409, "check_running", `Check ${job.id} is still running`, job.id, link);
-    throw new RequestError(409, "busy", `Mtool is still working on ${job.kind === "site" ? "a website check" : job.kind === "recipe" ? "a recipe run" : job.kind === "health" ? "a health review" : job.kind === "tool" ? "a tool" : job.kind === "setup" ? "the setup of a project" : "an investigation"}. Wait until it finishes`, undefined, link);
+    throw new RequestError(409, "busy", `Mtool is still working on ${job.kind === "site" ? "a website check" : job.kind === "recipe" ? "a recipe run" : job.kind === "health" ? "a health review" : job.kind === "tool" ? "a tool" : job.kind === "examination" ? "a project" : job.kind === "setup" ? "the setup of a project" : "an investigation"}. Wait until it finishes`, undefined, link);
   }
 
   /** Reserves the slot at once. The work must send a "done" event only through its return. */

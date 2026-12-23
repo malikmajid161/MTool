@@ -55,8 +55,9 @@ export async function types(root: string, all: Part[], files: SourceFile[]): Pro
   const found: Found[] = [];
   let checked = 0;
   for (const part of all) {
-    const tsc = join(part.folder, "node_modules", "typescript", "bin", "tsc");
-    if (!existsSync(join(part.folder, "tsconfig.json")) || !existsSync(tsc)) continue;
+    // In a workspace the compiler is installed once, at the top.
+    const tsc = [part.folder, root].map((f) => join(f, "node_modules", "typescript", "bin", "tsc")).find(existsSync) ?? "";
+    if (!existsSync(join(part.folder, "tsconfig.json")) || !tsc) continue;
     checked++;
     const { code, output } = await execute(["node", tsc, "--noEmit", "--pretty", "false"], part.folder, 180);
     const errors = readTypeErrors(output, root, part.folder, files);
