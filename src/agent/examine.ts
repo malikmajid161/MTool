@@ -136,7 +136,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
       const app = await startService(s, join(await copy(), name), python.python).catch((e: Error) => e);
       if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
-      try { const r = await useTool("schemathesis", { schema: `${app.url}/openapi.json`, url: app.url, examples: "15" }, root, say); return { problems: (r.problems ?? []).map((x) => ({ ...x, area: "reliability", title: `${name}: ${x.title}` })), area: { area: "reliability", status: r.outcome === "failed" ? "problems" : "good", message: r.summary }, message: r.summary }; } finally { await app.stop(); }
+      try { const r = await useTool("schemathesis", { schema: `${app.url}/openapi.json`, url: app.url, examples: "15" }, root, say); const nothing = r.outcome === "info"; return { problems: (r.problems ?? []).map((x) => ({ ...x, area: "reliability", title: `${name}: ${x.title}` })), area: { area: "reliability", status: r.outcome === "failed" ? "problems" : nothing ? "not_checked" : "good", message: nothing ? `No API operations could be tested — ${r.summary}` : r.summary }, message: nothing ? "nothing tested" : r.summary }; } finally { await app.stop(); }
     } });
   }
   for (const s of u.services.filter((x) => x.kind !== "FastAPI")) {

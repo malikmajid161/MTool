@@ -15,7 +15,10 @@ const HEADERS: { name: string; why: string; fix: string; httpsOnly?: boolean; ok
   { name: "x-frame-options", why: "Without frame protection the page can be framed for clickjacking.", fix: "Add X-Frame-Options: DENY, or a CSP frame-ancestors 'none'." },
   { name: "strict-transport-security", why: "Without HSTS a visitor can be downgraded to http.", fix: "Add: Strict-Transport-Security: max-age=31536000", httpsOnly: true },
   { name: "referrer-policy", why: "Without a Referrer-Policy, full URLs leak to other sites.", fix: "Add: Referrer-Policy: strict-origin-when-cross-origin" },
+  { name: "permissions-policy", why: "Without a Permissions-Policy, embedded content may use the camera, microphone or geolocation.", fix: "Add a Permissions-Policy, e.g. geolocation=(), camera=(), microphone=()" },
 ];
+/** A probe Origin used to see whether the app reflects any origin back (the real CORS risk). */
+const PROBE_ORIGIN = "https://mtool-cors-probe.example";
 
 /** Paths that must never be served. A 200 with matching content is a real leak. */
 const EXPOSED: { path: string; looksSecret: (body: string, ct: string) => boolean; title: string }[] = [
@@ -35,7 +38,8 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
   const base = new URL(baseUrl);
   const https = base.protocol === "https:";
 
-  const root = await fetch(baseUrl, { redirect: "manual", signal: AbortSignal.timeout(8000) }).catch(() => null);
+  // Send a probe Origin so we can tell a server that reflects any origin (the real risk) from a static "*".
+  const root = await fetch(baseUrl, { redirect: "manual", headers: { origin: PROBE_ORIGIN }, signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!root) return { problems, checked };
   checked++;
   const h = root.headers;
@@ -47,15 +51,21 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
     else if (header.ok && !header.ok(v)) problems.push(problem({ severity: "warning", title: `Weak security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`${header.name}: ${v.slice(0, 120)}`] }));
   }
 
-  // CORS wide open — any site can read authenticated responses.
+  // CORS. The dangerous case is a server that REFLECTS any origin back with credentials — a browser does
+  // allow that and any site can then read a logged-in user's data. A bare "*" is NOT that: browsers reject
+  // "*" together with credentials, so that combination is a misconfiguration, not a credentialed leak.
   const acao = h.get("access-control-allow-origin");
-  if (acao === "*" && /true/i.test(h.get("access-control-allow-credentials") ?? "")) problems.push(problem({ severity: "problem", title: "CORS allows any site to read credentialed responses", why: "Access-Control-Allow-Origin: * with credentials lets any website read this app's private data in a logged-in user's browser.", fix: "Echo back only trusted origins, and do not combine * with credentials.", evidence: ["Access-Control-Allow-Origin: * and Access-Control-Allow-Credentials: true"] }));
+  const creds = /true/i.test(h.get("access-control-allow-credentials") ?? "");
+  if (acao === PROBE_ORIGIN && creds) problems.push(problem({ severity: "problem", title: "CORS reflects any origin with credentials", why: "The app echoed an unknown origin back in Access-Control-Allow-Origin together with credentials, so any website can read a logged-in user's data from this app in their browser.", fix: "Echo back only an allow-list of trusted origins; never reflect the request's Origin when credentials are allowed.", evidence: [`Origin ${PROBE_ORIGIN} was reflected with Access-Control-Allow-Credentials: true`] }));
+  else if (acao === "*") problems.push(problem({ severity: "warning", title: "CORS allows any site (Access-Control-Allow-Origin: *)", why: "Any website can read this app's non-credentialed responses. Browsers block * together with credentials, so private data behind a login is not exposed by this alone, but public responses are open to every origin.", fix: "If the responses are not meant to be public, echo back only trusted origins instead of *.", evidence: ["Access-Control-Allow-Origin: *"] }));
 
-  // Cookie flags.
+  // Cookie flags — read only the attributes after name=value, so a value containing "secure" cannot fool the check.
   for (const c of (typeof h.getSetCookie === "function" ? h.getSetCookie() : [h.get("set-cookie")].filter(Boolean) as string[])) {
-    const name = c.split("=")[0]!.trim();
-    const miss = [!/httponly/i.test(c) && "HttpOnly", https && !/secure/i.test(c) && "Secure", !/samesite/i.test(c) && "SameSite"].filter(Boolean) as string[];
-    if (miss.length) problems.push(problem({ severity: "warning", title: `Cookie ${name} is missing ${miss.join(", ")}`, why: "A cookie without these flags is easier to steal through scripts or sent on cross-site requests.", fix: `Set the cookie with ${miss.join(", ")}.`, evidence: [`Set-Cookie: ${name}=…`] }));
+    const parts = c.split(";"); const name = (parts[0] ?? "").split("=")[0]!.trim();
+    const attrs = parts.slice(1).map((a) => a.trim().toLowerCase());
+    const has = (flag: string) => attrs.some((a) => a === flag || a.startsWith(`${flag}=`));
+    const miss = [!has("httponly") && "HttpOnly", https && !has("secure") && "Secure", !has("samesite") && "SameSite"].filter(Boolean) as string[];
+    if (name && miss.length) problems.push(problem({ severity: "warning", title: `Cookie ${name} is missing ${miss.join(", ")}`, why: "A cookie without these flags is easier to steal through scripts or sent on cross-site requests.", fix: `Set the cookie with ${miss.join(", ")}.`, evidence: [`Set-Cookie: ${name}=…`] }));
   }
 
   // Secret files served by accident.
