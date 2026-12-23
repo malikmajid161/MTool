@@ -1,3 +1,4 @@
+import { Command } from './LocalTools';
 import { Companion } from './Companion';
 import { FolderReview } from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
@@ -217,7 +218,12 @@ export function ProjectSetup({
               !initialFolder &&
               path.trim() &&
               !broadFolder(path.trim()) &&
-              !guard && <Companion key={path.trim()} folder={path.trim()} />}
+              !guard && (
+                <>
+                  <Companion key={path.trim()} folder={path.trim()} />
+                  <Command key={'command:' + path.trim()} folder={path.trim()} />
+                </>
+              )}
             {recent.length > 0 && (
               <details>
                 <summary>Recent projects</summary>

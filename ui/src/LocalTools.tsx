@@ -1,0 +1,279 @@
+import { useState, useEffect, useRef } from 'react';
+import { post } from './api';
+import './local-tools.css';
+
+const secret =
+  /(?:bearer\s+|(?:password|token|secret|api[_-]?key)\s*["']?\s*[:=]|(?:sk-|gsk_|ghp_|AKIA)[\w-]{12,})/i;
+function display(text: string) {
+  return text
+    .split('\n')
+    .map((line) => (secret.test(line) ? '[Sensitive line hidden]' : line))
+    .join('\n');
+}
+type Plan = {
+  text: string;
+  shell: string;
+  risk: 'read' | 'write' | 'dangerous';
+  reason: string;
+  allowed: boolean;
+};
+type Result = { output: string; code: number | null; blocked: string | null };
+export function Command({ folder }: { folder: string }) {
+  const [shell, setShell] = useState('powershell'),
+    [command, setCommand] = useState('');
+  const [plan, setPlan] = useState<Plan>(),
+    [result, setResult] = useState<Result>();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  function reset() {
+    setPlan(undefined);
+    setResult(undefined);
+    setError('');
+  }
+  async function submit(approved: boolean) {
+    if (busy) return;
+    const text = command.trim();
+    if (secret.test(text)) {
+      setError('Remove sensitive values before checking.');
+      return;
+    }
+    setBusy(true);
+    reset();
+    try {
+      const body = { command: text, shell };
+      const p = approved
+        ? plan
+        : await post<Plan>('/api/command/classify', body);
+      if (
+        !p ||
+        p.text !== text ||
+        p.shell !== shell ||
+        typeof p.reason !== 'string' ||
+        !['write', 'read', 'dangerous'].includes(p.risk)
+      )
+        throw Error();
+      setPlan(p);
+      if (p.allowed !== true || p.risk !== (approved ? 'write' : 'read'))
+        return;
+      const { result: r } = await post<{ result: Result }>('/api/command/run', {
+        ...body,
+        folder,
+        approved,
+      });
+      if (
+        !r ||
+        typeof r.output !== 'string' ||
+        (r.code !== null && !Number.isInteger(r.code)) ||
+        (r.blocked != null && typeof r.blocked !== 'string')
+      )
+        throw Error();
+      setResult(r);
+    } catch (e) {
+      setPlan(undefined);
+      setError(
+        display(
+          e instanceof Error && e.message
+            ? e.message
+            : 'No result received. Check the folder before retrying.',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="local-tool">
+      <summary>Run a command</summary>
+      <p>
+        Read commands run immediately in a copy. Writes require approval and are
+        logged. Keep credentials out of commands.
+      </p>
+      <p>
+        <code>{folder}</code>
+      </p>
+      <label>
+        Shell
+        <select
+          disabled={busy}
+          value={shell}
+          onChange={(e) => {
+            reset();
+            setShell(e.target.value);
+          }}
+        >
+          <option value="powershell">PowerShell</option>
+          <option value="bash">Bash</option>
+        </select>
+      </label>
+      <label>
+        Command
+        <textarea
+          disabled={busy}
+          value={command}
+          spellCheck={false}
+          onChange={(e) => {
+            reset();
+            setCommand(e.target.value);
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        disabled={busy || !command.trim()}
+        onClick={() => submit(false)}
+      >
+        {busy ? 'Working…' : 'Check command'}
+      </button>
+      {plan && (
+        <div className="tool-row" data-kind={plan.risk}>
+          <strong>{plan.risk}</strong> · {plan.shell}
+          <pre>{plan.text}</pre>
+          {display(plan.reason)}
+          {plan.allowed === true &&
+            plan.risk === 'write' &&
+            !busy &&
+            !result && (
+              <>
+                <p>This changes the original folder at {folder}.</p>
+                <button type="button" onClick={() => submit(true)}>
+                  Approve and run
+                </button>
+              </>
+            )}
+        </div>
+      )}
+      {result && (
+        <div role="status">
+          {result.blocked
+            ? display(result.blocked)
+            : 'Exit code ' + (result.code ?? 'unavailable')}
+          <pre>{display(result.output) || 'No output'}</pre>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}
+
+type Row = { kind: string; message: string; where?: string; at: string };
+export function LiveWatch() {
+  const [url, setUrl] = useState(''),
+    [rows, setRows] = useState<Row[]>([]),
+    [error, setError] = useState(''),
+    [active, setActive] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useEffect(() => {
+    if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [rows]);
+  const stream = useRef<EventSource | null>(null);
+  useEffect(
+    () => () => {
+      stream.current?.close();
+      stream.current = null;
+    },
+    [],
+  );
+  function stop() {
+    stream.current?.close();
+    stream.current = null;
+    setActive(false);
+  }
+  function start() {
+    follow.current = true;
+    setError('');
+    setRows([]);
+    try {
+      const u = new URL(url);
+      if (
+        !/^https?:$/.test(u.protocol) ||
+        u.username ||
+        u.password ||
+        secret.test(url) ||
+        !/^(?:localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\]|.+\.(?:localhost|test|local))$/.test(
+          u.hostname,
+        )
+      )
+        throw Error();
+      const s = new EventSource(
+        '/api/observe?url=' + encodeURIComponent(u.href),
+      );
+      stream.current = s;
+      setActive(true);
+      s.onerror = () => {
+        if (stream.current === s) {
+          stop();
+          setError('Connection lost. Start watching again to reconnect.');
+        }
+      };
+      s.onmessage = (e) => {
+        if (stream.current !== s) return;
+        try {
+          const row: Row = JSON.parse(e.data);
+          if (
+            typeof row.message !== 'string' ||
+            typeof row.kind !== 'string' ||
+            typeof row.at !== 'string' ||
+            (row.where != null && typeof row.where !== 'string')
+          )
+            throw Error();
+          setRows((old) => [...old.slice(-199), row]);
+          if (['error', 'stopped'].includes(row.kind)) stop();
+        } catch {
+          stop();
+          setError('Invalid watch event. Watching stopped.');
+        }
+      };
+    } catch {
+      setError('Enter a local HTTP or HTTPS address without credentials.');
+    }
+  }
+  return (
+    <details
+      className="local-tool"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) stop();
+      }}
+    >
+      <summary>Live watch{active ? ' · active' : ''}</summary>
+      <p>
+        Open one page in a separate browser and follow the latest 200 events.
+        Closing this panel stops watching.
+      </p>
+      <label>
+        Local page URL
+        <input
+          type="url"
+          placeholder="http://localhost:3000"
+          disabled={active}
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setRows([]);
+            setError('');
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        disabled={!url.trim()}
+        onClick={active ? stop : start}
+      >
+        {active ? 'Stop watching' : 'Start watching'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      <div ref={log} tabIndex={0} onScroll={({currentTarget: el}) => {
+        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }} role="log" aria-label="Page events">
+        {rows.map((r, i) => (
+          <div className="tool-row" data-kind={r.kind} key={r.at + i}>
+            <strong>{display(r.kind)}</strong> ·{' '}
+            {new Date(r.at).toLocaleTimeString()}
+            <pre>{display(r.message)}</pre>
+            {r.where && <code>{display(r.where)}</code>}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}

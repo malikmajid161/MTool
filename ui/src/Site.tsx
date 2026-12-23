@@ -1,3 +1,4 @@
+import { LiveWatch } from './LocalTools';
 import {Toolbox} from './Toolbox';
 import {ChooseProject} from './ChooseProject';
 import {hasBundledShop} from './bundled';
@@ -178,6 +179,7 @@ export function Site({ id = '' }: { id?: string }) {
             </header>
             <div className="launch-panel">
               <SiteForm start={start} busy={busy} />
+              <LiveWatch />
             </div>
             <div className="info-strip">
               <Globe />

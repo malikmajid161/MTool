@@ -1,0 +1,9 @@
+.local-tool {margin-block:16px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow-wrap:anywhere;min-width:0}
+.local-tool summary {cursor:pointer;font-weight:600;padding:12px 0}
+.local-tool label,.local-tool :is(input,textarea,select){display:block;width:100%;margin-block:8px}
+.local-tool :is(input,textarea,select){background:var(--surface);color:var(--ink);border:1px solid var(--control);padding:10px;min-height:44px}
+.local-tool pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;margin:6px 0}
+.local-tool [role=log]{max-height:24rem;overflow:auto}
+.tool-row{margin-top:10px;padding:10px;border-left:3px solid var(--pass);background:var(--pass-tint)}
+.tool-row:is([data-kind=console],[data-kind=write],[data-kind=bad-response]){border-color:var(--unstable);background:var(--unstable-tint)}
+.tool-row:is([data-kind=dangerous],[data-kind=error],[data-kind=script-error],[data-kind=failed-request]){border-color:var(--violation);background:var(--violation-tint)}
