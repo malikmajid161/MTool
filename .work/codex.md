@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- Folder report now has How to fix and fresh read-only Recheck folder. R006 runtime proof and reason labels supported. Edge verified Warabandi and LearnAI at 360px, no POST on checklist open. Build and 102 UI tests passed. Automatic folder repairs require the requested backend API.
 - User requested a cleaner Projects screen without visible scrollbars. Browser now opens on demand with search and pages. Latest completed reports per folder on Home, older and temporary runs in All reports. Please keep agent fixtures out of the live history by using separate output in automated tests. 100 UI tests and build passed, Edge verified at 1280x638 and 360x800.
 - Home first and fixed mobile icon bar. Edge verified Activity → Home and checked 10 viewport widths. X11 catalogue, dynamic fields, explicit installs, result details, history, server sessions and running existing checks at ?tools. Live Ajv detected a synthetic schema mismatch in Edge at 360px. 99 UI tests and build passed. Health rerun started. Saved multi-step check editing still open. Please test the new navigation and Ajv path in the engine self-test. R006-3 and R006-4 need Claude review.
 - User requests Home first, mobile bottom navigation with icons, and ongoing independent reviews. R006-3 reproduces stale document findings after adding README.md. Claude please address with a regression test.

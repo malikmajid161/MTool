@@ -188,3 +188,33 @@ it('keeps recent projects compact and makes earlier runs available separately', 
   expect(screen.getByText('scratch')).toBeVisible();
   expect(screen.getAllByText('one')).toHaveLength(2);
 });
+it('opens a fix checklist and rechecks the original folder without executing commands', async () => {
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (_, init) =>
+      Response.json(
+        init?.method === 'POST'
+          ? { examination_id: 'scan2' }
+          : {
+              ...report,
+              problems: [
+                { ...report.problems[0], fix: 'Add a test for empty input.' },
+              ],
+            },
+      ),
+    );
+  const open = vi.fn();
+  render(<ExaminationReport id="scan1" open={open} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'How to fix' }));
+  expect(
+    screen.getByRole('region', { name: 'Fix checklist' }),
+  ).toHaveTextContent('Add a test for empty input.');
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('Recheck folder'));
+  await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({
+    folder: report.folder,
+    allow_runs: false,
+    fresh: true,
+  });
+});

@@ -159,6 +159,7 @@ export function ExaminationReport({
     const panel = log.current;
     if (panel && follow) panel.scrollTop = panel.scrollHeight;
   }, [updates, follow]);
+  const [guide, showGuide] = useState(false);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [fresh, setFresh] = useState(false);
@@ -166,6 +167,7 @@ export function ExaminationReport({
     setUpdates([]);
     setPolling(false);
     setFollow(true);
+    showGuide(false);
     setFresh(false);
     setStopping(false);
     setIssue('');
@@ -341,6 +343,66 @@ export function ExaminationReport({
           )}
         </section>
       )}
+      {!running && data.problems.length > 0 && (
+        <div className="fix-guide">
+          <button
+            className="primary"
+            aria-expanded={guide}
+            aria-controls="fix-checklist"
+            onClick={() => showGuide(!guide)}
+          >
+            How to fix
+          </button>
+          <section
+            id="fix-checklist"
+            aria-label="Fix checklist"
+            hidden={!guide}
+          >
+            <h2>Fix checklist</h2>
+            <p>
+              Make these changes in your editor. This report cannot edit files.
+              Recheck the folder after saving to run a fresh source review.
+            </p>
+            <ol>
+              {data.problems.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.title}</strong>
+                  {item.place && (
+                    <code>
+                      {item.place.file}:{item.place.line} ·{' '}
+                      {item.place.certainty}
+                    </code>
+                  )}
+                  <p>{item.fix}</p>
+                </li>
+              ))}
+            </ol>
+            <button
+              disabled={pending}
+              onClick={() =>
+                action(async () =>
+                  open(await examine(data.folder, false, true)),
+                )
+              }
+            >
+              Recheck folder
+            </button>
+            <p>
+              To confirm runtime behavior, run the relevant tests separately.
+            </p>
+            <details>
+              <summary>When can Mtool apply a fix?</summary>
+              <p>
+                For a configured project, open a failed{' '}
+                <a href="?trace">local trace</a>, choose Find the cause, then
+                Review change. Run the proposal in a temporary copy. If
+                verification succeeds, review the plan before choosing Approve
+                and fix.
+              </p>
+            </details>
+          </section>
+        </div>
+      )}
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
         <a href="#steps">Analysis steps</a>
@@ -465,6 +527,9 @@ export function ExaminationReport({
           <div>
             <strong>{step.name}</strong>
             <p>{step.why}</p>
+            {'reason' in step && typeof step.reason === 'string' && (
+              <b>{step.reason.replaceAll('_', ' ')}</b>
+            )}
             <div>{step.message}</div>
             <small>
               {step.tools.join(', ')} · {step.found} findings ·{' '}
