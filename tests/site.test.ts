@@ -67,7 +67,7 @@ test("a full check finds each planted problem and stays polite", async () => {
   assert.ok(!hits.some((h) => h.includes("logout")), "sign-out was never requested");
   assert.ok(hits.every((h) => /^(GET|HEAD) /.test(h)));
   assert.equal(hits.filter((h) => h.endsWith("/file.pdf")).length, 1);
-  assert.deepEqual(c.flows.map((f) => f.outcome), ["passed", "failed"]);
+  assert.deepEqual(c.flows.map((f) => f.outcome), ["passed", "failed", "failed"]);
   assert.deepEqual(c.flows[1]!.steps.map((s) => s.outcome), ["passed", "failed", "not_run"]);
   const stored = await readFile(join(output, c.site_check_id, "site.json"), "utf8");
   assert.ok(!stored.includes("hunter2"));
