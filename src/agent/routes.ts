@@ -72,6 +72,24 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         try { await watchPage(url, send, stop.signal); } catch (e) { send({ at: new Date().toISOString(), kind: "error", message: (e as Error).message }); }
         res.end();
       },
+      // A reviewed cleanup plan from the companion's clutter/duplicates — nothing is selected or removed here.
+      "POST cleanup/plan": async (req, res) => {
+        const { folder } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { survey } = await import("./survey.ts"); const { cleanupPlan } = await import("./cleanup.ts");
+        json(res, 200, await cleanupPlan(path, await survey(path)));
+      },
+      // Move the user-approved paths to the project trash (reversible). Rebuilds the plan to guard against staleness.
+      "POST cleanup/apply": async (req, res) => {
+        const { folder, paths } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string") || !paths.length) throw new RequestError(400, "no_paths", "Send the paths the user approved to move to trash");
+        const { survey } = await import("./survey.ts"); const { cleanupPlan, applyCleanup } = await import("./cleanup.ts");
+        const plan = await cleanupPlan(path, await survey(path));
+        json(res, 200, await applyCleanup(path, paths as string[], plan));
+      },
       // Classify a command so the UI can show its risk and the exact text before anything runs.
       "POST command/classify": async (req, res) => {
         const { command, shell } = await readBody(req);
