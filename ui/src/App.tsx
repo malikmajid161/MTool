@@ -1,3 +1,4 @@
+import {TraceStart} from './TraceStart';
 import {FindTrigger} from './InvestigationView';
 import { useCallback, useState } from 'react';
 import { CheckResult, verdictNames } from './CheckResult';
@@ -7,8 +8,9 @@ import { useWorkbench } from './useWorkbench';
 import { Header } from './Header';
 
 export function App() {
+  const [preview,setPreview]=useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const closeDrawer = useCallback(() => setSelection(null), []);
+  const closeDrawer = useCallback(() => {setSelection(null);setPreview(false)}, []);
 
 
   const {
@@ -27,10 +29,10 @@ export function App() {
             <p className="eyebrow">Local trace</p>
             <h2>{project?.name ?? 'Local workbench'}</h2>
           </div>
-          <form onSubmit={event => { event.preventDefault(); void startCheck(); }}>
+          <form onSubmit={event => { event.preventDefault(); if(!preview)void startCheck(); }}>
             <label>Build<select aria-label="Build" value={build} disabled={starting || running || !project} onChange={event => setBuild(event.target.value)}>{build && project && !project.builds.some(item=>item.id===build) && <option value={build} disabled>Unavailable build</option>}{project?.builds.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
             </label>
-            <button className="primary" disabled={starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
+            <button className="primary" disabled={preview || starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
           </form>
         </section>
         {issue && <section className="connection-error" role="alert">
@@ -53,12 +55,7 @@ export function App() {
               <span>{event.run_id && <code>{event.run_id} · </code>}{event.step}</span>
             </li>)}</ol>}{streamIssue && <p role="status">Progress connection interrupted. Reconnecting… <button onClick={() => { retryProgress(); }}>Retry progress</button>
             </p>}</section>}
-        </> : !issue && <section className="empty">
-          <p className="eyebrow">Ready when you are</p>
-          <h1>Where does the rule first break?</h1>
-          <p>A check compares two working runs and one changed input, tracing the evidence from Browser to API to Database.</p>
-          <button className="primary" disabled={!build || starting} onClick={() => void startCheck()}>Run check</button>{project && <p className="rule">
-            <span>Rule</span> {project.rule.statement}</p>}</section>}
+        </> : !issue && project && <TraceStart project={project} onPreview={setPreview}/>}
         <section id="history" className="history" aria-labelledby="history-title">
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>

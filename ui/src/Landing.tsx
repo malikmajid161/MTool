@@ -106,23 +106,23 @@ function Recent({ local }: { local: boolean }) {
           <ul>
             {(expanded ? matches : matches.slice(0, 3)).map((item) => (
               <li key={item.href}>
-                <a href={item.href} aria-label={item.label} aria-describedby={item.href.slice(1)}>
-                  <b>{item.label}</b>
+                <a href={item.href}>
+                  <b>{item.label}</b>{' '}
                   <span>
                     <strong className={item.status}>
                       {item.verdict ?? item.status[0].toUpperCase() + item.status.slice(1)}
-                    </strong>
+                    </strong>{' '}
                     {item.summary}
-                  </span>
-                  <time id={item.href.slice(1)} dateTime={item.started_at}>
+                  </span>{' '}
+                  <time dateTime={item.started_at}>
                     {new Date(item.started_at).toLocaleString(undefined, {
                       month: 'short',
                       day: 'numeric',
                       hour: 'numeric',
                       minute: '2-digit',
                     })}
-                  </time>
-                  <span aria-hidden="true">Open →</span>
+                  </time>{' '}
+                  <span>Open →</span>
                 </a>
               </li>
             ))}
@@ -133,6 +133,49 @@ function Recent({ local }: { local: boolean }) {
   );
 }
 
+const stages = [
+  ['Browser', '900.00', 'The customer saw a total of 900.00 at checkout.'],
+  ['API', '900', 'The server confirmed 900 for the order.'],
+  ['Database', '950.00', 'The database saved 950.00. This is where the totals first disagree.'],
+];
+
+function Guide() {
+  const [stage, select] = useState(2);
+  return (
+    <section className="guide" aria-labelledby="guide-title">
+      <div>
+        <h2 id="guide-title">What can you check?</h2>
+        <h3>
+          <a href="?site">A website ↗</a>
+        </h3>
+        <p>
+          Enter a URL you have permission to test. Review broken links, slow pages and accessibility issues
+          alongside desktop and mobile screenshots.
+        </p>
+        <h3>
+          <a href="?trace">A local project ↗</a>
+        </h3>
+        <p>
+          Compare a working case with a changed input. Follow the values through your app and test which input
+          triggers the failure.
+        </p>
+      </div>
+      <div className="sample">
+        <span className="eyebrow">Demo shop · Example trace</span>
+        <h3>Where did the totals diverge?</h3>
+        <div className="sample-path" role="group" aria-label="Inspect example values">
+          {stages.map(([name, value], i) => (
+            <button key={name} aria-pressed={i === stage} onClick={() => select(i)}>
+              {name}
+              <b>{value}</b>
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite">{stages[stage][2]}</p>
+      </div>
+    </section>
+  );
+}
 export function Landing() {
   const [local, setLocal] = useState(false);
   return (
@@ -148,13 +191,13 @@ export function Landing() {
             Browser <i /> API <i /> Database
           </div>
           <h1>
-            See where your
+            Find the failure.
             <br />
-            software breaks.
+            Test the fix.
           </h1>
           <p>
-            Find broken links and slow pages on a website, or trace a local failure from the browser to the
-            database.
+            Find broken links and slow pages, or trace a bug from the browser to the database and review a
+            tested fix.
           </p>
           <nav aria-label="Start a check">
             <a href="?site">
@@ -172,9 +215,38 @@ export function Landing() {
               Trace a failure
             </a>
           </nav>
+          <a className="jump" href="#activity">
+            Recent activity
+          </a>
         </div>
       </section>
-      <section className="activity">
+      <Guide />
+      <section className="fix-steps">
+        <div>
+          <h2>From a failed check to a tested fix</h2>
+          <ol>
+            <li>
+              <h3>Find the trigger</h3>
+              <p>Mtool tests different inputs and records when the failure disappears.</p>
+            </li>
+            <li>
+              <h3>Test a change</h3>
+              <p>
+                Review the code and run a change in a temporary copy. Mtool restores the original code to see
+                if the failure returns.
+              </p>
+            </li>
+            <li>
+              <h3>Approve the plan</h3>
+              <p>
+                Project files change only after you approve the exact plan. Review the new results, download
+                the report or undo the fix.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section id="activity" className="activity">
         <h2>Recent activity</h2>
         <div className="switcher" role="group" aria-label="Report type">
           <button aria-pressed={!local} onClick={() => setLocal(false)}>

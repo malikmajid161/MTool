@@ -136,7 +136,7 @@ it('2.3 expands all fields without marking identity values as unstable', async (
 });
 
 function mockApi(override?: (url: string, init?: RequestInit) => Response | undefined) {
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?check='+check.check_id);
   const project: Project = { name: 'Demo shop', rule: check.rule, stage_rules: check.stage_rules, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => override?.(url, init) ?? Response.json(url === '/api/project' ? project : url === '/api/checks' ? [check] : check)));
 }
@@ -151,4 +151,31 @@ it('brings a previous trace into focus when opened from history', async () => {
   await waitFor(() => expect(screen.getByRole('heading',{level:1})).toHaveFocus());
   expect(location.search).toBe('?check=older');
   expect(screen.getByLabelText('Build')).toHaveValue('fixed');
+});
+
+it('starts at the configured project, previews a local tree and never sends selected files',async()=>{
+ mockApi();
+ window.history.replaceState(null,'','/?trace');
+ render(<App/>);
+ expect(await screen.findByRole('heading',{name:'Start a local trace'})).toBeVisible();
+ expect(screen.queryByTestId('verdict')).toBeNull();
+ const input=screen.getByLabelText('Choose project folder');
+ const file=(path:string)=>Object.defineProperty(new File(['private'],path.split('/').at(-1)!), 'webkitRelativePath',{value:path});
+ const calls=vi.mocked(fetch).mock.calls.length;
+ await userEvent.upload(input,[file('shop/src/cart.ts'),file('shop/.env'),file('shop/mtool.manifest.json')]);
+ expect(await screen.findByText('src')).toBeVisible();
+ await userEvent.click(screen.getByText('src'));
+ expect(await screen.findByText('cart.ts')).toBeVisible();
+ expect(screen.queryByText('.env')).toBeNull();
+ expect(fetch).toHaveBeenCalledTimes(calls);
+ expect(screen.getByRole('button',{name:'Run check'})).toBeDisabled();
+ await userEvent.click(screen.getByRole('button',{name:'Close preview'}));
+ expect(screen.getByRole('button',{name:'Run check'})).toBeEnabled();
+});
+
+it('opens changed-input evidence directly from the failure path',async()=>{
+ mockApi();render(<App/>);
+ const path=await screen.findByRole('group',{name:'Changed input path'});
+ await userEvent.click(within(path).getByRole('button',{name:/Database/}));
+ expect(within(screen.getByRole('dialog')).getByText(check.runs[2].database.sql)).toBeVisible();
 });

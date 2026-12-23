@@ -277,6 +277,7 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
   const proposal = d.proposals.find((p) => p.id === current);
   const code = d.code.find((c) => c.id === current);
   const waiting = active || busy;
+  const latest = d.proposals.at(-1);
   return (
     <Frame inline={!!traceId}>
       <div className="lab-intro">
@@ -293,7 +294,22 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
         </div>
         {traceId ? <h2>{d.summary}</h2> : <h1>{d.summary}</h1>}
         {d.trigger && !d.summary.includes(d.trigger.statement) && <p>{d.trigger.statement}</p>}
-        {!waiting && !proposal && !code && d.code.length > 0 && (
+        {!waiting && latest?.plan && !latest.applied && (
+          <button
+            type="button"
+            className="next-action"
+            onClick={() => {
+              if (current !== latest.id) location.hash = view(latest.id);
+              else {
+                focus.current?.focus();
+                focus.current?.scrollIntoView?.({ block: 'start' });
+              }
+            }}
+          >
+            Review verified plan
+          </button>
+        )}
+        {!waiting && !proposal && !code && !latest?.plan && d.code.length > 0 && (
           <a className="next-action" href={view(d.code[0].id)}>
             Propose a fix
           </a>

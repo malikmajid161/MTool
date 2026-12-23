@@ -68,7 +68,7 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
           {check.verdict && <span className={`verdict ${tone}`} data-testid="verdict">{verdictNames[check.verdict]}</span>}
           <h1 ref={heading} tabIndex={-1}>{check.verdict ? headlines[check.verdict] : 'Check is running'}{violation && <>, first seen at {stageNames[violation.observed_at]}</>}</h1>
         </div>
-        {violation && <p className="limit">{violation.limit}</p>}
+        {violation && <p className="limit"><b>At the time of this trace</b><br/>{violation.limit}</p>}
       </div>
       {(!check.verdict || violation || check.summary.replace(/\.$/, '') !== headlines[check.verdict]) && <div className="result-story">
         <div><h2>{check.verdict === 'PASS' ? 'Result' : 'What happened'}</h2><p>{violation ? describeViolation(violation) : check.summary}</p></div>
@@ -79,6 +79,13 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
         <div><h2>Browser result</h2><p>{display(changed.browser.outcome)}</p></div>
       </div>}
       <p className="rule"><span>Expected behavior</span> {violation?.statement ?? check.rule.statement}</p>
+      {changed && <div className="trace-path" role="group" aria-label="Changed input path">
+        {(['browser','api','database'] as const).map(stage=><button key={stage} data-observed={violation?.observed_at===stage} onClick={e=>{setSelectedRun(changed.run_id);onEvidence(changed,stage,e.currentTarget)}}>
+          <b>{stageNames[stage]}</b>
+          <span>{stage==='browser'?display(changed.browser.outcome):display(changed[stage].fields[stage==='api'?check.rule.left.field:check.rule.right.field])}</span>
+          {violation?.observed_at===stage&&<small>First seen here</small>}
+        </button>)}
+      </div>}
       {violation && <div className="compared-values" data-testid="compared-values">
         <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
         <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />

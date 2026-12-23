@@ -22,7 +22,7 @@ export function Home() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Header landing={!params.has('site')} />
+      <Header />
       <main id="main" className={params.has('site') ? 'website' : 'landing'}>
         {params.has('site') ? <Site id={params.get('site')!} /> : <Landing />}
       </main>

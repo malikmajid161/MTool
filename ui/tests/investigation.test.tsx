@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import plan from '../../contracts/examples/investigation-plan.json';
 import applied from '../../contracts/examples/investigation-applied.json';
 import localized from '../../contracts/examples/investigation-localized.json';
@@ -62,7 +62,8 @@ it('opens a saved trace and resumes only its own plan directly in results', asyn
   const saved = { ...violation, check_id: plan.check_id, build: 'previous' };
   const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     if (init?.method === 'POST') return Response.json({}, { status: 202 });
-    if (url === '/api/project') return Response.json({ builds: [], name: 'Shop' });
+    if (url === '/api/project')
+      return Response.json({ builds: [], name: 'Shop', cases: [], rule: violation.rule });
     if (url === '/api/checks') return Response.json([violation, saved]);
     if (url === '/api/investigations')
       return Response.json([{ ...plan, check_id: 'unrelated', investigation_id: 'other' }, plan]);
@@ -70,7 +71,11 @@ it('opens a saved trace and resumes only its own plan directly in results', asyn
     return Response.json(url === '/api/checks/' + saved.check_id ? saved : violation);
   });
   render(<App />);
-  fireEvent.click(await screen.findByRole('link', { name: /previous/ }));
+  fireEvent.click(
+    await within(screen.getByRole('region', { name: 'Check history' })).findByRole('link', {
+      name: /previous/,
+    }),
+  );
   const approve = await screen.findByRole('button', { name: 'Approve and fix' });
   expect(location.search).toBe('?check=' + saved.check_id);
   const posts = () => fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
@@ -87,7 +92,8 @@ it('opens a saved trace and resumes only its own plan directly in results', asyn
 it('starts a new investigation for the selected trace and offers code review', async () => {
   window.history.replaceState(null, '', '/?check=' + localized.check_id);
   const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    if (url === '/api/project') return Response.json({ builds: [], name: 'Shop' });
+    if (url === '/api/project')
+      return Response.json({ builds: [], name: 'Shop', cases: [], rule: violation.rule });
     if (url === '/api/checks') return Response.json([]);
     if (url === '/api/investigations')
       return Response.json(init?.method === 'POST' ? { investigation_id: localized.investigation_id } : []);

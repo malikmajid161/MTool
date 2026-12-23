@@ -43,9 +43,8 @@ export function useWorkbench(onNavigate: () => void) {
       if (token !== generation.current) return;
       setHistory(list);
       setProject(nextProject); setBuild(previous => previous || nextProject.builds[0]?.id || '');
-      const id = currentId() ?? list[0]?.check_id;
+      const id = currentId();
       if (id) {
-        if (!currentId()) window.history.replaceState(null, '', `?check=${encodeURIComponent(id)}`);
         await openCheck(id, false);
       } else { setCheck(null); setLoading(false); }
     } catch (error) { if (token === generation.current) { setIssue(toFailure(error)); setLoading(false); } }
@@ -53,7 +52,7 @@ export function useWorkbench(onNavigate: () => void) {
 
   useEffect(() => { void initialize(); }, [initialize]);
   useEffect(() => {
-    const onPop = () => { const id = currentId(); if (id && id === check?.check_id) return; if (id) void openCheck(id, false); else void initialize(); };
+    const onPop = () => { const id = currentId(); if (id === (check?.check_id ?? null)) return; if (id) void openCheck(id, false); else void initialize(); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [openCheck, initialize, check?.check_id]);

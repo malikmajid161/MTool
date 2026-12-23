@@ -18,7 +18,7 @@ it('offers both workflows and resumes a real check by id', async () => {
   render(<Home />);
   expect(screen.getByRole('link', { name: 'Check a website' })).toHaveAttribute('href', '?site');
   expect(screen.getByRole('link', { name: 'Trace a failure' })).toHaveAttribute('href', '?trace');
-  expect(await screen.findByRole('link', { name: 'https://shop.test/' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: /^https:\/\/shop\.test\/ Running Checking pages/ })).toHaveAttribute(
     'href',
     '?site=abc',
   );
@@ -60,7 +60,7 @@ it('switches from website checks to local traces and opens the saved check', asy
   );
   render(<Home />);
   fireEvent.click(screen.getByRole('button', { name: 'Local traces' }));
-  expect(await screen.findByRole('link', { name: 'fixed' })).toHaveAttribute('href', '?check=sample');
+  expect(await screen.findByRole('link', { name: /^fixed Finished Rule held/ })).toHaveAttribute('href', '?check=sample');
 });
 
 it('keeps running checks visible beyond the first three and filters by status', async () => {
@@ -77,8 +77,18 @@ it('keeps running checks visible beyond the first three and filters by status', 
   );
   render(<Home />);
   expect(await screen.findByText('Running')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'https://shop.test/3' })).toHaveAttribute('href', '?site=3');
+  expect(screen.getByRole('link', { name: /^https:\/\/shop\.test\/3 Running/ })).toHaveAttribute('href', '?site=3');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'running' } });
   expect(screen.queryByText('https://shop.test/0')).toBeNull();
   expect(screen.getByText('https://shop.test/3')).toBeVisible();
+});
+it('explains the two entry points and shows the demo evidence before approval', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([]));
+  render(<Home />);
+  expect(screen.getByRole('link', { name: 'Recent activity' })).toHaveAttribute('href', '#activity');
+  expect(screen.getByRole('heading', { name: 'What can you check?' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Database.*950/ }));
+  expect(screen.getByText(/The database saved 950/)).toBeVisible();
+  expect(screen.getByText(/only after you approve/i)).toBeVisible();
+  await screen.findByText(/Your first website report/);
 });
