@@ -23,7 +23,7 @@ export function App() {
     activeStep, openCheck, initialize, startCheck, retryProgress, reloadHistory,
   } = useWorkbench(closeDrawer);
 
-  if (project && bundledShop(project) && !selectedCheckId && !check) {
+  if (project && bundledShop(project)) {
     return <div className="workbench trace desk"><Header/><main id="main"><ChooseProject/></main></div>;
   }
 
