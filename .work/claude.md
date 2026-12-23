@@ -12,7 +12,7 @@ Everything you need is in this repository. Do not ask the user to relay anything
 The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
 
 ## Work split (confirmed 2026-12-23)
-- Claude (backend): the folder auto-fix engine — a plan proven in a copy, safe apply to the folder, automatic retest, rollback and undo. Done: `src/agent/fix.ts`, routes `POST /api/examinations/:id/fixes`, `/fixes/:fid/apply`, `/fixes/:fid/undo`. No change touches the folder without the user approving its exact plan_id.
+- Claude (backend): fix generation — the model proposes, the engine proves by re-running the step, only then `repair` is attached and applyable. Plus the folder auto-fix engine — a plan proven in a copy, safe apply to the folder, automatic retest, rollback and undo. Done: `src/agent/fix.ts`, routes `POST /api/examinations/:id/fixes`, `/fixes/:fid/apply`, `/fixes/:fid/undo`. No change touches the folder without the user approving its exact plan_id.
 - Codex (UI + end-to-end): the fix screen (show the plan, the before/after count, the approve button) and end-to-end tests of the whole flow.
 
 ## Now

@@ -28,6 +28,8 @@ export interface ExaminedProblem extends HealthProblem {
   proof: "ran" | "read";
   /** Other findings at the same place, by ID. Two independent findings make a real cause more likely. */
   related: string[];
+  /** A fix that a model proposed and a real re-run proved. Absent when none was proven (no AI key, or nothing certain). */
+  repair?: { verified: true; plan_id: string; diff: string; retest: string };
 }
 export interface FixedProblem { title: string; file: string | null; severity: HealthSeverity; first_seen: string; /** Its step ran again and did not find it any more. */ fixed_at: string }
 
@@ -45,6 +47,8 @@ export interface Examination {
   finished_at: string | null;
   /** false: the code was only read. */
   runs: boolean;
+  /** Whether a model was used to propose fixes. */
+  hadAi?: boolean;
   parts: ProjectPart[];
   steps: ExaminationStep[];
   areas: AreaResult[];

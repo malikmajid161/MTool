@@ -193,7 +193,7 @@ export async function runOneStep(folder: string, stepId: string, runs: boolean, 
   } finally { if (made && !baseCopy) await made.remove(); }
 }
 
-export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { fresh?: boolean; memory?: string; signal?: AbortSignal } = {}): Promise<Examination> {
+export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { fresh?: boolean; memory?: string; signal?: AbortSignal; ai?: boolean } = {}): Promise<Examination> {
   const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? memoryPath(root), now = new Date().toISOString();
   let copied: Promise<Awaited<ReturnType<typeof workingCopy>>> | undefined;
   try {
@@ -240,6 +240,10 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
     e.risks = findRisks(e.problems, files, await changes(root));
+    if (options.ai && e.runs && !options.signal?.aborted) {
+      const { aiState } = await import("../team/client.ts");
+      if (aiState().status === "ready") { e.hadAi = true; const { generateRepairs } = await import("./repair.ts"); await generateRepairs(e, output, { calls: 0, max_calls: 18, tokens: 0, max_tokens: 300_000 }, options.signal ?? new AbortController().signal, say).catch((err: Error) => e.limits.push(`Fix suggestions stopped: ${err.message}`)); }
+    }
     await remember(path, memory);
 
     const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;

@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Examination, ExaminedProblem } from "../../contracts/examination.ts";
+import { askJson, type Budget } from "../team/client.ts";
+import { applyChange, lineDiff } from "../investigate/code.ts";
+import { realFolder } from "../project.ts";
+import { workingCopy } from "./run-parts.ts";
+import { runOneStep } from "./examine.ts";
+import { readSource } from "../health/source.ts";
+
+const sha = (t: string) => createHash("sha256").update(t).digest("hex").slice(0, 16);
+export interface StoredRepair { plan_id: string; problem_id: string; step_id: string; file: string; before: string; after: string; changed: string; sha_before: string }
+const repairPath = (output: string, e: Examination, id: string) => join(output, e.examination_id, `repair-${id}.json`);
+
+/** A problem Mtool could fix: it has a place and comes from a step that runs, so a fix can be proven. */
+export const fixable = (p: ExaminedProblem) => !!p.place && p.proof === "ran" && ["security", "reliability", "tests", "types", "interface"].includes(p.area);
+
+const SYSTEM = "You fix one bug. You get the problem and several files of the project. Choose the ONE file to change \u2014 for a failing test the fix is usually in the code under test, not the test. Answer as JSON {\"file\": string, \"before\": string, \"after\": string}: `file` is one of the given paths, `before` is an exact substring of that file to replace, `after` is the replacement. Keep `before` small but unique. Change only what the problem needs. If you cannot fix it safely, answer {\"file\": \"\", \"before\": \"\", \"after\": \"\"}.";
+
+/** The place file plus a few source files it refers to, so the model can fix the code under test, not the test. */
+async function relevantFiles(root: string, problem: ExaminedProblem): Promise<{ file: string; code: string }[]> {
+  const all = await readSource(root), place = all.find((f) => f.file === problem.place!.file);
+  if (!place) return [];
+  const picked = new Map<string, string>([[place.file, place.text]]);
+  const refs = [...place.text.matchAll(/(?:from\s+|import\s*\(?\s*|require\(\s*)["']([^"']+)["']|["']([^"']+\.(?:js|ts|jsx|tsx|py))["']/g)].map((m) => (m[1] ?? m[2])!);
+  for (const ref of refs) { const base = ref.split("/").pop()!.replace(/\.[^.]+$/, ""); for (const f of all) if (!picked.has(f.file) && f.file !== place.file && new RegExp(`/${base}\\.[cm]?[jt]sx?$|^${base}\\.[cm]?[jt]sx?$|/${base}\\.py$`).test(f.file) && f.text.length < 20_000) picked.set(f.file, f.text); }
+  return [...picked].slice(0, 5).map(([file, code]) => ({ file, code }));
+}
+
+async function propose(root: string, problem: ExaminedProblem, budget: Budget, signal: AbortSignal): Promise<{ file: string; before: string; after: string } | null> {
+  const files = await relevantFiles(root, problem);
+  if (!files.length || files.reduce((n, f) => n + f.code.length, 0) > 80_000) return null;
+  return askJson(SYSTEM, { problem: problem.title, why: problem.why, fix: problem.fix, failed_at: `${problem.place!.file}:${problem.place!.line}`, evidence: problem.evidence.slice(0, 3), files }, budget, signal, (a) => {
+    const file = typeof a.file === "string" ? a.file : "", before = typeof a.before === "string" ? a.before : "", after = typeof a.after === "string" ? a.after : "";
+    const chosen = files.find((f) => f.file === file);
+    return file && before && after && before !== after && chosen?.code.includes(before) ? { file, before, after } : null;
+  }).catch(() => null);
+}
+
+/** For each fixable problem, asks the model for a change and proves it by re-running the step in a copy. Attaches only proven fixes. */
+export async function generateRepairs(e: Examination, output: string, budget: Budget, signal: AbortSignal, say: (t: string) => void): Promise<void> {
+  const root = realFolder(e.folder), targets = e.problems.filter(fixable).slice(0, 6);
+  for (const problem of targets) {
+    if (signal.aborted || budget.calls >= budget.max_calls) break;
+    const stepId = e.steps.find((s) => s.status !== "skipped" && s.status !== "blocked" && problemBelongs(problem, s.id))?.id;
+    if (!stepId) continue;
+    say(`Trying to fix: ${problem.title}`);
+    const change = await propose(root, problem, budget, signal);
+    if (!change) continue;
+    const copy = await workingCopy(root);
+    try {
+      const before = await runOneStep(copy.root, stepId, true);
+      if (before.blocked) continue;
+      const original = await readFile(join(copy.root, change.file), "utf8");
+      let changed: string;
+      try { changed = await applyChange(copy.root, ["."], change); } catch { continue; }
+      await writeFile(join(copy.root, change.file), changed);
+      const after = await runOneStep(copy.root, stepId, true, copy.root);
+      if (after.blocked) continue;
+      const gone = !after.problems.some((p) => p.title === problem.title), caused = after.problems.filter((p) => !before.problems.some((b) => b.title === p.title));
+      if (!gone || caused.length) continue;
+      const plan_id = sha(`${change.file}|${original}|${changed}`);
+      const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id: stepId, file: change.file, before: change.before, after: change.after, changed, sha_before: sha(original) };
+      await mkdir(join(output, e.examination_id), { recursive: true });
+      await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
+      problem.repair = { verified: true, plan_id, diff: lineDiff(change.file, change.before, change.after), retest: `Mtool will run "${e.steps.find((s) => s.id === stepId)?.name ?? stepId}" again and confirm the problem is gone.` };
+    } finally { await copy.remove(); }
+  }
+}
+/** A problem belongs to the step whose id prefix matches how it was found. */
+function problemBelongs(problem: ExaminedProblem, stepId: string): boolean {
+  if (problem.area === "tests") return stepId === "tests" || stepId.startsWith("pytest:");
+  if (problem.area === "types") return stepId === "types";
+  if (problem.area === "interface") return stepId.startsWith("page:") || stepId.startsWith("site:");
+  if (problem.area === "security" || problem.area === "reliability") return stepId.startsWith("probe:") || stepId.startsWith("api:") || stepId.startsWith("start:");
+  return false;
+}
+
+export async function loadRepair(output: string, e: Examination, problemId: string): Promise<StoredRepair | null> {
+  return JSON.parse(await readFile(repairPath(output, e, problemId), "utf8").catch(() => "null")) as StoredRepair | null;
+}

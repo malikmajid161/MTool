@@ -5,6 +5,7 @@ import type { Examination } from "../../contracts/examination.ts";
 import { applyChange } from "../investigate/code.ts";
 import { workingCopy } from "./run-parts.ts";
 import { runOneStep } from "./examine.ts";
+import { loadRepair } from "./repair.ts";
 import { realFolder } from "../project.ts";
 import { RequestError } from "../errors.ts";
 import { newId } from "../store.ts";
@@ -100,4 +101,23 @@ export async function undoFix(e: Examination, fixId: string, output: string): Pr
   if (now !== changed) throw new RequestError(409, "file_changed", `${change.file} was edited after the fix, so Mtool did not touch it.`);
   await writeFile(join(root, change.file), original);
   return { status: "undone", file: change.file, message: `The original ${change.file} is back.`, finished_at: new Date().toISOString() };
+}
+
+/** Applies a repair proven during the examination, retests the step in the folder, and rolls back if the problem stays. */
+export async function applyRepair(e: Examination, problemId: string, planId: string, output: string): Promise<AppliedFix> {
+  const root = realFolder(e.folder), repair = await loadRepair(output, e, problemId);
+  if (!repair) throw new RequestError(404, "no_fix", "No proven fix for that problem");
+  if (planId !== repair.plan_id) throw new RequestError(400, "not_approved", "The approval does not match this plan");
+  const problem = e.problems.find((p) => p.id === problemId);
+  const now = await readFile(join(root, repair.file), "utf8").catch(() => null);
+  if (now === null || sha(now) !== repair.sha_before) throw new RequestError(409, "file_changed", `${repair.file} changed since the fix was prepared. Examine the folder again.`);
+  await mkdir(join(output, e.examination_id), { recursive: true });
+  await writeFile(join(output, e.examination_id, `repair-${problemId}.original`), now);
+  await writeFile(join(root, repair.file), repair.changed);
+  const after = await runOneStep(root, repair.step_id, true);
+  const finished_at = new Date().toISOString();
+  if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) return { status: "applied", file: repair.file, message: `The fix is in ${repair.file}. The step ran again and the problem is gone.`, finished_at };
+  const back = await readFile(join(root, repair.file), "utf8").catch(() => null);
+  if (back === repair.changed) { await writeFile(join(root, repair.file), now); return { status: "rolled_back", file: repair.file, message: after.blocked ? `The step could not run, so the original ${repair.file} is back: ${after.blocked}` : `The problem was still there, so the original ${repair.file} is back.`, finished_at }; }
+  return { status: "failed", file: repair.file, message: `${repair.file} was edited by something else, so Mtool left it alone.`, finished_at };
 }
