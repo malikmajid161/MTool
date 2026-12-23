@@ -44,7 +44,11 @@ test("the agent finds, remembers, sees the repair, and notices when a bug return
   const before = await readFile(join(shop, "src/sum.js"), "utf8"), bug = (e: Examination) => e.problems.find((p) => p.title === "Test fails: adds");
   const first = await look(); assert.equal(first.status, "finished", first.error ?? ""); assert.equal(first.verdict, "broken");
   assert.equal(bug(first)!.state, "new"); assert.equal(bug(first)!.proof, "ran"); assert.equal(first.problems[0], bug(first), "what was seen failing comes first");
-  assert.match(step(first, "api:api").message, /torch is too large/); assert.equal(step(first, "api:api").status, "blocked");
+  // Honest on any host: either the torch guard blocks (no project python with the deps), or the service
+  // started and a step that tested zero operations must NOT read as a clean pass (R006-4).
+  const api = step(first, "api:api");
+  if (api.status === "blocked") assert.match(api.message, /torch is too large/);
+  else assert.notEqual(api.status, "good", `a started service that tested nothing must not be reported good: ${api.status} / ${api.message}`);
   const second = await look(); assert.equal(step(second, "tests").status, "reused"); assert.equal(bug(second)!.state, "known"); assert.equal(second.fixed.length, 0);
   await put("src/sum.js", before.replace("a - b", "a + b"));
   const third = await look(); assert.equal(step(third, "tests").status, "done", "a changed file runs the step again"); assert.equal(bug(third), undefined); assert.deepEqual(third.fixed.map((f) => f.title), ["Test fails: adds"]);
