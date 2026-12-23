@@ -1,0 +1,1 @@
+{ "name": "node-sqli", "private": true, "type": "module", "scripts": { "start": "node server.js" }, "dependencies": { "better-sqlite3": "*", "express": "^5.0.0" } }

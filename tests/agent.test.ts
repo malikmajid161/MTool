@@ -117,3 +117,23 @@ test("a proven fix is applied safely to the folder and retested, and undo restor
   const undone = await undoFix(e, plan.fix_id, out); assert.equal(undone.status, "undone");
   assert.equal((await readFile(join(shop2, "src", "sum.js"), "utf8")).includes("a - b"), true, "undo restores the original");
 });
+
+test("a Node web service is recognised and set up to be probed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mtool-node-"));
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "api", type: "module", scripts: { start: "node server.js" }, dependencies: { express: "^5.0.0", "better-sqlite3": "*" } }));
+  await writeFile(join(dir, "server.js"), 'import express from "express";\nconst app = express();\napp.get("/items", (req, res) => res.json({ q: req.query.name }));\napp.listen(process.env.PORT || 3000);\n');
+  const u = await understand(dir);
+  assert.equal(u.nodeServices.length, 1, "one Node service");
+  assert.deepEqual(u.nodeServices[0]!.start, ["npm", "start"]);
+  assert.equal(u.nodeServices[0]!.database, "SQLite");
+  assert.ok(u.parts.some((p) => p.kind === "service" && p.what.includes("Node service")), "listed as a service part");
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("a Vite page is not mistaken for a Node service", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mtool-vite-"));
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "web", type: "module", scripts: { start: "vite" }, dependencies: { express: "^5.0.0", vite: "^5.0.0" } }));
+  const u = await understand(dir);
+  assert.equal(u.nodeServices.length, 0, "vite dep means a page, not a probeable server");
+  await rm(dir, { recursive: true, force: true });
+});

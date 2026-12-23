@@ -1,0 +1,11 @@
+[
+  { "folder": "fastapi-injection", "stack": "FastAPI + SQLite", "venv": true,
+    "expect": [
+      { "kind": "SQL injection", "match": "change the database command" },
+      { "kind": "Cross-site scripting", "match": "run foreign code on the page" },
+      { "kind": "Path traversal", "match": "read files of the server" },
+      { "kind": "Crash on bad input", "match": "crashes when" }
+    ] },
+  { "folder": "node-sqli", "stack": "Express + SQLite", "npm": true,
+    "expect": [ { "kind": "SQL injection", "match": "change the database command" } ] }
+]

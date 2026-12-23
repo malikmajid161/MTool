@@ -85,3 +85,24 @@ export async function serveFolder(folder: string): Promise<{ url: string; stop: 
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, stop: async () => { server.closeAllConnections(); await new Promise<void>((done) => server.close(() => done())); } };
 }
+
+/** Starts a Node server (express, fastify, koa) on a free port and waits until it answers. */
+export async function startNodeService(folder: string, start: string[]): Promise<{ url: string; stop: () => Promise<void> }> {
+  const port = await freePort(), url = `http://127.0.0.1:${port}`;
+  const child = launch(start, folder, { PORT: String(port), NODE_ENV: "development", BROWSER: "none" });
+  let output = "", failed: Error | undefined;
+  child.once("error", (e) => { failed = e; });
+  for (const st of [child.stdout!, child.stderr!]) st.on("data", (d) => { output = (output + d).slice(-4000); });
+  const stop = async () => {
+    if (child.exitCode !== null || child.signalCode) return;
+    const closed = new Promise<boolean>((done) => child.once("close", () => done(true)));
+    kill(child);
+    if (!(await Promise.race([closed, new Promise<boolean>((done) => setTimeout(() => done(false), 4000))]))) kill(child, "SIGKILL");
+  };
+  for (const end = Date.now() + 40_000; ;) {
+    if (failed || child.exitCode !== null) throw new Error(`It does not start: ${failed?.message ?? output.trim().split("\n").filter(Boolean).slice(-1)[0]?.slice(0, 300) ?? "no message"}`);
+    if (await fetch(url, { signal: AbortSignal.timeout(3000) }).then(() => true, () => false)) return { url, stop };
+    if (Date.now() > end) { await stop(); throw new Error("It did not answer within 40 seconds"); }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}

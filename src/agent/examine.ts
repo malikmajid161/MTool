@@ -20,7 +20,7 @@ import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
 import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
-import { pythonFor, serveFolder, startService, workingCopy } from "./run-parts.ts";
+import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
 import { understand, type Understanding } from "./understand.ts";
 
 const RAN = new Set(["types", "lint", "tests", "packages", "interface"]), RANK = { problem: 0, warning: 1, note: 2 };
@@ -133,6 +133,16 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       return fromArea(interfaceReport(check, "", files, root));
     } finally { await app.stop(); }
   } });
+  for (const n of u.nodeServices) {
+    const name = n.name, inside = (f: string) => name === "." || f.startsWith(`${name}/`);
+    add({ id: `node:${name}`, name: `Attacks on ${name === "." ? "the service" : name}, each one proven`, why: `The project has a Node service${n.database ? ` with ${n.database}` : ""}. Mtool proves a weakness with two answers before it reports it`, tools: ["Mtool prober"], looks: inside, runs: true, work: async () => {
+      if (!existsSync(join(n.folder, "node_modules")) && !existsSync(join(root, "node_modules"))) return { problems: [], area: null, message: "", reason: "missing_packages", blocked: 'The packages are not installed. Run "npm install" in the project first' };
+      const c = await copy(), app = await startNodeService(join(c, name === "." ? "" : name), n.start).catch((e: Error) => e);
+      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
+      try { const routes = readRoutes(files, name === "." ? "" : `${name}/`); if (!routes.length) return { problems: [], area: { area: "security", status: "good", message: "No routes with visitor input were found" }, message: "No routes found" };
+        const r = await probe(app.url, routes, files, join(c, name === "." ? "" : name), say); return { problems: r.problems.map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })), area: { area: "security", status: r.problems.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${r.problems.length} proven weaknesses` }, message: `${routes.length} routes, ${r.problems.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
+    } });
+  }
   for (const page of u.pages) add({ id: `page:${page.name || "."}`, name: `The page ${page.name || basename(root)} in a real browser`, why: "The project has a page. It is opened with its own packages", tools: ["Playwright", "axe", "React inspector"], looks: (f) => !f.endsWith(".py") && !f.endsWith(".md") && !isTest(f), runs: true, work: async () => {
     if (!existsSync(join(page.folder, "node_modules")) && !existsSync(join(root, "node_modules"))) return { problems: [], area: null, message: "", blocked: 'The packages are not installed. Run "npm install" in the project first' };
     const c = await copy();
@@ -235,7 +245,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const groups = new Map<string, { problem: Found; names: string[] }>();
     for (const { problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
     const weight = { returned: 0, new: 1, known: 1 };
-    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|start|site):/.test(f.step)) ? "ran" : "read" }; })
+    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site):/.test(f.step)) ? "ran" : "read" }; })
       .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
     e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);

@@ -10,7 +10,8 @@ const SKIP = /^(\.|node_modules$|dist|.*[-_]dist$|build$|out$|release|coverage$|
 const DEEP = 4;
 
 export interface Service { folder: string; app: string; kind: "FastAPI" | "Flask" | "Django"; /** null: the project does not say which packages it needs. */ requirements: string | null; imports: string[]; /** Names in the code, which differ from the package names. */ modules: string[]; database: string | null; variables: string[]; fixed: string | null; tests: boolean }
-export interface Understanding { parts: ProjectPart[]; packages: Part[]; pages: Part[]; services: Service[]; /** Folders with plain HTML pages and no build. */ sites: { folder: string; name: string }[] }
+export interface NodeService { folder: string; name: string; start: string[]; database: string | null }
+export interface Understanding { parts: ProjectPart[]; packages: Part[]; pages: Part[]; services: Service[]; nodeServices: NodeService[]; /** Folders with plain HTML pages and no build. */ sites: { folder: string; name: string }[] }
 
 async function text(folder: string, depth = 0): Promise<{ path: string; text: string }[]> {
   if (depth > 4) return [];
@@ -65,7 +66,20 @@ export async function understand(root: string): Promise<Understanding> {
     const page = pages.includes(p), d = deps(p);
     parts.push({ folder: p.name || ".", kind: page ? "page" : "package", name: p.name ? basename(p.folder) : basename(root), what: [page ? "page with Vite" : "", "react" in d ? "React" : "vue" in d ? "Vue" : "svelte" in d ? "Svelte" : "", "electron" in d ? "Electron" : "", ["express", "fastify", "koa", "hono"].find((x) => x in d) ?? ""].filter(Boolean).join(", ") || "package", missing: Object.keys(d).length && !existsSync(join(p.folder, "node_modules")) && !existsSync(join(root, "node_modules")) ? ["node_modules (run npm install)"] : [] });
   }
+  const NODE_DB: [string, string][] = [["pg", "PostgreSQL"], ["postgres", "PostgreSQL"], ["mysql2", "MySQL"], ["mysql", "MySQL"], ["better-sqlite3", "SQLite"], ["sqlite3", "SQLite"], ["mongodb", "MongoDB"], ["mongoose", "MongoDB"], ["@prisma/client", "a database"]];
+  const nodeServices: NodeService[] = [];
+  for (const p of packages) {
+    const d = { ...p.pkg.dependencies, ...p.pkg.devDependencies };
+    const framework = ["express", "fastify", "koa", "hono", "@hapi/hapi"].find((f) => f in d);
+    if (!framework || pages.includes(p) || "vite" in d) continue;
+    const scriptStart = p.pkg.scripts?.start && !/\b(vite|react-scripts|next)\b/.test(p.pkg.scripts.start) ? ["npm", "start"] : null;
+    const entry = ["server.js", "server.mjs", "app.js", "index.js", "src/server.js", "src/index.js", "src/app.js", "main.js"].find((f) => existsSync(join(p.folder, f)));
+    const start = scriptStart ?? (entry ? ["node", entry] : null);
+    if (!start) continue;
+    nodeServices.push({ folder: p.folder, name: posix(relative(root, p.folder)) || ".", start, database: NODE_DB.find(([x]) => x in d)?.[1] ?? null });
+  }
   for (const s of services) parts.push({ folder: posix(relative(root, s.folder)) || ".", kind: "service", name: basename(s.folder), what: [`${s.kind} service`, s.database ?? ""].filter(Boolean).join(", "), missing: s.requirements ? [] : ["requirements.txt"] });
+  for (const n of nodeServices) if (!parts.some((x) => x.folder === n.name && x.kind === "service")) parts.push({ folder: n.name, kind: "service", name: basename(n.folder), what: ["Node service", n.database ?? ""].filter(Boolean).join(", "), missing: existsSync(join(n.folder, "node_modules")) || existsSync(join(root, "node_modules")) ? [] : ["node_modules (run npm install)"] });
   for (const s of sites) parts.push({ folder: s.name, kind: "page", name: basename(s.folder), what: "plain HTML pages", missing: [] });
-  return { parts, packages, pages, services, sites };
+  return { parts, packages, pages, services, nodeServices, sites };
 }
