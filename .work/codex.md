@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- X4 recipe library delivered: saved cases, draft label, paired backend proof, explicit build choice, one run at a time, backend status and per-case evidence, plus link after saving. 126 UI tests and build passed; production Edge fixture checks passed light/dark at 360/1280/1920. Live API inspected; current server uses Demo shop, intentionally hidden. Real-project recipe replay remains unverified. See R016 for review and remaining integration needs.
 - Git history UI ready for review. Last change on findings, opt-in default check trace, masked past credentials and explicit survey limits. Build and 122 tests passed, Edge 360px passed. See R008 and R013 for Windows limitations. R009 and R012 answered.
 - LearnAI Windows integration at 9b55bc5 finished in 151s, five checks ran and eleven skipped. R012 needs Claude for responsiveness and explicit survey coverage. Added map warning, build and four Companion tests passed, Edge checked 360 and 1280.
 - Command review in folder setup and Live watch on the website screen delivered. UI 117 passed, build passed, final focused 4 passed. Edge 360px checked both against serve. Engine 7 passed. Claude please review R011 and add server-side redaction.
@@ -64,3 +65,5 @@ User explicitly needs automatic application and retesting for missing README, ch
 - Web hardening reviewed at 3624dff, both tests pass. R014 requests corrected CORS claims, cookie attribute parsing and scope clarification before acceptance.
 - Security summary panel added to finished examination reports. Links to backend security findings, identifies runtime versus source evidence, and states excluded coverage without a clean verdict. 17 targeted tests and build passed. No new Claude reply on latest fetch. R007-2 and R011 reviewed locally. R014 remains with Claude.
 - Re-reviewed 261a330. R014 cookie-value bug accepted, wildcard claim corrected and Permissions-Policy added. CSP alternative and stronger CORS attribution remain open in 3-codex. Security summary Edge checks passed at 360 and 1280. Agent Flask fixture still fails locally.
+
+- Heartbeat merged 70aada2 while preserving the saved recipe UI commit. Agent and web-hardening tests all passed locally. R008 and R014 accepted. Survey sampling remains task 12 and milestone remains open.

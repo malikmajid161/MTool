@@ -1,0 +1,64 @@
+import {useEffect, useState} from 'react';
+import type {Project} from '../../contracts/evidence';
+import type {Recipe, RecipeRun} from '../../contracts/investigation';
+import {request, post} from './api';
+import {Header} from './Header';
+import {bundledShop} from './bundled';
+import './recipes.css';
+
+export function Recipes() {
+  const [recipes,setRecipes]=useState<Recipe[]>([]);
+  const [project,setProject]=useState<Project>();
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [revision,setRevision]=useState(0);
+  const [running,setRunning]=useState(false);
+  useEffect(()=>{
+    const stop=new AbortController();
+    setLoading(true);setError('');setProject(undefined);setRecipes([]);
+    Promise.all([request<Recipe[]>('/api/recipes',{signal:stop.signal}),request<Project>('/api/project',{signal:stop.signal})]).then(([items,active])=>{
+      if(stop.signal.aborted)return;
+      if(!Array.isArray(items)||!Array.isArray(active.builds))throw new Error('Cannot read the recipe library. Check the backend and retry.');
+      setRecipes(items);setProject(active);
+    }).catch(e=>{if(!stop.signal.aborted)setError(e instanceof Error?e.message:'Could not load recipes.');}).finally(()=>{if(!stop.signal.aborted)setLoading(false)});
+    return ()=>stop.abort();
+  },[revision]);
+  return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to recipes</a><Header/><main id="main" className="recipes">
+    <div className="section-heading"><div><p className="eyebrow">Repeatable checks</p><h1>Recipes</h1></div><button disabled={loading||running} onClick={()=>setRevision(n=>n+1)}>Refresh recipes</button></div>
+    <p>Replay saved failure and control cases without AI. A run starts the selected build and tests its configured rules.</p>
+    {project&&<p className="muted">Active project · {project.folder||project.name}</p>}
+    {loading&&<p role="status">Loading recipes…</p>}
+    {error&&<p role="alert">{error}</p>}
+    {!loading&&!error&&project&&bundledShop(project)?<p><a href="/">Choose your project</a> to use saved recipes.</p>:!loading&&!error&&<>
+      {!recipes.length&&<p>No saved recipes yet.</p>}
+      <p>Save a recipe from a <a href="?investigation">verified investigation</a> to keep its cases and proof.</p>
+      {recipes.map(recipe=><RecipeDetails key={`${revision}-${recipe.recipe_id}`} recipe={recipe} project={project} locked={running} onRunning={setRunning}/>)}
+    </>}
+  </main></div>;
+}
+
+function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?:Project;locked:boolean;onRunning:(running:boolean)=>void}) {
+  const [build,setBuild]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [result,setResult]=useState<RecipeRun>();
+  const [error,setError]=useState('');
+  async function run() {
+    if(locked||busy||!project?.builds.some(item=>item.id===build))return;
+    setBusy(true);onRunning(true);setError('');setResult(undefined);
+    try {setResult(await post<RecipeRun>(`/api/recipes/${encodeURIComponent(recipe.recipe_id)}/runs`,{build}));}
+    catch(e){setError(e instanceof Error?e.message:'Recipe run failed.');}
+    finally{setBusy(false);onRunning(false);}
+  }
+  return <section className="recipe" aria-label={recipe.name}>
+    <div className="section-heading"><h2>{recipe.name}</h2><span>{recipe.status==='draft'?'Seen failing only':recipe.status}</span></div>
+    <p>{recipe.rule_statement}</p>
+    {recipe.proof&&<dl className="recipe-proof"><div><dt>Failed on</dt><dd>{recipe.proof.failed_on}</dd></div><div><dt>Passed on</dt><dd>{recipe.proof.passed_on}</dd></div></dl>}
+    <a href={`?investigation=${encodeURIComponent(recipe.investigation_id)}`}>Open source investigation</a>
+    <h3>Saved cases</h3>
+    <ul>{recipe.cases.map((item,index)=><li key={index}><strong>{item.label}</strong> · {item.role}<details><summary>Inputs and expected values</summary><p>Inputs</p><pre>{JSON.stringify(item.inputs,null,2)}</pre><p>Expected</p><pre>{JSON.stringify(item.expected,null,2)}</pre></details></li>)}</ul>
+    <form onSubmit={event=>{event.preventDefault();void run()}}><label>Build<select value={build} disabled={locked} onChange={event=>setBuild(event.target.value)}><option value="">Choose a build</option>{project?.builds.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><button className="primary" disabled={locked||!project?.builds.some(item=>item.id===build)}>{busy?'Running recipe…':'Run recipe'}</button></form>
+    {busy&&<p role="status">Running saved cases. This may take several minutes. Keep this page open for the result.</p>}
+    {error&&<p role="alert">{error}</p>}
+    {result&&<section aria-label="Recipe run result" aria-live="polite"><h3>Run result · {result.status}</h3><p>Build · {result.build}</p><p>{result.message}</p><ul>{result.cases.map((item,index)=><li key={index}><strong>{item.label}</strong> · {item.outcome}<p>{item.message}</p><details><summary>Captured case evidence</summary><pre>{JSON.stringify({inputs:item.inputs,results:item.results},null,2)}</pre></details></li>)}</ul></section>}
+  </section>;
+}

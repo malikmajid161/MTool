@@ -1,0 +1,12 @@
+.recipes { max-width: 1000px; margin: 32px auto; padding: 0 5%; overflow-wrap: anywhere; }
+.recipes h1 { margin: 8px 0; }
+.recipe { padding: 24px 0; border-top: 1px solid var(--line); margin-top: 24px; }
+.recipe ul { padding-left: 20px; }
+.recipe li { margin-block: 16px; }
+.recipe form, .recipe-proof { display: flex; flex-wrap: wrap; align-items: end; gap: 24px; }
+.recipe label { display: grid; gap: 8px; }
+.recipe select { min-width: 180px; max-width: 100%; }
+.recipe dt { color: var(--muted); }
+.recipe dd { margin: 8px 0; }
+.recipe pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 600px) { .recipes .section-heading { flex-wrap: wrap; gap: 16px; } }
