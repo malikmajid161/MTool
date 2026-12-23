@@ -1,0 +1,1 @@
+{ "name": "server", "private": true, "type": "module", "scripts": { "start": "node index.js" }, "dependencies": { "express": "^5.0.0", "pg": "^8.0.0" } }

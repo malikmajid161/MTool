@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import type { Manifest } from "./manifest.ts";
+import { startPage } from "./page-server.ts";
 import { HOME, PROJECT } from "./project.ts";
 import { runSql, takeSnapshot } from "./snapshot.ts";
 
@@ -153,8 +154,9 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
   if (!build) throw new Error(`Unknown build "${buildId}"`);
 
   const { url: databaseUrl, port: dbPort, stop: stopDatabase } = await startPostgres();
-  let app: ChildProcess | undefined;
+  let app: ChildProcess | undefined, page: Awaited<ReturnType<typeof startPage>> | undefined;
   const stop = async () => {
+    await page?.stop();
     if (app) {
       const closed = new Promise((resolve) => app!.once("close", resolve));
       const over = exited(app) && !running.has(app);
@@ -166,14 +168,14 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
 
   try {
     const values: Record<string, string> = { database_url: databaseUrl, db_host: "127.0.0.1", db_port: String(dbPort), db_user: "mtool", db_password: "mtool", db_name: "app" };
-    const fromProject = await projectEnv(envFolder);
+    const base = join(root, manifest.app.folder ?? "."), fromProject = await projectEnv(join(envFolder, manifest.app.folder ?? "."));
     const variables = (extra: Record<string, string>) => ({
       ...fromProject, DATABASE_URL: databaseUrl, PGHOST: "127.0.0.1", PGPORT: String(dbPort), PGUSER: "mtool", PGPASSWORD: "mtool", PGDATABASE: "app",
       ...Object.fromEntries(Object.entries(manifest.app.env ?? {}).map(([k, v]) => [k, v.replace(/\{(\w+)\}/g, (all, name: string) => ({ ...values, port: extra.PORT ?? "0" })[name] ?? all)])),
       ...extra,
     });
     const run = async (command: string[], what: string) => {
-      const child = launch(command, root, variables({}));
+      const child = launch(command, base, variables({}));
       let output = "";
       child.stdout!.on("data", (d) => (output += d));
       child.stderr!.on("data", (d) => (output += d));
@@ -191,7 +193,7 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;
     const logs: string[] = [];
-    app = launch(manifest.app.start, root, variables({ ...build.env, PORT: String(port) }));
+    app = launch(manifest.app.start, base, variables({ ...build.env, PORT: String(port) }));
     let startError: Error | undefined;
     app.once("error", (e) => (startError = e));
     for (const stream of [app.stdout!, app.stderr!]) {
@@ -207,13 +209,15 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     const deadline = Date.now() + patience;
     while (true) {
       if (startError || exited(app)) throw new Error(`App did not start: ${startError?.message ?? logs.find((l) => /^\w*error:/i.test(l)) ?? logs.at(-1) ?? "it exited without output"}`);
-      const ready = await fetch(baseUrl + manifest.app.ready_path).then((r) => r.ok, () => false);
+      // An API behind a separate page may have nothing at its first address, so any answer counts there.
+      const ready = await fetch(baseUrl + (manifest.page ? "/" : manifest.app.ready_path)).then((r) => r.ok || !!manifest.page, () => false);
       if (ready) break;
       if (Date.now() > deadline) throw new Error(`App did not answer at ${manifest.app.ready_path} within ${patience / 1000} seconds`);
       await sleep(100);
     }
+    if (manifest.page) page = await startPage(manifest.page, root, baseUrl, await projectEnv(join(envFolder, manifest.page.folder)), patience);
     if (!manifest.reset) restore = await takeSnapshot(databaseUrl);
-    return { baseUrl, databaseUrl, logs, reset, stop };
+    return { baseUrl: page?.url ?? baseUrl, databaseUrl, logs, reset, stop };
   } catch (error) {
     await stop().catch(() => {});
     throw error;

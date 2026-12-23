@@ -51,7 +51,7 @@ export function setupRoutes({ project, list, open, init }: SetupOptions, { json,
     "POST projects/inspect": async (req, res) => {
       const folder = await folderOf((await readBody(req)).folder), { name, ready, problem } = await nameOf(folder);
       const found = await detect(folder).catch((e: Error) => e);
-      json(res, 200, { folder, project_id: projectId(folder), ready, ...(found instanceof Error ? { name, commands: null, disabled: [], notes: [], problem: ready ? null : problem ?? found.message } : { name: ready ? name : found.name, commands: [...found.setup_sql.map((f) => `SQL file ${f}`), ...found.setup.map((c) => c.join(" ")), found.start.join(" ")], disabled: found.disabled, notes: found.notes, problem }) } satisfies ProjectInspection);
+      json(res, 200, { folder, project_id: projectId(folder), ready, ...(found instanceof Error ? { name, commands: null, disabled: [], notes: [], problem: ready ? null : problem ?? found.message } : { name: ready ? name : found.name, commands: [...found.setup_sql.map((f) => `SQL file ${f}`), ...found.setup.map((c) => c.join(" ")), found.start.join(" "), ...(found.page ? [found.page.start.join(" ")] : [])], disabled: found.disabled, notes: found.notes, problem }) } satisfies ProjectInspection);
     },
     "POST projects/open": async (req, res) => {
       const folder = await folderOf((await readBody(req)).folder), { ready, problem } = await nameOf(folder);

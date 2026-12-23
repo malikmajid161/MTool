@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, relative, sep } from "node:path";
 import { parseEnv } from "node:util";
+import type { PageServer } from "../manifest.ts";
 
 export interface Detection {
   folder: string;
@@ -13,6 +14,10 @@ export interface Detection {
   /** Names of variables that were replaced so that a test cannot pay, send or publish anything. */
   disabled: string[];
   notes: string[];
+  /** Set when the server is in a folder of its own. */
+  app_folder?: string;
+  /** Set when the page has a server of its own. */
+  page?: PageServer;
 }
 /** The project cannot be tested safely or at all. The message says what to change. */
 export class InitError extends Error {}
@@ -68,7 +73,47 @@ export function direct(script: string): string[] | null {
   return m ? ["node", ...m[1]!.split(/\s+/).filter((f) => f && !/^--(watch|env-file|inspect)/.test(f)), m[2]!] : null;
 }
 
-export async function detect(folder: string): Promise<Detection> {
+const DATABASE = ["pg", "postgres", "@prisma/client", "sequelize", "knex", "typeorm", "drizzle-orm", "pg-promise"];
+interface Package { folder: string; deps: Record<string, string>; scripts: Record<string, string> }
+async function packageAt(folder: string): Promise<Package | null> {
+  try { const p = JSON.parse(await readFile(join(folder, "package.json"), "utf8")); return { folder, deps: { ...p.dependencies, ...p.devDependencies }, scripts: p.scripts ?? {} }; } catch { return null; }
+}
+
+/** The page of a project when another program than the API serves it. */
+async function detectPage(root: string, all: Package[], server: Package): Promise<PageServer | undefined> {
+  const isPage = (p: Package) => "vite" in p.deps || "react-scripts" in p.deps || (p !== server && "next" in p.deps);
+  const page = all.find((p) => p !== server && isPage(p)) ?? (isPage(server) ? server : undefined);
+  if (!page) return undefined;
+  if (!(await stat(join(page.folder, "node_modules")).catch(() => null))) throw new InitError(`The packages of the page are not installed. Run "npm install" in ${page.folder} first`);
+  const folder = posix(relative(root, page.folder)) || ".", urls = new Set<string>(), env: Record<string, string> = {};
+  const LOCAL = /https?:\/\/(?:localhost|127\.0\.0\.1):\d+/g;
+  const inPage = (f: string) => page !== server || /^(src|client|public)\/|^index\.html$/.test(posix(relative(page.folder, f)));
+  for (const f of await files(page.folder)) if (CODE.has(extname(f)) && inPage(f)) for (const m of (await readFile(f, "utf8")).matchAll(LOCAL)) urls.add(m[0]);
+  for (const name of [".env.example", ".env", ".env.development", ".env.local"]) {
+    const text = await readFile(join(page.folder, name), "utf8").catch(() => null);
+    if (text) for (const [k, v] of Object.entries(parseEnv(text))) if (v && /^(VITE_|REACT_APP_|NEXT_PUBLIC_|API)/.test(k) && new RegExp(LOCAL.source).test(v)) { urls.add(new RegExp(LOCAL.source).exec(v)![0]); env[k] = v.replace(LOCAL, "{api}"); }
+  }
+  const config = (await Promise.all(["vite.config.js", "vite.config.ts", "vite.config.mjs"].map((n) => readFile(join(page.folder, n), "utf8").catch(() => "")))).join("\n");
+  for (const m of config.matchAll(LOCAL)) urls.add(m[0]);
+  const strip = /["'](\/[\w/-]+)["']\s*:\s*\{[^}]*rewrite[^}]*replace\(\s*\/\^\\\/[\w\\/-]+\/\s*,\s*["']["']/.exec(config)?.[1];
+  const start = "vite" in page.deps ? ["npx", "vite", "--port", "{port}", "--strictPort", "--host", "127.0.0.1"] : "next" in page.deps ? ["npx", "next", "dev", "-p", "{port}"] : ["npx", "react-scripts", "start", "--port={port}"];
+  return { folder, start, api_urls: [...urls].sort(), ...(strip && { strip }), ...(Object.keys(env).length && { env }) };
+}
+
+/** Reads a project, also one whose server and page are in folders of their own. */
+export async function detect(root: string): Promise<Detection> {
+  if (!(await stat(root).catch(() => null))?.isDirectory()) throw new InitError(`The folder ${root} does not exist`);
+  const below = async (folder: string) => (await readdir(folder, { withFileTypes: true }).catch(() => [])).filter((d) => d.isDirectory() && !SKIP.has(d.name) && !d.name.startsWith(".")).map((d) => join(folder, d.name));
+  const folders = [root, ...await below(root), ...await below(join(root, "packages")), ...await below(join(root, "apps"))];
+  const all = (await Promise.all(folders.map(packageAt))).filter((p) => p !== null);
+  const server = all.find((p) => DATABASE.some((d) => d in p.deps));
+  const found = await detectServer(server?.folder ?? root), page = server && await detectPage(root, all, server);
+  const app_folder = server ? posix(relative(root, server.folder)) : "";
+  if (page && page.folder === (app_folder || ".") && found.start[0] !== "node") throw new InitError('The page and the API start with one command. Add a "start" script that runs only the API, such as "node server.js"');
+  return { ...found, folder: root, ...(app_folder && { app_folder, name: basename(root), setup_sql: found.setup_sql.map((f) => `${app_folder}/${f}`) }), ...(page && { page, notes: [...found.notes.filter((n) => !/two servers/.test(n)), `The page has its own server in ${page.folder === "." ? "the project folder" : page.folder}. Mtool starts it as well and connects it to the tested API${page.api_urls.length ? ` instead of ${page.api_urls.join(" and ")}` : ""}`] }) };
+}
+
+async function detectServer(folder: string): Promise<Detection> {
   if (!(await stat(folder).catch(() => null))?.isDirectory()) throw new InitError(`The folder ${folder} does not exist`);
   const read = (name: string) => readFile(join(folder, name), "utf8").catch(() => null);
   const packageText = await read("package.json");
@@ -80,7 +125,7 @@ export async function detect(folder: string): Promise<Detection> {
   const all = await files(folder);
   const code = await Promise.all(all.filter((f) => CODE.has(extname(f))).map(async (path) => ({ file: posix(relative(folder, path)), text: await readFile(path, "utf8") })));
 
-  if (!["pg", "postgres", "@prisma/client", "sequelize", "knex", "typeorm", "drizzle-orm", "pg-promise"].some((d) => d in deps)) {
+  if (!DATABASE.some((d) => d in deps)) {
     const other = Object.keys(deps).find((d) => /^(mysql2?|mongoose|mongodb|better-sqlite3|sqlite3)$/.test(d));
     throw new InitError(other ? `This project uses ${other}. Mtool can test PostgreSQL projects only` : "No PostgreSQL package was found in package.json");
   }
@@ -92,7 +137,8 @@ export async function detect(folder: string): Promise<Detection> {
   }
 
   const notes: string[] = [];
-  const script = ["start", "serve", "dev"].find((s) => scripts[s]);
+  // "vite" alone starts the page and not the server.
+  const script = ["start", "server", "serve", "start:server", "dev:server", "dev"].find((s) => scripts[s] && !/^\s*(npx\s+)?(vite|react-scripts)\b/.test(scripts[s]));
   const main = ["server.js", "index.js", "app.js", "src/server.js", "src/index.js", "src/app.js", "server/index.js"].find((f) => code.some((c) => c.file === f));
   const start = script ? direct(scripts[script]!) ?? ["npm", "run", script] : main ? ["node", main] : null;
   if (!start) throw new InitError("No start command was found. Add a \"start\" script to package.json");

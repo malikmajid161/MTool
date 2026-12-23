@@ -38,8 +38,9 @@ async function askCase(d: Dialog, form: PageForm, previous?: Record<string, Scal
 }
 
 const base = (found: Detection): Manifest => ({
-  name: found.name, app: { start: found.start, ready_path: "/", ...(Object.keys(found.env).length && { env: found.env }) },
+  name: found.name, app: { ...(found.app_folder && { folder: found.app_folder }), start: found.start, ready_path: "/", ...(Object.keys(found.env).length && { env: found.env }) },
   ...(found.setup_sql.length && { setup_sql: found.setup_sql }), ...(found.setup.length && { setup: found.setup }),
+  ...(found.page && { page: found.page }),
   builds: [{ id: "current", label: "Current code", env: {} }], source: ["."], cases: [], neutral: {}, known_cases: [], flow: [],
   browser: { outcome: "", fields: {} }, api: { method: "", path: "", fields: [] }, database: { sql: "", param: "" }, link_field: "", kinds: {}, stage_rules: [], primary_rule: "",
   timeouts: { step_ms: 10_000, database_wait_ms: 3000, settle_ms: 500, start_ms: 60_000 },
@@ -57,7 +58,8 @@ export async function initProject(folder: string, d: Dialog): Promise<string | n
   d.say(`\nProject: ${found.name}`);
   d.say("Mtool will run these commands of the project on this computer, with a temporary database that it deletes afterwards:");
   for (const f of found.setup_sql) d.say(`  SQL file ${f}`);
-  for (const c of [...found.setup, found.start]) d.say(`  ${c.join(" ")}`);
+  for (const c of [...found.setup, found.start]) d.say(`  ${c.join(" ")}${found.app_folder ? ` (in ${found.app_folder})` : ""}`);
+  if (found.page) d.say(`  ${found.page.start.join(" ")} (in ${found.page.folder})`);
   if (found.disabled.length) d.say(`These secrets are replaced for the test, so that nothing is paid, sent or published: ${found.disabled.join(", ")}`);
   for (const n of found.notes) d.say(`Note: ${n}`);
   if (!yes(await d.ask("Run them?", "no"))) return null;

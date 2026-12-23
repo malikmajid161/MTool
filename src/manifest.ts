@@ -18,10 +18,25 @@ export type Step =
 
 export interface Case { role: "working" | "failing"; label: string; inputs: Record<string, Scalar>; expected: Record<string, Scalar> }
 
+/** A page that has a server of its own, such as Vite. */
+export interface PageServer {
+  /** Folder inside the project, "." for the project itself. */
+  folder: string;
+  /** Command with {port}. */
+  start: string[];
+  /** Addresses of the API that are written in the page, such as http://localhost:5000. Mtool replaces them by its own. */
+  api_urls: string[];
+  /** Beginning of the path that the page's server removes before it asks the API. */
+  strip?: string;
+  /** Values may use {api} and {port}. */
+  env?: Record<string, string>;
+}
+
 export interface Manifest {
   name: string;
   /** env may use {port}, {database_url}, {db_host}, {db_port}, {db_user}, {db_password} and {db_name}. */
-  app: { start: string[]; ready_path: string; env?: Record<string, string> };
+  app: { start: string[]; ready_path: string; env?: Record<string, string>; /** Folder of the server inside the project. */ folder?: string };
+  page?: PageServer;
   /** Prepares the empty database once, before the app starts. SQL files first, then commands. */
   setup_sql?: string[];
   setup?: string[][];
@@ -98,6 +113,13 @@ export function parseManifest(text: string): Manifest {
   if (manifest.reset !== undefined && !texts(manifest.reset)) throw bad("reset", "must be a command, such as [\"node\", \"reset.js\"]");
   if (manifest.setup !== undefined && !(Array.isArray(manifest.setup) && manifest.setup.every(texts))) throw bad("setup", "must be a list of commands");
   if (manifest.setup_sql !== undefined && !(Array.isArray(manifest.setup_sql) && manifest.setup_sql.every((f) => typeof f === "string" && /\.sql$/i.test(f) && !outside(f)))) throw bad("setup_sql", "must list .sql files inside this project");
+  if (manifest.app.folder !== undefined && (typeof manifest.app.folder !== "string" || !manifest.app.folder || outside(manifest.app.folder))) throw bad("app.folder", "must be a folder inside this project");
+  if (manifest.page !== undefined) {
+    const { folder, start, api_urls } = manifest.page ?? {};
+    if (typeof folder !== "string" || !folder || outside(folder)) throw bad("page.folder", "must be a folder inside this project");
+    if (!texts(start) || !start.some((x) => x.includes("{port}")) ) throw bad("page.start", "must be a command with {port}");
+    if (!Array.isArray(api_urls) || api_urls.some((u) => typeof u !== "string" || !/^https?:\/\/[^/]+$/.test(u))) throw bad("page.api_urls", "must list addresses such as http://localhost:5000");
+  }
   for (const c of manifest.cases) c.expected ??= {};
   manifest.source ??= [];
   manifest.neutral ??= {};

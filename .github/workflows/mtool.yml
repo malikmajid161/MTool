@@ -30,6 +30,8 @@ jobs:
         working-directory: ui
         run: npm ci && npm run build && npm test
         shell: bash
+      - name: A React page with a server of its own
+        run: node --disable-warning=ExperimentalWarning --test tests/react.test.ts
       - name: Mtool uses its own interface
         run: npm run selftest
       - name: Every known bug is found at its own stage
