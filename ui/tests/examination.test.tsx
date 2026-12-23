@@ -52,6 +52,9 @@ it('shows the project agent first and separates browsing from read-only analysis
       ),
     );
   render(<Home />);
+  const browse = await screen.findByText('Browse');
+  expect(screen.queryByText('one')).toBeNull();
+  fireEvent.click(browse);
   fireEvent.click(await screen.findByText('one'));
   await waitFor(() =>
     expect(
@@ -159,4 +162,29 @@ it('streams real step text and switches to polling when the connection drops', a
   expect(await screen.findByText('Inspecting <src> files')).toBeVisible();
   act(() => stream.onerror?.());
   expect(screen.getByText('Checking for updates')).toBeVisible();
+});
+it('keeps recent projects compact and makes earlier runs available separately', async () => {
+  window.history.replaceState(null, '', '/');
+  const rows = [
+    { ...report, examination_id: 'latest', started_at: '2026-12-23T12:00:00Z' },
+    { ...report, examination_id: 'old', started_at: '2026-12-22T12:00:00Z' },
+    {
+      ...report,
+      folder: '/tmp/build',
+      project: 'scratch',
+      examination_id: 'tmp',
+      started_at: '2026-12-21T12:00:00Z',
+    },
+  ];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) =>
+    Response.json(path === '/api/examinations' ? rows : []),
+  );
+  render(<Home />);
+  await screen.findByText('one');
+  expect(screen.getAllByText('one')).toHaveLength(1);
+  expect(screen.queryByText('Read source')).toBeNull();
+  expect(screen.queryByText('scratch')).toBeNull();
+  fireEvent.click(screen.getByText('All reports'));
+  expect(screen.getByText('scratch')).toBeVisible();
+  expect(screen.getAllByText('one')).toHaveLength(2);
 });
