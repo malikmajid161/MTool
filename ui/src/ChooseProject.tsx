@@ -143,7 +143,7 @@ export function ChooseProject() {
     return () => window.removeEventListener('popstate', pop);
   }, []);
   useEffect(() => {
-    if(id)return;
+    if (id) return;
     const controller = new AbortController();
     request<ExaminationListItem[]>(exams, { signal: controller.signal })
       .then((rows) => {
@@ -169,19 +169,13 @@ export function ChooseProject() {
       signal: controller.signal,
     })
       .then((list) => {
-        const seen = new Set<string>();
+        if (!Array.isArray(list)) throw Error();
         setSaved(
-          list
-            .filter((r) => {
-              if (
-                !/^(?:[A-Za-z]:[\\/]|\/)/.test(r.project) ||
-                seen.has(r.project)
-              )
-                return false;
-              seen.add(r.project);
-              return true;
-            })
-            .slice(0, 6),
+          list.filter(
+            (r) =>
+              typeof r.project === 'string' &&
+              /^(?:[A-Za-z]:[\\/]|\/)/.test(r.project),
+          ),
         );
       })
       .catch(() => {
@@ -189,6 +183,46 @@ export function ChooseProject() {
       });
     return () => controller.abort();
   }, []);
+  const [all, setAll] = useState(false);
+  const [page, setPage] = useState(0);
+  const rows = [
+    ...(history ?? []).map((r) => ({
+      id: r.examination_id,
+      folder: r.folder,
+      name: r.project,
+      date: r.started_at,
+      state: r.verdict || r.status,
+      kind: 'examination',
+      status: r.status,
+    })),
+    ...saved.map((r) => ({
+      id: r.review_id,
+      folder: r.project,
+      name: r.project.split(/[\\/]/).pop(),
+      date: r.started_at,
+      state: r.verdict || r.status,
+      kind: 'review',
+      status: r.status,
+    })),
+  ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const seen = new Set<string>();
+  const latest = rows
+    .filter((r) => {
+      if (
+        !r.folder ||
+        seen.has(r.folder) ||
+        r.status === 'error' ||
+        r.status === 'stopped' ||
+        /^(?:\/tmp\/|[a-z]:[\\/]users[\\/][^\\/]+[\\/]appdata[\\/]local[\\/]temp[\\/])/i.test(
+          r.folder,
+        )
+      )
+        return false;
+      seen.add(r.folder);
+      return true;
+    })
+    .slice(0, 3);
+  const visible = all ? rows.slice(page * 5, page * 5 + 5) : latest;
   if (reviewId) return <SavedReview id={reviewId} />;
   if (id)
     return (
@@ -202,7 +236,10 @@ export function ChooseProject() {
   return (
     <div className="project-hub">
       <header>
-        <h1>Projects</h1><a className="tools-link" href="?tools">Open toolbox →</a>
+        <h1>Projects</h1>
+        <a className="tools-link" href="?tools">
+          Open toolbox →
+        </a>
       </header>
       <div className="hub-layout">
         <section className="hub-main">
@@ -231,10 +268,7 @@ export function ChooseProject() {
           {tab === 'Analyze' && (
             <div className="hub-content">
               <h2>Analyze a folder</h2>
-              <p>
-                Select a project to review its source. You decide when to run
-                its tests.
-              </p>
+              <p>Review source files without running the app.</p>
               <ProjectSetup
                 key="analyze"
                 onLock={setLocked}
@@ -253,51 +287,65 @@ export function ChooseProject() {
           ) : null}
         </section>
         <aside>
-          <h2>Recent reports</h2>
-          {history?.slice(0, 6).map((r) => (
+          <div className="recent-heading">
+            <h2>{all ? 'Report history' : 'Recent reports'}</h2>
+            {rows.length > latest.length && (
+              <button
+                onClick={() => {
+                  setAll(!all);
+                  setPage(0);
+                }}
+              >
+                {all ? 'Recent' : 'All reports'}
+              </button>
+            )}
+          </div>
+          {visible.map((r) => (
             <button
-              key={r.examination_id}
-              className="review-row"
+              key={r.kind + r.id}
+              className="compact-report"
+              title={r.folder}
               disabled={locked}
-              onClick={() => open(r.examination_id)}
+              onClick={() =>
+                r.kind === 'examination'
+                  ? open(r.id)
+                  : location.assign('?review=' + encodeURIComponent(r.id))
+              }
             >
-              <strong title={r.folder}>{r.project}</strong>
-              <span>{r.summary}</span>
+              <strong>{r.name}</strong>
+              <span aria-hidden="true">↗</span>
               <small>
-                {r.status} · {new Date(r.started_at).toLocaleString()}
+                {r.state.replaceAll('_', ' ')} ·{' '}
+                {new Date(r.date).toLocaleString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
               </small>
             </button>
           ))}
-          {saved
-            .filter(
-              (r) => !history?.some((entry) => entry.folder === r.project),
-            )
-            .map((r) => (
-              <button
-                className="review-row"
-                disabled={locked}
-                key={r.review_id}
-                onClick={() => {
-                  location.assign('?review=' + encodeURIComponent(r.review_id));
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                <strong>{r.project.split(/[\\/]/).pop()}</strong>
-                <span>{r.project}</span>
-                <small>{new Date(r.started_at).toLocaleString()}</small>
+          {!visible.length && (
+            <p>{error ? 'Reports unavailable.' : 'No recent projects.'}</p>
+          )}
+          {all && rows.length > 5 && (
+            <div className="compact-pager">
+              <button disabled={!page} onClick={() => setPage(page - 1)}>
+                Previous
               </button>
-            ))}
-          {!history?.length && !saved.length && (
-            <p>
-              {error
-                ? 'The review service is unavailable.'
-                : 'No local folder reviews yet.'}
-            </p>
+              <small>
+                {page + 1} / {Math.ceil(rows.length / 5)}
+              </small>
+              <button
+                disabled={(page + 1) * 5 >= rows.length}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </button>
+            </div>
           )}
           <div className="hub-site">
-            <h2>App already running?</h2>
-            <p>Check pages, links and user flows.</p>
-            <a href="?site">Check a website →</a>
+            <a href="?activity">What can Mtool check? →</a>
           </div>
         </aside>
       </div>

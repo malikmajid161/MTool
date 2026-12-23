@@ -32,6 +32,12 @@ export function ProjectSetup({
   });
   const [list, setList] = useState<FolderList>();
   const [recent, setRecent] = useState<KnownProject[]>([]);
+  const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState('');
+  const folders =
+    list?.folders.filter((f) =>
+      f.name.toLowerCase().includes(filter.trim().toLowerCase()),
+    ) ?? [];
   const [path, setPath] = useState('');
   const [info, setInfo] = useState<ProjectInspection>();
   const [setup, setSetup] = useState<Setup>();
@@ -64,12 +70,14 @@ export function ProjectSetup({
       )
     )
       throw Error('Cannot read the folder list.');
+    setPage(0);
+    setFilter('');
     setList(data);
     setPath(onFolder && !folder ? '' : data.path);
   }
   useEffect(() => {
     alive.current = true;
-    void run(() => browse());
+    if (!onFolder) void run(() => browse());
     void request<KnownProject[]>('/api/projects')
       .then((items) =>
         setRecent(items.filter((item) => item.name !== 'Demo shop')),
@@ -161,9 +169,12 @@ export function ProjectSetup({
                 Project folder
                 <input
                   required
-                  placeholder="Enter a project path or browse below"
+                  placeholder="Paste a folder path"
                   value={path}
-                  onChange={(e) => setPath(e.target.value)}
+                  onChange={(e) => {
+                    setPath(e.target.value);
+                    setList(undefined);
+                  }}
                 />
               </label>
               <button className="primary" disabled={!path.trim()}>
@@ -171,9 +182,12 @@ export function ProjectSetup({
               </button>
               <button
                 type="button"
-                onClick={() => run(() => browse(path.trim()))}
+                aria-expanded={!!list}
+                onClick={() =>
+                  list ? setList(undefined) : run(() => browse(path.trim()))
+                }
               >
-                Browse
+                {list ? 'Close browser' : 'Browse'}
               </button>
             </form>
             {recent.length > 0 && (
@@ -204,8 +218,20 @@ export function ProjectSetup({
                     </button>
                   )}
                 </div>
+                {list.folders.length > 5 && (
+                  <input
+                    type="search"
+                    aria-label="Filter folders"
+                    placeholder="Find a folder"
+                    value={filter}
+                    onChange={(e) => {
+                      setFilter(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                )}
                 <div className="setup-folders">
-                  {list.folders.map((f) => (
+                  {folders.slice(page * 5, page * 5 + 5).map((f) => (
                     <div key={f.path}>
                       <button
                         className="folder-entry"
@@ -244,6 +270,26 @@ export function ProjectSetup({
                     </div>
                   ))}
                 </div>
+                {!folders.length && <p>No folders found.</p>}
+                {folders.length > 5 && (
+                  <div className="compact-pager">
+                    <button
+                      disabled={page === 0}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      Previous
+                    </button>
+                    <small aria-live="polite">
+                      {page + 1} / {Math.ceil(folders.length / 5)}
+                    </small>
+                    <button
+                      disabled={(page + 1) * 5 >= folders.length}
+                      onClick={() => setPage(page + 1)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </>

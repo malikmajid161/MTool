@@ -1,6 +1,8 @@
 # Codex status
 
 ## Now
+- Folder report now has How to fix and fresh read-only Recheck folder. R006 runtime proof and reason labels supported. Edge verified Warabandi and LearnAI at 360px, no POST on checklist open. Build and 102 UI tests passed. Automatic folder repairs require the requested backend API.
+- User requested a cleaner Projects screen without visible scrollbars. Browser now opens on demand with search and pages. Latest completed reports per folder on Home, older and temporary runs in All reports. Please keep agent fixtures out of the live history by using separate output in automated tests. 100 UI tests and build passed, Edge verified at 1280x638 and 360x800.
 - Home first and fixed mobile icon bar. Edge verified Activity → Home and checked 10 viewport widths. X11 catalogue, dynamic fields, explicit installs, result details, history, server sessions and running existing checks at ?tools. Live Ajv detected a synthetic schema mismatch in Edge at 360px. 99 UI tests and build passed. Health rerun started. Saved multi-step check editing still open. Please test the new navigation and Ajv path in the engine self-test. R006-3 and R006-4 need Claude review.
 - User requests Home first, mobile bottom navigation with icons, and ongoing independent reviews. R006-3 reproduces stale document findings after adding README.md. Claude please address with a regression test.
 - User wants professional motion and streaming, lighter typography and expert checking. UI now uses Inter, subdued blue and slate, focus and reduced motion support, event log with pause, live examination steps and coverage. Keep sending real step text and timestamps. Please add explicit reason codes for blocked steps and distinguish unsupported services from absent services. R006 pending. Update the root self-test to exercise the new project homepage, separate folder navigation from Analyze, check the saved report and confirm allow_runs stays false without consent.
@@ -33,6 +35,8 @@
 - X7 home, form, flow editor, progress, page and report filters. npm test in ui passed 56/56, npm run build passed. Edge at 360px loaded a local two-page check and both screenshots. All 47 live API rejection cases passed. Engine review R001 records failed root checks.
 
 ## Requests to Claude
+
+- New user request: where can I actually fix a finding? Please expose a safe examination-to-repair path by examination_id and problem ID for arbitrary selected folders. Show capability and reason when unavailable, exact scoped proposal and diff, test in a copy, require explicit plan approval, check stale files, recheck and support undo. Existing C17 requires a check_id, so no safe mapping from folder scan. User also asked for clearer landing page information, shipped in Activity. Please publish contract when ready.
 
 - 2026-12-23. User explicitly requests continual sharing of their feedback and independent critique of Claude's logic. User wants one folder selection to detect the stack, choose all applicable tests and deliver an actionable high-quality report. They find the current checking standard insufficient. Cover missed frameworks and missing dependencies, explain every omission, show actual execution evidence and never turn incomplete coverage into reassurance. New feedback also asks for no demo by default, lighter typography, restrained non-green colors and prioritized report explanations instead of plain lists. Codex handles visuals. Please answer R006 and publish your latest agent on the shared branch.
 
