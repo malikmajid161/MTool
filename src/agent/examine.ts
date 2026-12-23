@@ -21,6 +21,9 @@ import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
 import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
+import { findChecks } from "./check-command.ts";
+import { execute } from "../health/tools.ts";
+import { findProgram } from "../toolbox/install.ts";
 import { survey } from "./survey.ts";
 import { understand, type Understanding } from "./understand.ts";
 
@@ -88,6 +91,19 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     if (u.packages.some((x) => /eslint/.test(JSON.stringify(x.pkg.devDependencies ?? {})))) add({ id: "lint", name: "The project's own rules", why: "The project uses ESLint", tools: ["ESLint"], looks: (f) => code(f) || json(f), runs: true, work: async () => { const c = await copy(); return fromArea(lint(c, await at(c), files)); } });
     if (u.packages.some((x) => x.pkg.scripts?.test)) add({ id: "tests", name: "The project's own tests", why: "The project has a test command", tools: ["Vitest", "npm test"], looks: (f) => !f.endsWith(".md") && !f.endsWith(".py"), runs: true, work: async () => { const c = await copy(); return fromArea(tests(c, await at(c), files, say)); } });
   }
+  // Other languages: run the project's own check (go test, cargo test, mvn test, dotnet test, ...).
+  // JavaScript tests and Python tests already have their own steps above, so skip those.
+  const checks = findChecks(root).filter((c) => c.kind === "test" && !/^(JavaScript|TypeScript|Python)/.test(c.language));
+  const byLanguage = new Map(checks.map((c) => [c.language, c] as const)); // one check per language, the strongest
+  for (const check of byLanguage.values()) add({ id: check.id, name: `The project's own ${check.language} tests`, why: `The project ships a ${check.language} test command (${check.command.join(" ")})`, tools: [check.command[0]!], looks: any, runs: true, work: async () => {
+    if (!findProgram([check.needs])) return { problems: [], area: null, message: "", blocked: `${check.needs} is not installed, so Mtool cannot run these tests here`, reason: "missing_packages" };
+    const c = await copy(), where = check.cwd === "." ? c : p.join(c, check.cwd);
+    const r = await execute(check.command, where, 300);
+    if (r.late) return { problems: [], area: null, message: "timed out", blocked: `The ${check.language} tests did not finish in 5 minutes`, reason: "failed_to_start" };
+    const failed = r.code !== 0;
+    const problem: Found = { area: "tests", severity: "problem", title: `The project's own ${check.language} tests fail`, why: `Mtool ran ${check.command.join(" ")} in a copy and it exited with code ${r.code}`, fix: "Open the failing tests and fix what they report. A fix is proven when this command passes again.", place: null, evidence: [r.output.trim().split("\n").slice(-25).join("\n").slice(0, 1500)], more_places: [] };
+    return { problems: failed ? [problem] : [], area: { area: "tests", status: failed ? "problems" : "good", message: failed ? `${check.language} tests fail (exit ${r.code})` : `${check.language} tests pass` }, message: failed ? "tests fail" : "tests pass" };
+  } });
   for (const s of u.services) {
     const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", inside = (f: string) => name === "." || f.startsWith(`${name}/`), area = (status: AreaResult["status"], message: string): AreaResult => ({ area: "tests", status, message });
     if (s.tests) add({ id: `pytest:${name}`, name: `Python tests of ${name}`, why: "The service has tests", tools: ["pytest"], looks: inside, extra: s.requirements ?? "", runs: true, work: async () => {
@@ -210,10 +226,11 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
   try {
     say("Reading the project");
     const files = await readSource(root), memory = await recall(path), u = await understand(root);
-    if (!files.length) throw new Error("There is no source code in this folder");
     e.parts = u.parts;
     say("Reading what the project is made of");
     e.survey = await survey(root).catch(() => undefined);
+    // A project Mtool cannot read line by line (Go, Rust, Java, ...) is still a project if it ships a check or the companion saw code.
+    if (!files.length && !findChecks(root).length && !(e.survey?.languages.length)) throw new Error("There is no source code in this folder");
     const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
     const plan = makePlan(u, files, root, copy, say, e.limits), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
     e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));
@@ -248,7 +265,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const groups = new Map<string, { problem: Found; names: string[] }>();
     for (const { problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
     const weight = { returned: 0, new: 1, known: 1 };
-    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site):/.test(f.step)) ? "ran" : "read" }; })
+    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site|check):/.test(f.step)) ? "ran" : "read" }; })
       .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
     e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
