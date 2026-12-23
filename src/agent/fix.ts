@@ -1,0 +1,103 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Examination } from "../../contracts/examination.ts";
+import { applyChange } from "../investigate/code.ts";
+import { workingCopy } from "./run-parts.ts";
+import { runOneStep } from "./examine.ts";
+import { realFolder } from "../project.ts";
+import { RequestError } from "../errors.ts";
+import { newId } from "../store.ts";
+
+const sha = (t: string) => createHash("sha256").update(t).digest("hex").slice(0, 16);
+
+export interface FixChange { step_id: string; problem_id: string; file: string; before: string; after: string }
+export interface FixPlan {
+  fix_id: string;
+  file: string;
+  /** The problem this change should remove. */
+  problem_id: string;
+  step_id: string;
+  /** false: the change did not remove the problem, or it broke the step. Do not apply it. */
+  verified: boolean;
+  /** Problems of the step before and after the change, in a copy. */
+  before: number;
+  after: number;
+  /** New problems that the change caused, if any. */
+  caused: string[];
+  plan_id: string;
+  sha_before: string;
+  message: string;
+}
+export interface AppliedFix { status: "applied" | "rolled_back" | "failed" | "undone"; file: string; message: string; finished_at: string }
+
+async function changedText(root: string, e: Examination, change: FixChange): Promise<{ original: string; changed: string }> {
+  const problem = e.problems.find((p) => p.id === change.problem_id);
+  if (!problem) throw new RequestError(404, "no_problem", "That problem is not in this examination");
+  if (!e.steps.some((s) => s.id === change.step_id)) throw new RequestError(404, "no_step", "That step is not in this examination");
+  // applyChange checks the file is a real source file inside the folder, and refuses secrets.
+  const original = await readFile(join(root, change.file), "utf8").catch(() => { throw new RequestError(404, "no_file", `${change.file} is not in the project`); });
+  const changed = await applyChange(root, ["."], change).catch((err: Error) => { throw new RequestError(400, "bad_change", err.message); });
+  return { original, changed };
+}
+
+/** Proves a fix in a copy: applies it, runs the step that found the problem, and checks the problem is gone and nothing new broke. Changes nothing in the real folder. */
+export async function verifyFix(e: Examination, change: FixChange, output: string): Promise<FixPlan> {
+  const root = realFolder(e.folder), { original, changed } = await changedText(root, e, change);
+  const problem = e.problems.find((p) => p.id === change.problem_id)!;
+  const copy = await workingCopy(root);
+  try {
+    const before = await runOneStep(copy.root, change.step_id, true);
+    if (before.blocked) throw new RequestError(409, "cannot_test", `The step cannot run, so the fix cannot be proven: ${before.blocked}`);
+    await writeFile(join(copy.root, change.file), changed);
+    const after = await runOneStep(copy.root, change.step_id, true, copy.root);
+    if (after.blocked) throw new RequestError(409, "cannot_test", `After the change the step cannot run: ${after.blocked}`);
+    const gone = !after.problems.some((p) => p.title === problem.title);
+    const caused = after.problems.filter((p) => !before.problems.some((b) => b.title === p.title)).map((p) => p.title);
+    const verified = gone && caused.length === 0;
+    const plan: FixPlan = {
+      fix_id: newId(), file: change.file, problem_id: change.problem_id, step_id: change.step_id, verified,
+      before: before.problems.length, after: after.problems.length, caused, plan_id: sha(`${change.file}|${original}|${changed}`), sha_before: sha(original),
+      message: verified ? `The change removes "${problem.title}" and breaks nothing else in this step. ${before.problems.length} problems became ${after.problems.length}.`
+        : !gone ? `The change does not remove "${problem.title}". Do not apply it.`
+        : `The change removes the problem but causes ${caused.length} new one(s): ${caused.slice(0, 3).join("; ")}. Do not apply it.`,
+    };
+    await mkdir(join(output, e.examination_id), { recursive: true });
+    await writeFile(join(output, e.examination_id, `${plan.fix_id}.json`), JSON.stringify({ plan, change, changed }, null, 2));
+    return plan;
+  } finally { await copy.remove(); }
+}
+
+/** Applies a proven fix to the real folder, runs the step there, and puts the original back if the problem is not gone. */
+export async function applyFix(e: Examination, fixId: string, planId: string, output: string): Promise<AppliedFix> {
+  const root = realFolder(e.folder), saved = await readFile(join(output, e.examination_id, `${fixId}.json`), "utf8").catch(() => { throw new RequestError(404, "no_fix", "That fix was not prepared"); });
+  const { plan, change, changed } = JSON.parse(saved) as { plan: FixPlan; change: FixChange; changed: string };
+  if (!plan.verified) throw new RequestError(400, "not_verified", "This change was not proven. Prepare a change that passes first.");
+  if (planId !== plan.plan_id) throw new RequestError(400, "not_approved", "The approval does not match this plan. Read the plan again.");
+  const now = await readFile(join(root, change.file), "utf8").catch(() => null);
+  if (now === null || sha(now) !== plan.sha_before) throw new RequestError(409, "file_changed", `${change.file} changed since the plan was made. Prepare it again.`);
+  const problem = e.problems.find((p) => p.id === change.problem_id);
+  const backup = join(output, e.examination_id, `${fixId}.original`);
+  await writeFile(backup, now);
+  await writeFile(join(root, change.file), changed);
+  const after = await runOneStep(root, change.step_id, true);
+  const finished_at = new Date().toISOString();
+  if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) {
+    return { status: "applied", file: change.file, message: `The fix is in ${change.file}. The step ran again and the problem is gone.`, finished_at };
+  }
+  // Put the original back, but only if the file is still the one Mtool wrote.
+  const nowAfter = await readFile(join(root, change.file), "utf8").catch(() => null);
+  if (nowAfter === changed) { await writeFile(join(root, change.file), now); return { status: "rolled_back", file: change.file, message: after.blocked ? `The step could not run, so the original ${change.file} is back: ${after.blocked}` : `The problem was still there, so the original ${change.file} is back.`, finished_at }; }
+  return { status: "failed", file: change.file, message: `${change.file} was edited by something else, so Mtool left it alone. The original is saved as ${fixId}.original.`, finished_at };
+}
+
+/** Puts the original file back after an applied fix, unless it was edited since. */
+export async function undoFix(e: Examination, fixId: string, output: string): Promise<AppliedFix> {
+  const root = realFolder(e.folder), base = join(output, e.examination_id, `${fixId}.json`), saved = await readFile(base, "utf8").catch(() => { throw new RequestError(404, "no_fix", "That fix was not prepared"); });
+  const { change, changed } = JSON.parse(saved) as { change: FixChange; changed: string };
+  const original = await readFile(join(output, e.examination_id, `${fixId}.original`), "utf8").catch(() => { throw new RequestError(409, "not_applied", "This fix is not applied"); });
+  const now = await readFile(join(root, change.file), "utf8").catch(() => null);
+  if (now !== changed) throw new RequestError(409, "file_changed", `${change.file} was edited after the fix, so Mtool did not touch it.`);
+  await writeFile(join(root, change.file), original);
+  return { status: "undone", file: change.file, message: `The original ${change.file} is back.`, finished_at: new Date().toISOString() };
+}

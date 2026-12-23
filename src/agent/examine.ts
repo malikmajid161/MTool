@@ -176,6 +176,23 @@ export function findRisks(problems: ExaminedProblem[], files: SourceFile[], chan
 }
 
 /** Looks at a whole project. Never throws and never changes the project. */
+/** Runs one step of the plan against a folder, for the fix engine. Returns the problems of that step alone. */
+export async function runOneStep(folder: string, stepId: string, runs: boolean, baseCopy?: string): Promise<{ found: boolean; blocked: string | null; problems: Found[] }> {
+  const root = realFolder(folder), files = await readSource(root), u = await understand(root), limits: string[] = [];
+  let made: Awaited<ReturnType<typeof workingCopy>> | undefined;
+  const copy = async () => { if (baseCopy) return baseCopy; made ??= await workingCopy(root); return made.root; };
+  try {
+    const step = makePlan(u, files, root, copy, () => {}, limits).find((x) => x.id === stepId);
+    if (!step) return { found: false, blocked: "This step no longer exists", problems: [] };
+    if (step.runs && !runs) return { found: false, blocked: "This step needs permission to run code", problems: [] };
+    let result: Result;
+    try { result = await step.work(); } catch (error) { return { found: false, blocked: (error as Error).message, problems: [] }; }
+    if (result.blocked) return { found: false, blocked: result.blocked, problems: [] };
+    const joined = joinCauses(result.problems.map((problem) => ({ step: stepId, problem })), root, files, u.packages.map((x) => x.name).filter(Boolean));
+    return { found: true, blocked: null, problems: joined.map((j) => j.problem) };
+  } finally { if (made && !baseCopy) await made.remove(); }
+}
+
 export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { fresh?: boolean; memory?: string; signal?: AbortSignal } = {}): Promise<Examination> {
   const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? memoryPath(root), now = new Date().toISOString();
   let copied: Promise<Awaited<ReturnType<typeof workingCopy>>> | undefined;

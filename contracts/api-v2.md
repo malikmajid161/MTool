@@ -66,6 +66,9 @@ Types: `contracts/examination.ts`. Examples with real data: `contracts/examples/
 | `GET /api/examinations` | none | `200 ExaminationListItem[]` | |
 | `GET /api/examinations/:id` | none | `200 Examination`, also while it runs | `404 not_found` |
 | `GET /api/examinations/:id/events` | none | event stream of `ExaminationEvent`. Reload the examination at each event | `404 not_found` |
+| `POST /api/examinations/:id/fixes` | `{"step_id","problem_id","file","before","after"}` | `200 FixPlan`. Proves the change in a copy; the folder is untouched | `400 bad_change`, `404`, `409 cannot_test`, `409 busy` |
+| `POST /api/examinations/:id/fixes/:fid/apply` | `{"plan_id":"..."}` | `200 AppliedFix`. Applies to the folder, retests, rolls back if the problem stays | `400 not_verified`, `400 not_approved`, `409 file_changed` |
+| `POST /api/examinations/:id/fixes/:fid/undo` | `{}` | `200 AppliedFix` | `409 not_applied`, `409 file_changed` |
 | `POST /api/examinations/:id/stop` | `{}` | `200 {}`. The step that runs now is finished first | `409 not_running` |
 
 - Any folder works. It does not have to be the active project, and it needs no manifest and no PostgreSQL.
@@ -75,6 +78,7 @@ Types: `contracts/examination.ts`. Examples with real data: `contracts/examples/
 - `fixed` is the reward for the user. Show it at the top when it is not empty.
 - `risks` shows files where several signs meet.
 - Never write that a project is free of mistakes. Show `limits`.
+- A fixable problem has a `place`. Offer "Prepare a fix" → show the returned `FixPlan` (its `before`/`after` count and `caused`), and only if `verified` show an "Apply" button that sends `plan_id`. Never apply without the user pressing it. `FixPlan` and `AppliedFix` are in `src/agent/fix.ts`.
 
 ## Toolbox
 

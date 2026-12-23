@@ -91,3 +91,29 @@ test("a Flask project without requirements.txt is recognised, and every omission
   const ran = await examine(newExamination(w, true), out, () => {}, { memory: join(root, "m3.json") });
   assert.equal(step(ran, "start:.").reason, "missing_packages"); assert.match(step(ran, "start:.").message, /does not say which Python packages/); assert.equal(step(ran, "site:web").status, "done"); assert.ok(ran.problems.some((p) => p.area === "interface" && p.place?.file === "web/index.html"));
 });
+
+test("a proven fix is applied safely to the folder and retested, and undo restores it", { timeout: 90_000 }, async () => {
+  const shop2 = join(root, "fixme"); await mkdir(join(shop2, "src"), { recursive: true }); await mkdir(join(shop2, "tests"), { recursive: true });
+  await writeFile(join(shop2, "package.json"), JSON.stringify({ name: "fixme", type: "module", scripts: { test: "node --test --test-reporter=tap tests/*.test.js" } }));
+  await writeFile(join(shop2, "package-lock.json"), '{"lockfileVersion":3,"packages":{}}');
+  await writeFile(join(shop2, "src", "sum.js"), "export const sum = (a, b) => a - b;\n");
+  await writeFile(join(shop2, "tests", "sum.test.js"), 'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { sum } from "../src/sum.js";\ntest("adds", () => assert.equal(sum(1, 1), 2));\n');
+  const mem = join(root, "mfix.json");
+  const e = await examine(newExamination(shop2, true), out, () => {}, { memory: mem });
+  const bug = e.problems.find((p) => p.title === "Test fails: adds")!; assert.ok(bug, "the bug is found");
+  const { verifyFix, applyFix } = await import("../src/agent/fix.ts");
+  // A change that does not fix it is refused.
+  const bad = await verifyFix(e, { step_id: "tests", problem_id: bug.id, file: "src/sum.js", before: "a - b", after: "a - b + 0" }, out);
+  assert.equal(bad.verified, false);
+  // The real fix verifies, applies and sticks.
+  const plan = await verifyFix(e, { step_id: "tests", problem_id: bug.id, file: "src/sum.js", before: "a - b", after: "a + b" }, out);
+  assert.equal(plan.verified, true, plan.message); assert.equal(plan.caused.length, 0);
+  assert.equal((await readFile(join(shop2, "src", "sum.js"), "utf8")).includes("a - b"), true, "verify does not touch the folder");
+  await assert.rejects(applyFix(e, plan.fix_id, "wrong", out), /match|approv/i, "a wrong approval is refused");
+  const applied = await applyFix(e, plan.fix_id, plan.plan_id, out);
+  assert.equal(applied.status, "applied", applied.message);
+  assert.equal((await readFile(join(shop2, "src", "sum.js"), "utf8")).trim(), "export const sum = (a, b) => a + b;");
+  const { undoFix } = await import("../src/agent/fix.ts");
+  const undone = await undoFix(e, plan.fix_id, out); assert.equal(undone.status, "undone");
+  assert.equal((await readFile(join(shop2, "src", "sum.js"), "utf8")).includes("a - b"), true, "undo restores the original");
+});

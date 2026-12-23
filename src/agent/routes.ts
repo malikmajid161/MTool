@@ -6,6 +6,7 @@ import { RequestError } from "../errors.ts";
 import type { Jobs } from "../jobs.ts";
 import { Store } from "../store.ts";
 import { examine, newExamination } from "./examine.ts";
+import { applyFix, undoFix, verifyFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
 interface Tools { json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
@@ -30,6 +31,20 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
       "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
+      "POST examinations/:id/fixes": async (req, res, [id]) => {
+        const e = await load(id!), { step_id, problem_id, file, before, after } = await readBody(req);
+        for (const [k, v] of Object.entries({ step_id, problem_id, file, before, after })) if (typeof v !== "string" || !v) throw new RequestError(400, "bad_change", `${k} is missing`);
+        jobs.assertFree();
+        const plan = await jobs.run("examination", id!, () => verifyFix(e, { step_id, problem_id, file, before, after } as never, output));
+        json(res, 200, plan);
+      },
+      "POST examinations/:id/fixes/:fid/apply": async (req, res, [id, fid]) => {
+        const e = await load(id!), { plan_id } = await readBody(req);
+        if (typeof plan_id !== "string") throw new RequestError(400, "not_approved", "Send the plan_id of the prepared fix");
+        jobs.assertFree();
+        json(res, 200, await jobs.run("examination", id!, () => applyFix(e, fid!, plan_id, output)));
+      },
+      "POST examinations/:id/fixes/:fid/undo": async (req, res, [id, fid]) => { const e = await load(id!); await readBody(req); json(res, 200, await undoFix(e, fid!, output)); },
       "POST examinations/:id/stop": async (req, res, [id]) => { await readBody(req); await load(id!); const s = stops.get(id!); if (!s) throw new RequestError(409, "not_running", "This examination is not running"); s.abort(); json(res, 200, {}); },
     },
   };
