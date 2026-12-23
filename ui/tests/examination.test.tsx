@@ -261,3 +261,34 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
     plan_id: 'plan1',
   });
 });
+it('blocks another approval after a stale plan and offers a fresh scan', async () => {
+  const repair = {
+    plan_id: 'plan1',
+    diff: '+ # one',
+    retest: 'Run document checks',
+    verified: true,
+  };
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (_, init) =>
+      init?.method === 'POST'
+        ? Response.json(
+            { error: { code: 'file_changed', message: 'Project changed' } },
+            { status: 409 },
+          )
+        : Response.json({
+            ...report,
+            problems: [{ ...report.problems[0], repair }],
+          }),
+    );
+  const open = vi.fn();
+  render(<ExaminationReport id="scan1" open={open} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
+  expect(screen.queryByText(/move downloaded files/i)).toBeNull();
+  fireEvent.click(screen.getByText('Approve and fix'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Project changed');
+  expect(screen.queryByText('Approve and fix')).toBeNull();
+  expect(screen.getByText('Recheck folder')).toBeEnabled();
+  expect(open).not.toHaveBeenCalled();
+  expect(api).toHaveBeenCalledTimes(2);
+});

@@ -1,4 +1,4 @@
-import { FileHelp, planFor } from './FileHelp';
+import { FolderFixes } from './FolderFixes';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
@@ -160,7 +160,6 @@ export function ExaminationReport({
     const panel = log.current;
     if (panel && follow) panel.scrollTop = panel.scrollHeight;
   }, [updates, follow]);
-  const [guide, showGuide] = useState(false);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [fresh, setFresh] = useState(false);
@@ -168,7 +167,6 @@ export function ExaminationReport({
     setUpdates([]);
     setPolling(false);
     setFollow(true);
-    showGuide(false);
     setFresh(false);
     setStopping(false);
     setIssue('');
@@ -345,124 +343,14 @@ export function ExaminationReport({
         </section>
       )}
       {!running && data.problems.length > 0 && (
-        <div className="fix-guide">
-          <button
-            className="primary"
-            aria-expanded={guide}
-            aria-controls="fix-checklist"
-            onClick={() => showGuide(!guide)}
-          >
-            Review fixes
-          </button>
-          <section
-            id="fix-checklist"
-            aria-label="Fix checklist"
-            hidden={!guide}
-          >
-            <h2>Review fixes</h2>
-            <code>{data.folder}</code>
-            <p>
-              Only tested plans can be applied here. For manual fixes, edit the
-              examples and move downloaded files into this folder. Check for
-              existing files first. Recheck the folder after saving to run a
-              fresh source review.
-            </p>
-            <ol>
-              {data.problems.map((item) => (
-                <li key={id + item.id}>
-                  <strong>{item.title}</strong>
-                  {item.place && (
-                    <code>
-                      {item.place.file}:{item.place.line} ·{' '}
-                      {item.place.certainty}
-                    </code>
-                  )}
-                  <p>{item.why}</p>
-                  {(() => {
-                    const plan = planFor(item);
-                    if (!plan || data.status !== 'finished')
-                      return (
-                        <>
-                          <b>Manual fix</b>
-                          <FileHelp project={data.project} item={item} />
-                        </>
-                      );
-                    return (
-                      <>
-                        <pre dir="ltr">{plan.diff}</pre>
-                        <p>
-                          After applying this change, Mtool will retest the
-                          project. {plan.retest}
-                        </p>
-                        <button
-                          className="primary"
-                          disabled={pending}
-                          onClick={() =>
-                            action(async () => {
-                              const result = await request<{
-                                examination_id: string;
-                              }>(
-                                exams +
-                                  '/' +
-                                  encodeURIComponent(id) +
-                                  '/problems/' +
-                                  item.id +
-                                  '/apply',
-                                {
-                                  method: 'POST',
-                                  headers: {
-                                    'Content-Type': 'application/json',
-                                  },
-                                  body: JSON.stringify({
-                                    plan_id: plan.plan_id,
-                                  }),
-                                },
-                              );
-                              if (
-                                typeof result.examination_id !== 'string' ||
-                                !/^[\w-]+$/.test(result.examination_id) ||
-                                result.examination_id === id
-                              )
-                                throw Error(
-                                  'No new test report received. Check the project before retrying.',
-                                );
-                              open(result.examination_id);
-                            })
-                          }
-                        >
-                          {pending ? 'Working…' : 'Approve and fix'}
-                        </button>
-                      </>
-                    );
-                  })()}
-                </li>
-              ))}
-            </ol>
-            <button
-              disabled={pending}
-              onClick={() =>
-                action(async () =>
-                  open(await examine(data.folder, false, true)),
-                )
-              }
-            >
-              Recheck folder
-            </button>
-            <p>
-              To confirm runtime behavior, run the relevant tests separately.
-            </p>
-            <details>
-              <summary>When can Mtool apply a fix?</summary>
-              <p>
-                For a configured project, open a failed{' '}
-                <a href="?trace">local trace</a>, choose Find the cause, then
-                Review change. Run the proposal in a temporary copy. If
-                verification succeeds, review the plan before choosing Approve
-                and fix.
-              </p>
-            </details>
-          </section>
-        </div>
+        <FolderFixes
+          key={id}
+          data={data}
+          pending={pending}
+          action={action}
+          open={open}
+          recheck={async () => open(await examine(data.folder, false, true))}
+        />
       )}
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
