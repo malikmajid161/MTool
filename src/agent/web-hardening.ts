@@ -44,8 +44,11 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
   checked++;
   const h = root.headers;
 
+  const csp = h.get("content-security-policy") ?? "";
   for (const header of HEADERS) {
     if (header.httpsOnly && !https) continue;
+    // A CSP with frame-ancestors covers clickjacking, so X-Frame-Options is not also required then.
+    if (header.name === "x-frame-options" && /frame-ancestors/i.test(csp)) continue;
     const v = h.get(header.name);
     if (v === null) problems.push(problem({ severity: "warning", title: `Missing security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`GET ${baseUrl} returned no ${header.name} header`] }));
     else if (header.ok && !header.ok(v)) problems.push(problem({ severity: "warning", title: `Weak security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`${header.name}: ${v.slice(0, 120)}`] }));
@@ -56,7 +59,7 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
   // "*" together with credentials, so that combination is a misconfiguration, not a credentialed leak.
   const acao = h.get("access-control-allow-origin");
   const creds = /true/i.test(h.get("access-control-allow-credentials") ?? "");
-  if (acao === PROBE_ORIGIN && creds) problems.push(problem({ severity: "problem", title: "CORS reflects any origin with credentials", why: "The app echoed an unknown origin back in Access-Control-Allow-Origin together with credentials, so any website can read a logged-in user's data from this app in their browser.", fix: "Echo back only an allow-list of trusted origins; never reflect the request's Origin when credentials are allowed.", evidence: [`Origin ${PROBE_ORIGIN} was reflected with Access-Control-Allow-Credentials: true`] }));
+  if (acao === PROBE_ORIGIN && creds) problems.push(problem({ severity: "problem", title: "CORS reflected an untrusted origin with credentials", why: `Mtool sent an Origin it does not own (${PROBE_ORIGIN}) and the app echoed it back in Access-Control-Allow-Origin with Access-Control-Allow-Credentials: true. A server that reflects an arbitrary origin this way lets other sites read credentialed responses. Confirm the impact with a browser test using a logged-in session and real data.`, fix: "Echo back only an allow-list of trusted origins; never reflect the request's Origin when credentials are allowed.", evidence: [`Request Origin: ${PROBE_ORIGIN} → Access-Control-Allow-Origin: ${PROBE_ORIGIN}, Access-Control-Allow-Credentials: true`] }));
   else if (acao === "*") problems.push(problem({ severity: "warning", title: "CORS allows any site (Access-Control-Allow-Origin: *)", why: "Any website can read this app's non-credentialed responses. Browsers block * together with credentials, so private data behind a login is not exposed by this alone, but public responses are open to every origin.", fix: "If the responses are not meant to be public, echo back only trusted origins instead of *.", evidence: ["Access-Control-Allow-Origin: *"] }));
 
   // Cookie flags — read only the attributes after name=value, so a value containing "secure" cannot fool the check.
