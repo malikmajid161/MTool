@@ -1,3 +1,4 @@
+import {InvestigationView, InvestigationList} from './InvestigationView';
 import { Globe } from './Globe';
 import { Landing } from './Landing';
 import { validReport } from './siteValidation';
@@ -14,6 +15,7 @@ const endpoint = '/api/site-checks';
 const params = new URLSearchParams(location.search);
 
 export function Home() {
+  if(params.has('investigation')) return params.get('investigation')?<InvestigationView id={params.get('investigation')!}/>:<InvestigationList/>;
   if (params.has('trace') || params.has('check')) return <App />;
   return (
     <div className={params.has('site') ? 'workbench site desk' : 'workbench site'}>

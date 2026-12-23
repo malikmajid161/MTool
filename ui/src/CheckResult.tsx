@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Check, RuleResult, Scalar, Run, StageId, RunId, Verdict } from '../../contracts/evidence';
 
 export const stageNames: Record<StageId, string> = { browser: 'Browser', api: 'API', database: 'Database' };
@@ -46,7 +46,7 @@ export function Joint({ outcome, left, right, leftName = 'API', rightName = 'Dat
   </span>;
 }
 
-export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: string; check: Check; onEvidence: OpenEvidence }) {
+export function CheckResult({ check, buildLabel, onEvidence, investigation }: { investigation?: ReactNode; buildLabel?: string; check: Check; onEvidence: OpenEvidence }) {
   const [expanded, setExpanded] = useState<Partial<Record<RunId, boolean>>>({});
   const [selectedRun, setSelectedRun] = useState<RunId>('failing');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -86,6 +86,7 @@ export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: st
       </div>}
     </section>
 
+    {investigation}
     {runs.length > 0 && <section className="comparison" aria-labelledby="comparison-title">
       <div className="section-heading"><h2 id="comparison-title">Three-run comparison</h2><p>Select a stage to open its evidence</p></div>
       <div className="sheet">

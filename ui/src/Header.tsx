@@ -29,6 +29,7 @@ export function Header({ landing = false }: { landing?: boolean }) {
     ['Home', '/', 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z'],
     ['Website check', '?site', 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M3 12h18M12 3q-8 9 0 18q8-9 0-18'],
     ['Local trace', '?trace', 'M3 6h8l4 12h6M3 18h5l2-5m4-3 2-4h5M18 3l3 3-3 3m0 6 3 3-3 3'],
+    ['Investigations','?investigation','M16 16l6 6M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M6 10h2l2-3 2 6 2-3h1'],
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">

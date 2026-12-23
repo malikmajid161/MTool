@@ -1,3 +1,4 @@
+import {FindTrigger} from './InvestigationView';
 import { useCallback, useState } from 'react';
 import { CheckResult, verdictNames } from './CheckResult';
 import { EvidenceDrawer, type Selection } from './EvidenceDrawer';
@@ -42,7 +43,7 @@ export function App() {
         {loading ? <section className="empty">
           <h1>Loading check…</h1>
         </section> : check ? <>
-          <CheckResult key={check.check_id} buildLabel={project?.builds.find(item => item.id === check.build)?.label} check={check} onEvidence={(run, stage, trigger) => setSelection({ run, stage, trigger })} />
+          <CheckResult key={check.check_id} buildLabel={project?.builds.find(item => item.id === check.build)?.label} check={check} investigation={check.status==='finished' && check.violation && <FindTrigger id={check.check_id}/>} onEvidence={(run, stage, trigger) => setSelection({ run, stage, trigger })} />
           {(check.status === 'running' || events.length > 0) && <section className="progress" aria-labelledby="progress-title">
             <div className="section-heading">
               <h2 id="progress-title">{check.status === 'running' ? 'Check in progress' : 'Check progress'}</h2>

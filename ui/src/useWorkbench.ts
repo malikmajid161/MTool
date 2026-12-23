@@ -53,10 +53,10 @@ export function useWorkbench(onNavigate: () => void) {
 
   useEffect(() => { void initialize(); }, [initialize]);
   useEffect(() => {
-    const onPop = () => { const id = currentId(); if (id) void openCheck(id, false); else void initialize(); };
+    const onPop = () => { const id = currentId(); if (id && id === check?.check_id) return; if (id) void openCheck(id, false); else void initialize(); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [openCheck, initialize]);
+  }, [openCheck, initialize, check?.check_id]);
 
   const selectedCheckId = check?.check_id;
   const runningId = check?.status === 'running' ? check.check_id : history.find(item => item.status === 'running')?.check_id;
