@@ -129,3 +129,14 @@ it('clears all report filters with one action', async () => {
   expect(screen.getByText('Slow load')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Page' })).toHaveValue('');
 });
+
+it('opens page evidence directly from a finished report and returns to all results', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(report));
+  render(<Site id="abc" />);
+  fireEvent.click(await screen.findByRole('button', { name: /example.org\/next/ }));
+  expect(screen.getByRole('combobox', { name: 'Page' })).toHaveValue('p2');
+  expect(screen.getByText('Slow load')).toBeVisible();
+  expect(screen.queryByText('Broken link')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'All checked pages' }));
+  expect(screen.getByText('Broken link')).toBeVisible();
+});

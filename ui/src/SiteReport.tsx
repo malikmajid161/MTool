@@ -17,6 +17,7 @@ function Shot({ src, label }: { src: string | null; label: string }) {
 }
 
 export function SiteReport({ check }: { check: SiteCheck }) {
+  const [showFilters, setShowFilters] = useState(false);
   const [category, setCategory] = useState('');
   const [severity, setSeverity] = useState('');
   const [pageId, setPage] = useState('');
@@ -33,7 +34,17 @@ export function SiteReport({ check }: { check: SiteCheck }) {
     <>
       <header className="report-title">
         <span className="eyebrow">Website check / {check.status}</span>
-        <h1>{check.summary}</h1>
+        {Number.isFinite(Date.parse(check.started_at)) && (
+          <time dateTime={check.started_at}> · {new Date(check.started_at).toLocaleString()}</time>
+        )}
+        {check.status === 'finished' ? (
+          <>
+            <h1>Website check results</h1>
+            <p className="report-summary">{check.summary}</p>
+          </>
+        ) : (
+          <h1>{check.summary}</h1>
+        )}
         <p className="mono">{check.url}</p>
         {check.error && <p role="alert">{check.error}</p>}
         {check.status === 'finished' && (
@@ -59,7 +70,16 @@ export function SiteReport({ check }: { check: SiteCheck }) {
         )}
       </header>
       <div className="report-layout">
-        <aside className="inputs filters">
+        <button
+          className="filter-toggle"
+          aria-controls="report-filters"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          {showFilters ? 'Hide filters' : 'Filter findings'}
+          {(category || severity || pageId) && ' · Active'}
+        </button>
+        <aside id="report-filters" className="inputs filters">
           <h2>Filter findings</h2>
           <label>
             Page
@@ -101,8 +121,35 @@ export function SiteReport({ check }: { check: SiteCheck }) {
           </button>
         </aside>
         <div className="report-body">
+          {check.status === 'finished' && !page && check.pages.length > 0 && (
+            <section className="page-index">
+              <h2>Pages checked</h2>
+              <p>Open a page to see its screenshots, timing and findings.</p>
+              <div>
+                {check.pages.map((p) => (
+                  <button
+                    key={p.page_id}
+                    onClick={() => {
+                      setCategory('');
+                      setSeverity('');
+                      setShowFilters(false);
+                      setPage(p.page_id);
+                    }}
+                  >
+                    <span>{p.url}</span>
+                    <small>{p.status === null ? 'No HTTP response' : 'HTTP ' + p.status}</small>
+                    <small>
+                      {p.metrics.load_ms == null ? 'Load time unavailable' : p.metrics.load_ms + ' ms'}
+                    </small>
+                    <b aria-hidden="true">→</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {page && (
             <section>
+              <button onClick={() => setPage('')}>All checked pages</button>
               <h2>{page.title || page.url}</h2>
               <p>
                 {page.url} · HTTP {page.status ?? 'unavailable'} {page.error}
@@ -136,11 +183,14 @@ export function SiteReport({ check }: { check: SiteCheck }) {
                 {f.occurrences === 1 ? '' : 's'}
               </strong>
               <h2>{f.title}</h2>
-              <p>{f.impact}</p>
+              <p>
+                <b>Impact</b> {f.impact}
+              </p>
               <p className="fix-note">
                 <b>Suggested fix</b> {f.fix}
               </p>
               <h3>Evidence</h3>
+              {!f.evidence.length && !pageId && <p>No sample retained.</p>}
               {f.evidence
                 .filter((e) => !pageId || e.page_id === pageId)
                 .map((e, i) => (

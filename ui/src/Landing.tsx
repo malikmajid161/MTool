@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { verdictNames } from './CheckResult';
 import './landing.css';
 type Report = {
   status: 'running' | 'finished' | 'error';
   label: string;
+  verdict?: string;
   href: string;
   summary: string;
   started_at: string;
@@ -14,7 +16,9 @@ function Recent({ local }: { local: boolean }) {
   const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
   const matches = items?.filter((item) =>
-    (item.label + ' ' + item.summary + ' ' + item.status).toLowerCase().includes(query.trim().toLowerCase()),
+    (item.label + ' ' + item.summary + ' ' + item.status + ' ' + (item.verdict ?? ''))
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -39,6 +43,10 @@ function Recent({ local }: { local: boolean }) {
             throw Error();
           return {
             status: item.status,
+            verdict:
+              local && typeof item.verdict === 'string' && Object.hasOwn(verdictNames, item.verdict)
+                ? verdictNames[item.verdict as keyof typeof verdictNames]
+                : undefined,
             label,
             href: (local ? '?check=' : '?site=') + id,
             summary: item.summary,
@@ -98,22 +106,24 @@ function Recent({ local }: { local: boolean }) {
           <ul>
             {(expanded ? matches : matches.slice(0, 3)).map((item) => (
               <li key={item.href}>
-                <a href={item.href}>{item.label}</a>
-                <span>
-                  <strong className={item.status}>
-                    {item.status[0].toUpperCase() + item.status.slice(1)}
-                  </strong>
-                  {item.summary}
-                </span>
-                <time dateTime={item.started_at}>
-                  {new Date(item.started_at).toLocaleString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </time>
-                <span aria-hidden="true">↗</span>
+                <a href={item.href} aria-label={item.label} aria-describedby={item.href.slice(1)}>
+                  <b>{item.label}</b>
+                  <span>
+                    <strong className={item.status}>
+                      {item.verdict ?? item.status[0].toUpperCase() + item.status.slice(1)}
+                    </strong>
+                    {item.summary}
+                  </span>
+                  <time id={item.href.slice(1)} dateTime={item.started_at}>
+                    {new Date(item.started_at).toLocaleString(undefined, {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </time>
+                  <span aria-hidden="true">Open →</span>
+                </a>
               </li>
             ))}
           </ul>
