@@ -38,6 +38,17 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         const { survey } = await import("./survey.ts");
         json(res, 200, await survey(path));
       },
+      // Live watch: open a running local page and stream what happens (console errors, failed requests...) as Server-Sent Events.
+      "GET observe": async (req, res) => {
+        const url = new URL(req.url ?? "", "http://x").searchParams.get("url") ?? "";
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+        const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+        const stop = new AbortController();
+        req.on("close", () => stop.abort());
+        const { watchPage } = await import("./observe.ts");
+        try { await watchPage(url, send, stop.signal); } catch (e) { send({ at: new Date().toISOString(), kind: "error", message: (e as Error).message }); }
+        res.end();
+      },
       // Classify a command so the UI can show its risk and the exact text before anything runs.
       "POST command/classify": async (req, res) => {
         const { command, shell } = await readBody(req);
