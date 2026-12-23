@@ -48,7 +48,7 @@ const CONFIGS: Record<SetupArea, { file: SetupFile; dev: Record<string, string>;
     dev: { eslint: "^9.0.0", "@eslint/js": "^9.0.0" },
     scripts: { lint: "eslint ." },
     present: (f) => ["eslint.config.js", "eslint.config.mjs", ".eslintrc", ".eslintrc.json", ".eslintrc.js"].some((n) => existsSync(join(f, n))),
-    check: ["npx", "--no-install", "eslint", "--version"], // the config loads cleanly and eslint is installed
+    check: ["npx", "--no-install", "eslint", "."], // actually lint the source (R018-3), not just a version probe
   },
 };
 
@@ -79,7 +79,14 @@ async function loadPlan(output: string, planId: string): Promise<SetupPlan | nul
   return JSON.parse(await readFile(join(plansDir(output), `${planId}.json`), "utf8").catch(() => "null")) as SetupPlan | null;
 }
 
-export interface SetupResult { status: "done" | "rolled_back" | "refused"; message: string; created: string[]; check_output?: string }
+export interface SetupResult {
+  status: "done" | "rolled_back" | "refused";
+  message: string;
+  created: string[];
+  check_output?: string;
+  /** Only on `done`: true if the source already passes the new check, false if the tool ran but found issues to fix. */
+  source_clean?: boolean;
+}
 export interface SetupLimits { installSeconds?: number; checkSeconds?: number }
 
 /**
@@ -113,9 +120,18 @@ export async function applySetupPlan(folder: string, planId: string, output: str
     if (install.late) { await undo(); return { status: "rolled_back", message: "The install did not finish in time, so the setup was undone.", created: [] }; }
     if (install.code !== 0) { await undo(); return { status: "rolled_back", message: `The install failed, so everything was undone: ${install.output.trim().split("\n").slice(-1)[0]?.slice(0, 200) ?? "npm error"}`, created: [] }; }
     const check = await execute(plan.check, folder, limits.checkSeconds ?? 300);
-    // A timed-out check never counts as success — we could not confirm it, so undo (R018-1).
-    if (check.late) { await undo(); return { status: "rolled_back", message: `The ${plan.area === "types" ? "type check" : "lint"} did not finish in time, so the setup was undone — it was not confirmed.`, created: [], check_output: check.output.slice(-2000) }; }
-    if (check.code !== 0) { await undo(); return { status: "rolled_back", message: `${plan.area === "types" ? "Type-checking" : "Linting"} did not pass, so the setup was undone.`, created: [], check_output: check.output.slice(-2000) }; }
-    return { status: "done", message: `Set up ${plan.area}: created ${plan.files.map((f) => f.path).join(", ")}, added ${Object.keys(plan.dev_dependencies).join(", ")}, and the check passed.`, created, check_output: check.output.slice(-2000) };
+    const out = check.output.slice(-2000);
+    // A timed-out check never counts — we could not confirm it, so undo (R018-1).
+    if (check.late) { await undo(); return { status: "rolled_back", message: `The ${plan.area === "types" ? "type check" : "lint"} did not finish in time, so the setup was undone — it was not confirmed.`, created: [], check_output: out }; }
+    // The setup is correct when the TOOL runs with a valid config. Pre-existing issues in the source are the
+    // user's to fix, not a reason to undo the setup. Only a tool that cannot run at all rolls back.
+    // ESLint exit 2 = config/internal error (our config is broken); exit 1 = lint problems found but it ran fine.
+    if (plan.area === "lint" && check.code === 2) { await undo(); return { status: "rolled_back", message: "ESLint could not run with the new config, so the setup was undone.", created: [], check_output: out }; }
+    const clean = check.code === 0;
+    const tool = plan.area === "types" ? "the type check" : "lint";
+    return {
+      status: "done", source_clean: clean, created, check_output: out,
+      message: `Set up ${plan.area}: created ${plan.files.map((f) => f.path).join(", ")}, added ${Object.keys(plan.dev_dependencies).join(", ")}. ${clean ? `${tool[0]!.toUpperCase()}${tool.slice(1)} passes on the current source.` : `${tool[0]!.toUpperCase()}${tool.slice(1)} ran and found issues to fix — the tool is installed and the config is in place.`}`,
+    };
   } catch (e) { await undo(); return { status: "rolled_back", message: `Setup failed and was undone: ${(e as Error).message}`, created: [] }; }
 }

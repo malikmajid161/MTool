@@ -87,3 +87,20 @@ test("an existing lockfile is restored to its original content after a rolled-ba
   assert.match(lock, /"original":true/, "the original lockfile content is restored, not left modified");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("lint setup actually lints the source and keeps the setup even when the source has issues (R018-3)", { timeout: 200_000 }, async (t) => {
+  const { applySetupPlan } = await import("../src/agent/setup-plan.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-lint-")), out = join(dir, "_out");
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x", type: "module", private: true }));
+  // source with an obvious lint problem (unused var -> eslint recommended flags it): exit 1, but eslint RAN
+  await writeFile(join(dir, "code.js"), "const unusedOnPurpose = 42;\nconsole.log('hi');\n");
+  const plan = (await setupPlan(dir, "lint", out) as { plan: import("../src/agent/setup-plan.ts").SetupPlan }).plan;
+  const r = await applySetupPlan(dir, plan.plan_id, out);
+  if (r.status === "rolled_back" && /install/.test(r.message)) return t.skip("npm install unavailable here");
+  assert.equal(r.status, "done", `setup kept even with lint issues: ${r.message}`);
+  assert.equal(typeof r.source_clean, "boolean", "source_clean is reported");
+  assert.ok(existsSync(join(dir, "eslint.config.js")), "eslint config stays");
+  const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+  assert.ok(pkg.devDependencies?.eslint, "eslint installed");
+  await rm(dir, { recursive: true, force: true });
+});
