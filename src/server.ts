@@ -25,6 +25,7 @@ import { toRule } from "./manifest.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
 import { ID, Store } from "./store.ts";
+import { toolboxRoutes } from "./toolbox/routes.ts";
 
 const UI = join(HOME, "ui", "dist");
 const LOCAL = new Set(["127.0.0.1", "localhost"]);
@@ -328,7 +329,8 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       json(res, 200, await jobs.run("recipe", recipe.recipe_id, () => runRecipe(recipe, build, manifest)));
     },
   };
-  const table = Object.entries(routes).map(([key, handler]) => {
+  const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
+  const table = Object.entries({ ...routes, ...toolbox.routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];
     return { method, parts: pattern.split("/"), handler };
   });
@@ -362,6 +364,6 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: () => new Promise((done) => { watcher.stop(); server.close(() => done()); server.closeAllConnections(); }),
+    close: async () => { watcher.stop(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
   };
 }

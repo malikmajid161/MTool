@@ -24,9 +24,14 @@
     "undo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts undo",
     "init": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts init",
     "selftest": "node --disable-warning=ExperimentalWarning src/selftest.ts",
-    "health": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts health"
+    "health": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts health",
+    "tools": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts tools",
+    "tool": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts tool",
+    "tools:acceptance": "node --disable-warning=ExperimentalWarning src/toolbox/acceptance.ts"
   },
   "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "axe-core": "4.14.1",
     "embedded-postgres": "19.0.0-beta.20",
     "pg": "8.23.1",

@@ -20,6 +20,7 @@ import { newReview, runReview } from "./health/review.ts";
 import { selfFlows, serveSelf } from "./self.ts";
 import type { SiteFlow } from "../contracts/site.ts";
 import { terminalReport } from "./report.ts";
+import { listTools, runTool } from "./toolbox/cli.ts";
 import { startServer } from "./server.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { siteReport } from "./site/report.ts";
@@ -195,11 +196,13 @@ try {
   else if ((command === "fix" || command === "undo") && argument && process.argv[4]) process.exitCode = await fix(argument, process.argv[4], command === "undo");
   else if (command === "recipe") process.exitCode = await recipe(argument, process.argv.slice(4));
   else if (command === "site" && argument) process.exitCode = await site(argument, process.argv.slice(4));
+  else if (command === "tools") process.exitCode = await listTools();
+  else if (command === "tool" && argument) process.exitCode = await runTool(argument, process.argv.slice(4));
   else if (command === "serve") {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

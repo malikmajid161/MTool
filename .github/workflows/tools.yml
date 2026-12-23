@@ -1,0 +1,64 @@
+name: Tools
+# Runs every tool of the toolbox with its real program. Services run in containers.
+on:
+  push:
+    paths: ["src/toolbox/**", "src/environment.ts", "src/health/source.ts", ".github/workflows/tools.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Programs
+        run: |
+          mkdir -p "$HOME/programs"
+          docker create --name k6 grafana/k6 && docker cp k6:/usr/bin/k6 "$HOME/programs/k6"
+          docker create --name otel otel/opentelemetry-collector && docker cp otel:/otelcol "$HOME/programs/otelcol"
+          echo "$HOME/programs" >> "$GITHUB_PATH"
+      - name: Services
+        run: |
+          docker run -d --name loki -p 3100:3100 grafana/loki
+          docker run -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/jaeger
+          docker run -d --name microcks -p 8585:8080 --add-host host.docker.internal:host-gateway quay.io/microcks/microcks-uber:latest-native || docker run -d --name microcks2 -p 8585:8080 --add-host host.docker.internal:host-gateway quay.io/microcks/microcks-uber:latest
+          docker run -d --name mysql -p 3307:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=shop mysql:8
+          docker run -d --name flywaydb -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:17
+          docker run -d --name ollama -p 11434:11434 ollama/ollama
+          docker run -d --name mlflow -p 5000:5000 ghcr.io/mlflow/mlflow mlflow server --host 0.0.0.0 --port 5000 --allowed-hosts '*'
+          wait_for() { for i in $(seq 90); do if eval "$2" >/dev/null 2>&1; then echo "$1 is ready"; return; fi; sleep 2; done; echo "$1 did not start"; docker logs "$1" 2>&1 | tail -30; exit 1; }
+          wait_for loki "curl -sf localhost:3100/ready"
+          wait_for jaeger "curl -sf localhost:16686/api/services"
+          wait_for microcks "curl -sf localhost:8585/api/health"
+          wait_for mysql "docker exec mysql mysql -h127.0.0.1 -uroot -ptest shop -e 'select 1'"
+          wait_for flywaydb "docker exec flywaydb pg_isready -h 127.0.0.1"
+          wait_for ollama "curl -sf localhost:11434/api/tags"
+          wait_for mlflow "curl -sf localhost:5000/health"
+          docker exec mysql mysql -h127.0.0.1 -uroot -ptest shop -e "CREATE TABLE orders(id INT, product TEXT); INSERT INTO orders VALUES (1,'Tea'),(2,'Milk')"
+          docker exec ollama ollama pull smollm2:135m
+          printf '#!/bin/sh\nchmod -R a+rX "$1/../.."\nexec docker run --rm --network host -v "$1:/flyway/sql" flyway/flyway -url=jdbc:postgresql://localhost:5433/postgres -user=postgres -password=test migrate\n' > "$HOME/programs/run-flyway" && chmod +x "$HOME/programs/run-flyway"
+      - run: npm run tools:acceptance
+        env:
+          MTOOL_TEST_ALL: "1"
+          MTOOL_TEST_LOKI: http://localhost:3100
+          MTOOL_TEST_JAEGER: http://localhost:16686
+          MTOOL_TEST_MICROCKS: http://localhost:8585
+          MTOOL_TEST_MYSQL: mysql://root:test@localhost:3307/shop
+          MTOOL_TEST_FLYWAY: run-flyway
+          MTOOL_TEST_FLYWAY_DB: postgres://postgres:test@localhost:5433/postgres
+          MTOOL_TEST_OLLAMA: http://localhost:11434
+          MTOOL_TEST_OLLAMA_MODEL: smollm2:135m
+          MTOOL_TEST_MLFLOW: http://localhost:5000
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run tools:acceptance

@@ -21,7 +21,7 @@ export interface Environment {
   stop(): Promise<void>;
 }
 
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer().once("error", reject);
     server.listen(0, "127.0.0.1", () => {
@@ -92,11 +92,8 @@ const why = (error: unknown, log: string) => {
   return new Error(`PostgreSQL did not start: ${line || (error as Error | undefined)?.message || "it gave no reason"}`);
 };
 
-/** Starts a disposable PostgreSQL and the app. stop() removes both. */
-export async function startEnvironment(manifest: Manifest, buildId: string, root: string): Promise<Environment> {
-  const build = manifest.builds.find((b) => b.id === buildId);
-  if (!build) throw new Error(`Unknown build "${buildId}"`);
-
+/** A disposable PostgreSQL with one empty database. stop() removes everything. */
+export async function startPostgres(): Promise<{ url: string; port: number; stop: () => Promise<void> }> {
   const directory = await mkdtemp(join(tmpdir(), "mtool-"));
   const isRoot = process.getuid?.() === 0;
   // PostgreSQL refuses to run as root, so its own user must be able to enter this folder.
@@ -111,16 +108,8 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     createPostgresUser: isRoot, initdbFlags: ["--encoding=UTF8", "--locale=C"],
     onLog: (m) => { log += `${String(m)}\n`; }, onError: (m) => { log += `${String(m)}\n`; },
   });
-  let app: ChildProcess | undefined;
   let databaseStarted = false;
-
   const stop = async () => {
-    if (app) {
-      const closed = new Promise((resolve) => app!.once("close", resolve));
-      const over = exited(app) && !running.has(app);
-      kill(app);
-      if (!over && (await Promise.race([closed.then(() => true), sleep(5000, false)])) === false) kill(app, "SIGKILL");
-    }
     if (byPgCtl) {
       if (detached.has(data) && (await pgCtl(stopArgs(data)) || await pgCtl(stopArgs(data, "immediate")))) detached.delete(data);
     } else if (databaseStarted) {
@@ -149,8 +138,31 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     const admin = new pg.Client({ connectionString: `postgres://mtool:mtool@127.0.0.1:${dbPort}/postgres` });
     await admin.connect();
     try { await admin.query("CREATE DATABASE app"); } finally { await admin.end(); }
-    const databaseUrl = `postgres://mtool:mtool@127.0.0.1:${dbPort}/app`;
+    return { url: `postgres://mtool:mtool@127.0.0.1:${dbPort}/app`, port: dbPort, stop };
+  } catch (error) {
+    await stop().catch(() => {});
+    throw error;
+  }
+}
 
+/** Starts a disposable PostgreSQL and the app. stop() removes both. */
+export async function startEnvironment(manifest: Manifest, buildId: string, root: string): Promise<Environment> {
+  const build = manifest.builds.find((b) => b.id === buildId);
+  if (!build) throw new Error(`Unknown build "${buildId}"`);
+
+  const { url: databaseUrl, port: dbPort, stop: stopDatabase } = await startPostgres();
+  let app: ChildProcess | undefined;
+  const stop = async () => {
+    if (app) {
+      const closed = new Promise((resolve) => app!.once("close", resolve));
+      const over = exited(app) && !running.has(app);
+      kill(app);
+      if (!over && (await Promise.race([closed.then(() => true), sleep(5000, false)])) === false) kill(app, "SIGKILL");
+    }
+    await stopDatabase();
+  };
+
+  try {
     const values: Record<string, string> = { database_url: databaseUrl, db_host: "127.0.0.1", db_port: String(dbPort), db_user: "mtool", db_password: "mtool", db_name: "app" };
     const fromProject = await projectEnv();
     const variables = (extra: Record<string, string>) => ({

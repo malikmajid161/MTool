@@ -79,5 +79,6 @@ export function locateMarkup(files: SourceFile[], html: string): CodePlace | nul
   }
   const b = best as { score: number; file: string; line: number } | null;
   // The browser shows one element for several lines when the same component is written twice.
-  return b && b.score >= 4 && b.score > second ? placeAt(files, b.file, b.line, "likely") : null;
+  // One matching class or text is enough only when no other line fits at all.
+  return b && b.score > second && (b.score >= 4 || (second === 0 && b.score >= 2)) ? placeAt(files, b.file, b.line, "likely") : null;
 }
