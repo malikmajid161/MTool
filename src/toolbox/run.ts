@@ -10,7 +10,7 @@ import { newId } from "../store.ts";
 import { findProgram, install, npmEntry, stateOf, toolPython } from "./install.ts";
 import { findTool } from "./registry.ts";
 import type { Sessions } from "./sessions.ts";
-import { ToolError, type Tool } from "./types.ts";
+import { address, ToolError, type Tool } from "./types.ts";
 
 const HIDDEN = "[hidden]", LONGEST = 20_000;
 type Say = (e: ToolEvent) => void;
@@ -23,7 +23,8 @@ export function readInputs(tool: Tool, given: unknown): Record<string, string> {
   if (unknown) throw new RequestError(400, "invalid_inputs", `${tool.name} has no field "${unknown}". It has: ${tool.fields.map((f) => f.name).join(", ") || "none"}`);
   for (const f of tool.fields) {
     const value = all[f.name];
-    if (value !== undefined && !["string", "number", "boolean"].includes(typeof value)) throw new RequestError(400, "invalid_inputs", `${f.label} must be a text`);
+    const kinds = f.type === "number" ? ["string", "number"] : f.type === "checkbox" ? ["string", "boolean"] : ["string"];
+    if (value !== undefined && !kinds.includes(typeof value)) throw new RequestError(400, "invalid_inputs", `${f.label} must be a ${f.type === "number" ? "number" : f.type === "checkbox" ? "yes or no" : "text"}`);
     const text = value === undefined ? f.default : String(value);
     if (text.length > 100_000) throw new RequestError(400, "invalid_inputs", `${f.label} is too long`);
     if (f.required && !text.trim()) throw new RequestError(400, "invalid_inputs", `${f.label} is missing`);
@@ -31,6 +32,10 @@ export function readInputs(tool: Tool, given: unknown): Record<string, string> {
     if (text && !text.includes("{{")) {
       if (f.type === "number" && !Number.isFinite(Number(text))) throw new RequestError(400, "invalid_inputs", `${f.label} must be a number`);
       if (f.type === "select" && !f.options.includes(text)) throw new RequestError(400, "invalid_inputs", `${f.label} must be one of: ${f.options.join(", ")}`);
+    }
+    // A wrong address is refused here, before a browser or a program starts.
+    if (text.trim() && !text.includes("{{") && ["url", "server", "endpoint"].includes(f.name)) {
+      try { if (/^\d+$/.test(text.trim())) throw new ToolError(`${f.label} is not a valid address`); address(text.trim(), f.label); } catch (e) { throw new RequestError(400, "invalid_inputs", (e as Error).message); }
     }
     inputs[f.name] = text;
   }

@@ -100,6 +100,7 @@ Types: `contracts/setup.ts`.
 | `POST /api/setups/:id/stop` | `{}` | `200 {}` | `409 no_question` |
 
 - A web page cannot learn the full path of a folder from the browser's own picker. Build the picker from `/api/folders`, or let the user type the path.
+- A folder that holds several projects answers with `projects`. Show them as choices with their reason, and inspect the chosen one. Do not tell the user to write a manifest by hand.
 - The setup is a talk: show `log`, then `question`. `yes_no` needs two buttons. Never answer "Run them?" for the user: this is the permission to run the commands of the project. The commands stand in `log` directly before it.
 - After `projects/open`, Mtool starts again for the other project at the same address. Ask `GET /api/project` every half second until `project_id` is the new one, then reload the page. If the old one comes back after about ten seconds, the project could not start.
 - `cannot_switch`: Mtool was started with `npm run serve`. Only `npm start` can switch.

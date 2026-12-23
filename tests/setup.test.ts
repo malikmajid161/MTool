@@ -58,3 +58,11 @@ test("a project that cannot start brings the last one back", async () => {
   assert.equal(await supervise(async (f, p) => { seen.push(f); ports.push(p); return plan.shift()!; }), 0); assert.deepEqual(seen, [null, "/b", "/a"]); assert.deepEqual(ports, [null, "5001", "5001"]);
 });
 test("Mtool's own keys never reach a tested app", async () => { assert.deepEqual(await projectEnv(HOME), {}); assert.deepEqual(await projectEnv(shop), { STRIPE_SECRET_KEY: "sk_live_secret" }); });
+test("a folder with several projects lists them, each with its own reason", async () => {
+  const many = join(root, "work"), put = async (path: string, text: string) => { await mkdir(join(many, path, ".."), { recursive: true }); await writeFile(join(many, path), text); };
+  await put("notes/readme.md", "x"); await put("shop/server/package.json", JSON.stringify({ dependencies: { pg: "1" }, scripts: { start: "node a.js" } })); await put("shop/server/a.js", "process.env.DATABASE_URL"); await mkdir(join(many, "shop", "server", "node_modules"));
+  await put("study/deep/api/requirements.txt", "fastapi\nsupabase\n"); await put("chat/package.json", JSON.stringify({ dependencies: { express: "1", mongoose: "1" } })); await put("page/package.json", JSON.stringify({ dependencies: { react: "1" } }));
+  const i = (await post("projects/inspect", { folder: many })).body as unknown as ProjectInspection, by = Object.fromEntries(i.projects!.map((p) => [p.path, p.problem]));
+  assert.match(i.problem!, /holds 4 projects/); assert.equal(i.projects![0]!.path, "shop"); assert.equal(by.shop, null);
+  assert.match(by["study/deep"]!, /Supabase/); assert.match(by.chat!, /MongoDB/); assert.match(by.page!, /no server/);
+});

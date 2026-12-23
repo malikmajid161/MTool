@@ -57,6 +57,9 @@ test("wrong inputs are refused before anything starts", () => {
   assert.throws(() => readInputs(bruno, { url: "x", method: "STEAL" }), /one of/);
   assert.throws(() => readInputs(bruno, { url: "x", expect_status: "many" }), /number/);
   assert.throws(() => readInputs(bruno, { url: { a: 1 } }), /text/);
+  for (const id of ["playwright", "axe", "bruno", "k6"]) { assert.throws(() => readInputs(findTool(id)!, { url: 123 }), /must be a text/, id); assert.throws(() => readInputs(findTool(id)!, { url: "123" }), /not a valid address/, id); }
+  assert.throws(() => readInputs(bruno, { url: "http://me:pass@localhost" }), /without a password/);
+  assert.equal(readInputs(bruno, { url: "localhost:3000", expect_status: 200 }).expect_status, "200");
 });
 
 test("secrets appear nowhere in a saved result", async () => {

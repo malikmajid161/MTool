@@ -10,6 +10,7 @@ import { parseManifest } from "../manifest.ts";
 import { MANIFEST, projectId } from "../project.ts";
 import { detect } from "./detect.ts";
 import { initProject } from "./init.ts";
+import { findProjects } from "./search.ts";
 import { SetupTalk } from "./setup.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
@@ -17,6 +18,8 @@ interface Tools { json: (res: ServerResponse, status: number, body: unknown) => 
 export interface SetupOptions { project: string; list: string; open: ((folder: string) => void) | undefined; init?: typeof initProject | undefined }
 interface Saved { folder: string; last_opened: string }
 const MOST = 20;
+/** The folder itself is a project, so its own reason matters more than what lies below. */
+const isOne = (problem: string) => !/has no package\.json/.test(problem);
 
 async function folderOf(value: unknown): Promise<string> {
   if (typeof value !== "string" || !isAbsolute(value.trim())) throw new RequestError(400, "invalid_folder", "Give the full path of the project folder");
@@ -51,6 +54,10 @@ export function setupRoutes({ project, list, open, init }: SetupOptions, { json,
     "POST projects/inspect": async (req, res) => {
       const folder = await folderOf((await readBody(req)).folder), { name, ready, problem } = await nameOf(folder);
       const found = await detect(folder).catch((e: Error) => e);
+      if (found instanceof Error && !ready && !problem) {
+        const projects = await findProjects(folder), good = projects.filter((p) => !p.problem).length;
+        if (projects.length) return json(res, 200, { folder, name, project_id: projectId(folder), ready, commands: null, disabled: [], notes: [], projects, problem: isOne(found.message) ? found.message : good ? `This folder holds ${projects.length} ${projects.length === 1 ? "project" : "projects"}. Choose one` : `None of the ${projects.length} projects in this folder can be traced. The reason stands at each` } satisfies ProjectInspection);
+      }
       json(res, 200, { folder, project_id: projectId(folder), ready, ...(found instanceof Error ? { name, commands: null, disabled: [], notes: [], problem: ready ? null : problem ?? found.message } : { name: ready ? name : found.name, commands: [...found.setup_sql.map((f) => `SQL file ${f}`), ...found.setup.map((c) => c.join(" ")), found.start.join(" "), ...(found.page ? [found.page.start.join(" ")] : [])], disabled: found.disabled, notes: found.notes, problem }) } satisfies ProjectInspection);
     },
     "POST projects/open": async (req, res) => {

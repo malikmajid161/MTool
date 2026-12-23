@@ -23,6 +23,16 @@ export interface ProjectInspection {
   notes: string[];
   /** Why an automatic setup is not possible, and what to do. */
   problem: string | null;
+  /** Projects inside this folder, when the folder itself is none. Offer them as choices. Those that can be set up come first. */
+  projects?: FoundProject[];
+}
+export interface FoundProject {
+  folder: string;
+  name: string;
+  /** Below the inspected folder, for example "LearnAI/apps". */
+  path: string;
+  /** null: it can be set up. Otherwise the reason why not. */
+  problem: string | null;
 }
 
 export interface SetupQuestion {

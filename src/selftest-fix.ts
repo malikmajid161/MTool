@@ -53,6 +53,19 @@ export async function fixPath(change: { before: string; after: string }): Promis
     await writeFile(join(root, FILE), `${original}\n// edited later\n`);
     await post(`investigations/${id}/proposals/${added.id}/apply`, { plan_id: tested.plan!.plan_id }, 409);
     say("A file that was edited later is not overwritten", (await code()).endsWith("// edited later\n"));
+
+    const count = async () => (await get<{ check_id: string }[]>("checks")).length, runs = await count();
+    await post("watch", { active: true, build: "buggy", project_id: "other" }, 409);
+    await post("watch", { active: true, build: "buggy", project_id }, 200);
+    await writeFile(join(root, FILE), `${original}\n// saved in the editor\n`);
+    await until(count, (n) => n > runs);
+    const [latest] = await until(() => get<Check[]>("checks"), (all) => all[0]!.status !== "running");
+    say("Saving a file starts a check by itself, only for this project", latest!.verdict === "VIOLATION", latest!.summary);
+    await post("watch", { active: false }, 200);
+    const last = await count();
+    await writeFile(join(root, FILE), original);
+    await new Promise((r) => setTimeout(r, 2500));
+    say("Nothing starts after watching is turned off", (await count()) === last);
   } catch (e) { if (!results.some((r) => !r.ok)) results.push({ name: "The path could not be completed", ok: false, detail: `${(e as Error).message} ${output.trim().slice(-300)}` }); } finally {
     kill(server); await new Promise((r) => setTimeout(r, 1500)); kill(server, "SIGKILL");
     // Only the link goes. The packages belong to Mtool.
