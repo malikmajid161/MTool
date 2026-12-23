@@ -127,7 +127,9 @@ export function ChooseProject() {
     new URLSearchParams(location.search).get('examination') || '';
   const [id, setId] = useState(current);
   const [history, setHistory] = useState<ExaminationListItem[]>();
-  const open = (next: string) => {
+  const [receipt, setReceipt] = useState('');
+  const open = (next: string, message = '') => {
+    setReceipt(message);
     window.history.pushState(
       null,
       '',
@@ -138,7 +140,10 @@ export function ChooseProject() {
     setLocked(false);
   };
   useEffect(() => {
-    const pop = () => setId(current());
+    const pop = () => {
+      setReceipt('');
+      setId(current());
+    };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
@@ -230,7 +235,7 @@ export function ChooseProject() {
         <button className="report-back" onClick={() => open('')}>
           ← All projects
         </button>
-        <ExaminationReport key={id} id={id} open={open} />
+        <ExaminationReport receipt={receipt} key={id} id={id} open={open} />
       </div>
     );
   return (

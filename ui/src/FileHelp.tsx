@@ -2,16 +2,7 @@ import { useState } from 'react';
 import type { ExaminedProblem } from '../../contracts/examination';
 
 export function planFor(item: ExaminedProblem) {
-  const plan = (
-    item as ExaminedProblem & {
-      repair?: {
-        verified: boolean;
-        plan_id: string;
-        diff: string;
-        retest: string;
-      };
-    }
-  ).repair;
+  const plan = item.repair;
   return plan?.verified === true &&
     typeof plan.plan_id === 'string' &&
     /^[\w-]+$/.test(plan.plan_id) &&

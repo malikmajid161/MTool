@@ -10,11 +10,17 @@ export async function examine(
   folder: string,
   allow_runs = false,
   fresh = false,
+  ai = false,
 ) {
   const result = await request<{ examination_id: string }>(exams, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ folder, allow_runs, fresh }),
+    body: JSON.stringify({
+      folder,
+      allow_runs,
+      fresh,
+      ...(ai && { ai: true }),
+    }),
   });
   if (!/^[\w-]+$/.test(result.examination_id) || !result.examination_id)
     throw Error('Missing examination ID.');
@@ -141,11 +147,13 @@ export function Findings({ problems }: { problems: HealthProblem[] }) {
 }
 
 export function ExaminationReport({
+  receipt,
   id,
   open,
 }: {
   id: string;
-  open: (id: string) => void;
+  receipt?: string;
+  open: (id: string, message?: string) => void;
 }) {
   const [data, setData] = useState<Examination>();
   const [issue, setIssue] = useState('');
@@ -276,6 +284,11 @@ export function ExaminationReport({
           {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
         </div>
         <h1>{data.project}</h1>
+        {receipt && (
+          <p role="status">
+            <strong>{receipt}</strong>
+          </p>
+        )}
         <small>
           {data.folder} · {new Date(data.started_at).toLocaleString()}
         </small>
@@ -349,6 +362,9 @@ export function ExaminationReport({
           pending={pending}
           action={action}
           open={open}
+          prepare={async () =>
+            open(await examine(data.folder, true, true, true))
+          }
           recheck={async () => open(await examine(data.folder, false, true))}
         />
       )}
