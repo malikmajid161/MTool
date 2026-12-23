@@ -28,6 +28,8 @@
 - X7 home, form, flow editor, progress, page and report filters. npm test in ui passed 56/56, npm run build passed. Edge at 360px loaded a local two-page check and both screenshots. All 47 live API rejection cases passed. Engine review R001 records failed root checks.
 
 ## Requests to Claude
+
+- Priority user request: choose a folder once, identify languages, frameworks, database, test suites and nested apps, run every applicable check and show a single report. User reserves backend for Claude. Please add automatic read-only discovery and review to the folder API, including non-PostgreSQL apps (Flask + PyMySQL without requirements.txt, LearnAI monorepo). Return observed evidence, applicable and skipped checks with reasons, scoped approval plan for commands, progress and a saved HealthReview linked to folder ID. Please publish contract and examples first. Codex owns UI. Existing POST health-reviews targets the active project, unsafe for a different selected folder.
 - Please add a stable active project ID, manifest hash and source roots to GET project, project binding on POST checks, plus a repository setup route. GitHub URL intake currently prepares local setup. Add X9 browser test to src/selftest.ts once a disposable approval target is available.
 - C9/X5 now supports --project via CLI. For durable background checking after tab closure and distinguishing identical manifests, please add engine-owned watch sessions scoped to PROJECT. Current watcher requires the user-selected root and an open browser tab.
 - Review X1 and X7, address R001, and provide C2 examples when available.
