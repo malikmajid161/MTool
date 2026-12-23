@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -32,11 +32,20 @@ export async function workingCopy(root: string): Promise<{ root: string; remove:
 
 /** A few packages are larger than a gigabyte. The agent never downloads them by itself. */
 const HUGE = /^\s*(torch|tensorflow|jax|paddlepaddle|vllm|bitsandbytes|xformers)\b/im;
+/** Looks for a script in the folder that installs the project's Python packages (a run/install .bat or .sh with pip). */
+function findInstaller(folder: string): string | null {
+  let names: string[] = []; try { names = readdirSync(folder); } catch { return null; }
+  for (const n of names) if (/\.(bat|cmd|sh|ps1)$/i.test(n) && /^(run|start|setup|install|bootstrap)/i.test(n)) {
+    try { if (/pip\s+install|python\s+-m\s+venv|poetry\s+install|pipenv\s+install/i.test(readFileSync(join(folder, n), "utf8"))) return n; } catch { /* unreadable */ }
+  }
+  return null;
+}
+
 export async function pythonFor(service: Service, extra: string[] = []): Promise<{ python: string } | { blocked: string }> {
   if (service.kind === "Django") return { blocked: "Mtool cannot start Django projects yet" };
   const own = projectPython(service.folder);
   if (own && (await execute([own, "-c", "import sys, importlib.util as u; sys.exit(any(u.find_spec(m) is None for m in sys.argv[1:]))", ...service.modules], service.folder, 60)).code === 0) return { python: own };
-  if (!service.requirements) return { blocked: `The project does not say which Python packages it needs. Write requirements.txt with: ${service.imports.join(", ")}` };
+  if (!service.requirements) { const inst = findInstaller(service.folder); return { blocked: `It has no requirements.txt. Its imports are: ${service.imports.join(", ")}.${inst ? ` Its own installer ${inst} installs these — run it once, then Mtool can use that environment.` : " Add a requirements.txt (or a .venv) so Mtool can install them in a copy."}` }; }
   if (HUGE.test(service.requirements)) return { blocked: `Its Python packages are not installed, and ${HUGE.exec(service.requirements)![1]} is too large to download without asking. Make a .venv folder with them in ${basename(service.folder)}` };
   const base = findProgram(["python3", "python"]);
   if (!base) return { blocked: "Python is not installed on this computer" };

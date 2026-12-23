@@ -114,6 +114,15 @@ const ROLE: [RegExp, string][] = [
 ];
 const extOf = (f: string) => (basename(f).toLowerCase() === "dockerfile" ? "dockerfile" : extname(f).slice(1).toLowerCase());
 
+/** Strips credentials, query and fragment from a git remote so no token or password is ever returned or saved. */
+function cleanRemote(raw: string): { remote: string | null; host: string | null } {
+  const url = raw.trim();
+  if (!url) return { remote: null, host: null };
+  const scp = /^[\w.+-]+@([\w.-]+):(.+)$/.exec(url); // git@github.com:owner/repo.git
+  if (scp) return { remote: `${scp[1]}/${scp[2]!.replace(/\.git$/, "")}`, host: scp[1]! };
+  try { const u = new URL(url); return { remote: `${u.host}${u.pathname}`.replace(/\.git$/, ""), host: u.hostname }; } catch { return { remote: null, host: null }; }
+}
+
 /** Per-language dependency manifests. Each pulls the declared dependency names out of the manifest text,
  * then well-known ones are mapped to a framework/library label. This is how the companion reaches past the
  * top languages into Go, Rust, Java, PHP, Ruby, .NET and Dart without running anything. */
@@ -210,8 +219,7 @@ export async function survey(root: string): Promise<Survey> {
   const g = (args: string[]) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
   const isRepo = g(["rev-parse", "--is-inside-work-tree"]).stdout.trim() === "true";
   if (isRepo) {
-    const remote = g(["remote", "get-url", "origin"]).stdout.trim() || null;
-    const host = remote ? (remote.match(/(?:@|\/\/)([^/:]+)/)?.[1] ?? null) : null;
+    const { remote, host } = cleanRemote(g(["remote", "get-url", "origin"]).stdout.trim());
     git = { remote, host, branch: g(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim() || null, uncommitted: g(["status", "--porcelain"]).stdout.trim().split("\n").filter(Boolean).length, last_commit: g(["log", "-1", "--format=%h %s"]).stdout.trim() || null };
   }
   // A build-output or dependency folder that is committed to git is clutter; report it once, not file by file.

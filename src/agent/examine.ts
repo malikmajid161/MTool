@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix as p, resolve } from "node:path";
@@ -37,6 +37,16 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const fromArea = async (work: AreaReport | Promise<AreaReport>): Promise<Result> => { const r = await work; return { problems: r.problems, area: r.result, message: r.result.message }; };
 
 /** How often each file changed in the last 90 days. null without Git. */
+/** Immediate subfolders that are each their own project, when the root itself is not a project — i.e. a collection. */
+function collectionRoots(root: string): string[] {
+  const NAMES = ["package.json", "go.mod", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "composer.json", "Gemfile", "pyproject.toml", "requirements.txt", "pubspec.yaml"];
+  const isProject = (dir: string) => { try { return NAMES.some((n) => existsSync(join(dir, n))) || readdirSync(dir).some((f) => /\.(csproj|fsproj|sln)$/.test(f)); } catch { return false; } };
+  if (isProject(root)) return []; // the root is itself a project, so it is not a collection
+  let kids: string[] = []; try { kids = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules").map((d) => d.name); } catch { return []; }
+  const projects = kids.filter((k) => isProject(join(root, k)));
+  return projects.length >= 2 ? projects : [];
+}
+
 async function changes(root: string): Promise<Map<string, number> | null> {
   const text = await new Promise<string | null>((done) => execFile("git", ["log", "--since=90.days", "--name-only", "--format=", "--relative", "--", "."], { cwd: root, maxBuffer: 50_000_000, timeout: 20_000, windowsHide: true }, (e, out) => done(e ? null : out)));
   if (text === null) return null;
@@ -267,7 +277,13 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const weight = { returned: 0, new: 1, known: 1 };
     const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site|check):/.test(f.step)) ? "ran" : "read" }; })
       .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
-    e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
+    // R008-2: a folder holding several independent projects is a collection, not one project. Root-level
+    // delivery checks (README, changelog, CI) are misleading there, so suppress them and point at the projects.
+    const collection = collectionRoots(root);
+    const ROOT_ONLY = new Set(["The project has no README", "There is no list of changes", "No tests run when code is pushed"]);
+    const kept = collection.length ? all.filter((p) => !ROOT_ONLY.has(p.title)) : all;
+    if (collection.length) e.limits.push(`This folder holds ${collection.length} separate projects (${collection.slice(0, 8).join(", ")}${collection.length > 8 ? ", …" : ""}). Top-level README, changelog and CI checks were skipped because they belong to each project — examine a project on its own for an accurate report.`);
+    e.problems = kept.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
     e.risks = findRisks(e.problems, files, await changes(root));
     if (options.ai && e.runs && !options.signal?.aborted) {
