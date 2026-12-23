@@ -1,10 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Check, RuleResult, Scalar, Run, StageId, RunId, Verdict } from '../../contracts/evidence';
 
 export const stageNames: Record<StageId, string> = { browser: 'Browser', api: 'API', database: 'Database' };
 export const display = (value: Scalar | undefined) => value == null ? 'Missing' : String(value);
 export const verdictNames: Record<Verdict, string> = { PASS: 'Pass', VIOLATION: 'Violation', UNSTABLE: 'Unstable', BASELINE_FAILED: 'Baseline failed', INCONCLUSIVE: 'Inconclusive' };
 export type OpenEvidence = (run: Run, stage: StageId, trigger: HTMLButtonElement) => void;
+
+function describeViolation(issue: NonNullable<Check['violation']>) {
+  const readings = new Map([
+    ['expected total', 'The project manifest expected'],
+    ['api confirmed_total', 'The API confirmed'],
+    ['browser displayed_total', 'The browser displayed'],
+    ['database saved_total', 'The database saved'],
+  ]);
+  const left = readings.get(issue.left_label);
+  const right = readings.get(issue.right_label);
+  if (!left || !right || issue.left == null || issue.right == null) return issue.message;
+  return left + ' ' + display(issue.left) + '. ' + right + ' ' + display(issue.right) + '.';
+}
 
 const headlines = {
   PASS: 'Every rule held in all three runs',
@@ -36,10 +49,16 @@ export function Joint({ outcome, left, right, leftName = 'API', rightName = 'Dat
 export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: string; check: Check; onEvidence: OpenEvidence }) {
   const [expanded, setExpanded] = useState<Partial<Record<RunId, boolean>>>({});
   const [selectedRun, setSelectedRun] = useState<RunId>('failing');
-  if (check.status === 'error') return <section className="result error-result"><p className="eyebrow">Check error</p><h1>{check.summary}</h1><p role="alert">{check.error}</p><p>Review the error, then run the check again.</p></section>;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.closest('.result')?.scrollIntoView?.({ block: 'nearest' });
+  }, [check.check_id]);
+  if (check.status === 'error') return <section className="result error-result"><p className="eyebrow">Check error</p><h1 ref={heading} tabIndex={-1}>{check.summary}</h1><p role="alert">{check.error}</p><p>Review the error, then run the check again.</p></section>;
 
   const violation = check.violation;
   const runs = [...check.runs.filter(run => run.role === 'working'), ...check.runs.filter(run => run.role === 'failing')];
+  const changed = runs.find(run => run.role === 'failing');
   const tone = check.verdict?.toLowerCase().replace('_', '-') ?? 'inconclusive';
   return <>
     <section className={`result ${tone}`}>
@@ -47,12 +66,19 @@ export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: st
         <div>
           <p className="eyebrow">{buildLabel ?? check.build} <span aria-hidden="true">/</span> <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
           {check.verdict && <span className={`verdict ${tone}`} data-testid="verdict">{verdictNames[check.verdict]}</span>}
-          <h1>{check.verdict ? headlines[check.verdict] : 'Check is running'}{violation && <>, first seen at {stageNames[violation.observed_at]}</>}</h1>
+          <h1 ref={heading} tabIndex={-1}>{check.verdict ? headlines[check.verdict] : 'Check is running'}{violation && <>, first seen at {stageNames[violation.observed_at]}</>}</h1>
         </div>
         {violation && <p className="limit">{violation.limit}</p>}
       </div>
-      {(!check.verdict || violation || check.summary.replace(/\.$/, '') !== headlines[check.verdict]) && <p className="summary">{violation?.message ?? check.summary}</p>}
-      <p className="rule"><span>Rule</span> {violation?.statement ?? check.rule.statement}</p>
+      {(!check.verdict || violation || check.summary.replace(/\.$/, '') !== headlines[check.verdict]) && <div className="result-story">
+        <div><h2>{check.verdict === 'PASS' ? 'Result' : 'What happened'}</h2><p>{violation ? describeViolation(violation) : check.summary}</p></div>
+        {violation && <div><h2>Where it appeared</h2><p>{stageNames[violation.observed_at]} · {runs.find(run => run.run_id === violation.run_id)?.label ?? violation.run_id}</p></div>}
+      </div>}
+      {check.verdict === 'PASS' && changed && <div className="result-story">
+        <div><h2>Changed input</h2><p>{changed.label}</p></div>
+        <div><h2>Browser result</h2><p>{display(changed.browser.outcome)}</p></div>
+      </div>}
+      <p className="rule"><span>Expected behavior</span> {violation?.statement ?? check.rule.statement}</p>
       {violation && <div className="compared-values" data-testid="compared-values">
         <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
         <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
@@ -65,7 +91,8 @@ export function CheckResult({ check, buildLabel, onEvidence }: { buildLabel?: st
       <div className="sheet">
         <div className="sheet-head"><span>Run / inputs</span><span>Browser</span><span>API</span><span aria-hidden="true" /><span>Database</span></div>
         {runs.map(run => <article className={`run ${run.rule.outcome}`} key={run.run_id} aria-label={run.run_id}>
-          <header className="run-label"><span className="eyebrow">{run.run_id.replace('-', ' ')}</span><h3>{run.label}</h3>{expanded[run.run_id] && <dl>{Object.entries(run.inputs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{display(value)}</dd></div>)}</dl>}<button className="fields-toggle" aria-expanded={!!expanded[run.run_id]} onClick={()=>setExpanded(current=>({...current,[run.run_id]:!current[run.run_id]}))}>{expanded[run.run_id]?'Fewer fields':'All fields'}</button></header>
+          <header className="run-label"><span className="eyebrow">{run.role === 'failing' ? 'Changed input' : run.run_id.replace('-', ' ')}</span><h3>{run.label}</h3>
+            <span className="run-outcome">{{ held: 'Rule held', violated: 'Rule broken', not_evaluated: 'Not evaluated' }[run.rule.outcome]}</span>{expanded[run.run_id] && <dl>{Object.entries(run.inputs).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{display(value)}</dd></div>)}</dl>}<button className="fields-toggle" aria-expanded={!!expanded[run.run_id]} onClick={()=>setExpanded(current=>({...current,[run.run_id]:!current[run.run_id]}))}>{expanded[run.run_id]?'Fewer fields':'All fields'}</button></header>
           {(['browser', 'api', 'database'] as const).map(stage => <StageCell expanded={!!expanded[run.run_id]} key={stage} check={check} run={run} stage={stage} onEvidence={(...args) => { setSelectedRun(run.run_id); onEvidence(...args); }} />)}
           <div className="row-joint"><Joint outcome={run.rule.outcome} left={run.rule.left} right={run.rule.right} compact /></div>
         </article>)}

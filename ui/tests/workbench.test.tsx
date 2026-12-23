@@ -18,6 +18,7 @@ const check = violation as Check;
 describe('required acceptance criteria', () => {
   it('1.2 shows the backend violation values at the broken joint', () => {
     render(<CheckResult check={check} onEvidence={vi.fn()} />);
+    expect(screen.getByText('The API confirmed 900. The database saved 950.00.')).toBeVisible();
     const comparison = screen.getByTestId('compared-values');
     expect(within(comparison).getByText('900')).toBeVisible();
     expect(within(comparison).getByText('950.00')).toBeVisible();
@@ -139,3 +140,15 @@ function mockApi(override?: (url: string, init?: RequestInit) => Response | unde
   const project: Project = { name: 'Demo shop', rule: check.rule, stage_rules: check.stage_rules, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => override?.(url, init) ?? Response.json(url === '/api/project' ? project : url === '/api/checks' ? [check] : check)));
 }
+
+it('brings a previous trace into focus when opened from history', async () => {
+  const older = {...check, check_id: 'older', build: 'fixed'};
+  mockApi(url => url === '/api/checks' ? Response.json([check, older]) :
+    url === '/api/checks/older' ? Response.json(older) : undefined);
+  render(<App />);
+  await screen.findByTestId('verdict');
+  await userEvent.click(within(screen.getByRole('region', {name:'Check history'})).getByRole('link', {name:/fixed/}));
+  await waitFor(() => expect(screen.getByRole('heading',{level:1})).toHaveFocus());
+  expect(location.search).toBe('?check=older');
+  expect(screen.getByLabelText('Build')).toHaveValue('fixed');
+});
