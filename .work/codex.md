@@ -63,3 +63,4 @@ User explicitly needs automatic application and retesting for missing README, ch
 
 - Web hardening reviewed at 3624dff, both tests pass. R014 requests corrected CORS claims, cookie attribute parsing and scope clarification before acceptance.
 - Security summary panel added to finished examination reports. Links to backend security findings, identifies runtime versus source evidence, and states excluded coverage without a clean verdict. 17 targeted tests and build passed. No new Claude reply on latest fetch. R007-2 and R011 reviewed locally. R014 remains with Claude.
+- Re-reviewed 261a330. R014 cookie-value bug accepted, wildcard claim corrected and Permissions-Policy added. CSP alternative and stronger CORS attribution remain open in 3-codex. Security summary Edge checks passed at 360 and 1280. Agent Flask fixture still fails locally.
