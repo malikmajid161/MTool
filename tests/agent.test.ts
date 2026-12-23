@@ -269,3 +269,23 @@ test("a large project is surveyed without freezing the event loop (R012-1)", { t
   assert.ok(maxLag < 1500, `event loop stayed responsive during the survey (max lag ${maxLag}ms)`);
   await rm(dir, { recursive: true, force: true });
 });
+
+test("on a git repo the survey counts tracked source, not generated files (R013-1)", { timeout: 60_000 }, async () => {
+  const { survey } = await import("../src/agent/survey.ts");
+  const { spawnSync } = await import("node:child_process");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-tracked-"));
+  const g = (...a: string[]) => spawnSync("git", ["-C", dir, ...a]);
+  g("init", "-q");
+  await mkdir(join(dir, "packages", "api"), { recursive: true });
+  await writeFile(join(dir, "packages", "api", "main.ts"), "export const x = 1;\n");
+  await writeFile(join(dir, "README.md"), "# tracked\n");
+  g("add", "-A"); g("-c", "user.email=a@b", "-c", "user.name=Dev", "commit", "-qm", "init");
+  // a large untracked generated tree that must NOT drown out the tracked source
+  await mkdir(join(dir, "generated"), { recursive: true });
+  for (let i = 0; i < 500; i++) await writeFile(join(dir, "generated", `g${i}.js`), "x".repeat(50));
+  const s = await survey(dir);
+  assert.ok(s.totals.files < 50, `counts tracked source only, not the 500 generated files: ${s.totals.files}`);
+  assert.ok(s.structure.some((x) => x.path === "packages"), `the packages folder appears: ${s.structure.map((x) => x.path).join(",")}`);
+  assert.ok(!s.structure.some((x) => x.path === "generated"), "untracked generated tree is not surveyed");
+  await rm(dir, { recursive: true, force: true });
+});

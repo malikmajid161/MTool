@@ -152,9 +152,30 @@ const MANIFEST: { file: RegExp; deps: (text: string) => string[]; map: [RegExp, 
     map: [[/^fastapi$/, "FastAPI", "framework"], [/^flask$/, "Flask", "framework"], [/^django$/, "Django", "framework"], [/^sqlalchemy$/, "SQLAlchemy", "database"], [/^psycopg/, "PostgreSQL", "database"], [/^pytest$/, "pytest", "test"], [/^torch$|^tensorflow$/, "ML (PyTorch/TF)", "runtime"], [/^pandas$/, "pandas", "runtime"]] },
 ];
 
+/** Files git tracks, as absolute paths — the real source of a repo, without its generated or downloaded files. */
+function trackedFiles(root: string): string[] | null {
+  const r = spawnSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 30_000 });
+  if (r.status !== 0 || !r.stdout) return null;
+  const rel = r.stdout.split("\0").filter(Boolean);
+  return rel.length ? rel.map((p) => join(root, p)) : null;
+}
+
 /** Reads one folder and reports what it is made of. Never runs the project. */
 export async function survey(root: string): Promise<Survey> {
-  const { all, pruned, truncated } = await walkProject(root);
+  // On a git repo, survey the TRACKED source — not 40k generated/downloaded files that would crowd it out.
+  // Tracked files that sit under a build/dependency folder are set aside as committed clutter, reported once.
+  const tracked = trackedFiles(root);
+  let all: string[], pruned: { path: string; why: string }[], truncated: boolean;
+  if (tracked) {
+    const kept: string[] = [], prunedDirs = new Map<string, string>();
+    for (const f of tracked) {
+      const relp = posix(relative(root, f)), segs = relp.split("/");
+      const i = segs.findIndex((s) => PRUNE[s]);
+      if (i >= 0) prunedDirs.set(segs.slice(0, i + 1).join("/"), PRUNE[segs[i]!]!);
+      else kept.push(f);
+    }
+    all = kept.slice(0, MAX_FILES); pruned = [...prunedDirs].map(([path, why]) => ({ path, why })); truncated = kept.length > MAX_FILES;
+  } else ({ all, pruned, truncated } = await walkProject(root));
   const rel = (f: string) => posix(relative(root, f));
   const langCount: Record<string, { files: number; lines: number }> = {};
   const frameworks: Survey["frameworks"] = [];
