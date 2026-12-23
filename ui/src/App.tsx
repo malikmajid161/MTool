@@ -37,7 +37,7 @@ export function App() {
             <button className="primary" disabled={watching || preview || starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
           </form>
         </section>
-        {!loading && !check && project && <WatchPanel project={project.name} build={build} active={watching} setActive={setWatching} enabled={!!build&&!preview&&!starting} refresh={reloadHistory}/>}
+        {!loading && !preview && !check && project?.project_id && <WatchPanel key={project.project_id} projectId={project.project_id} project={project.folder || project.name} build={build} setActive={setWatching} enabled={!!build&&!preview&&!starting} refresh={reloadHistory}/>}
         {issue && <section className="connection-error" role="alert">
           <h2>{issue.status === 409 ? 'A check is already running' : issue.status === 0 ? 'Backend unavailable' : 'Request could not finish'}</h2>
           <p>{issue.message}</p>{issue.status === 0 && <p>Run <code>npm run serve</code> in the project root, then retry.</p>}{conflictId && <a href={`?check=${encodeURIComponent(conflictId)}`} onClick={event => { event.preventDefault(); void openCheck(conflictId); }}>Open running check</a>}<button onClick={() => void initialize()}>Retry</button>
@@ -59,11 +59,11 @@ export function App() {
             </li>)}</ol>}{streamIssue && <p role="status">Progress connection interrupted. Reconnecting… <button onClick={() => { retryProgress(); }}>Retry progress</button>
             </p>}</section>}
         </> : !issue && project && !watching && <TraceStart project={project} onPreview={setPreview}/>}
-        <section hidden={loading} id="history" className="history" aria-labelledby="history-title">
+        <section hidden={loading || preview} id="history" className="history" aria-labelledby="history-title">
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>
             <button onClick={() => { reloadHistory(); }}>Refresh history</button>
-          </div>{history.length ? <ul>{history.map(item => <li key={item.check_id}>
+          </div><p className="muted" style={{overflowWrap:"anywhere"}}>Active project � {project?.folder || project?.name}</p>{history.length ? <ul>{history.map(item => <li key={item.check_id}>
             <a aria-current={check?.check_id === item.check_id ? 'page' : undefined} href={`?check=${encodeURIComponent(item.check_id)}`} target={watching?"_blank":undefined} rel="noopener" onClick={event => { if(watching || event.metaKey || event.ctrlKey || event.shiftKey)return; event.preventDefault(); void openCheck(item.check_id); }}>
               <span className="history-meta">
                 <strong>{item.build}</strong>

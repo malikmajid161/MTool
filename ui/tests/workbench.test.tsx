@@ -160,7 +160,7 @@ it('starts at the configured project, previews a local tree and never sends sele
  render(<App/>);
  expect(await screen.findByRole('heading',{name:'Start a local trace'})).toBeVisible();
  expect(screen.queryByTestId('verdict')).toBeNull();
- const input=screen.getByLabelText('Choose project folder');
+ const input=screen.getByLabelText('Preview file names only');
  const file=(path:string)=>Object.defineProperty(new File(['private'],path.split('/').at(-1)!), 'webkitRelativePath',{value:path});
  const calls=vi.mocked(fetch).mock.calls.length;
  await userEvent.upload(input,[file('shop/src/cart.ts'),file('shop/.env'),file('shop/mtool.manifest.json')]);
@@ -170,6 +170,7 @@ it('starts at the configured project, previews a local tree and never sends sele
  expect(screen.queryByText('.env')).toBeNull();
  expect(fetch).toHaveBeenCalledTimes(calls);
  expect(screen.getByRole('button',{name:'Run check'})).toBeDisabled();
+ expect(screen.queryByRole('region',{name:'Check history'})).toBeNull();
  await userEvent.click(screen.getByRole('button',{name:'Close preview'}));
  expect(screen.getByRole('button',{name:'Run check'})).toBeEnabled();
 });

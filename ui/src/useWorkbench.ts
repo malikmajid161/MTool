@@ -95,7 +95,7 @@ export function useWorkbench(onNavigate: () => void) {
   async function startCheck() {
     setStarting(true); setIssue(null); setConflictId(null);
     try {
-      const result = await request<{ check_id: string }>('/api/checks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ build }) });
+      const result = await request<{ check_id: string }>('/api/checks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ build, project_id: project?.project_id }) });
       await openCheck(result.check_id);
       await refreshHistory();
     } catch (error) {

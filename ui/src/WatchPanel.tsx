@@ -1,133 +1,119 @@
 import { useEffect, useRef, useState } from 'react';
-import { startWatch } from './watch';
-import type { Check } from '../../contracts/evidence';
+import type { WatchState } from '../../contracts/evidence';
+import { request } from './api';
 
 export function WatchPanel({
   project,
+  projectId,
   build,
   enabled,
-  active,
   setActive,
   refresh,
 }: {
   project: string;
+  projectId: string;
   build: string;
   enabled: boolean;
-  active: boolean;
   setActive: (active: boolean) => void;
   refresh: () => void;
 }) {
-  const [message, setMessage] = useState('');
-  const [latest, setLatest] = useState<Check>();
-  const [folder, setFolder] = useState('');
-  const stop = useRef<(() => void) | undefined>(undefined);
-  const alive = useRef(true);
-  const supported = !!window.showDirectoryPicker && !!window.FileSystemObserver;
+  const [state, setState] = useState<WatchState>();
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const latest = useRef<string | null>(null);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
   useEffect(() => {
-    alive.current = true;
-    const end = () => {
-      stop.current?.();
-      stop.current = undefined;
-      setActive(false);
-      setMessage('Watch stopped.');
-    };
-    window.addEventListener('pagehide', end);
-    return () => {
-      alive.current = false;
-      stop.current?.();
-      window.removeEventListener('pagehide', end);
-      setActive(false);
-    };
-  }, [setActive]);
-  async function start() {
-    if (!enabled || active || !window.showDirectoryPicker) return;
-    setActive(true);
-    setFolder('');
-    setLatest(undefined);
-    setMessage('Choose the root of the active project.');
-    try {
-      const dir = await window.showDirectoryPicker({ mode: 'read' });
-      if (!alive.current) return;
-      setFolder(dir.name);
-      setMessage('Checking the project manifest…');
-      const disconnect = await startWatch(dir, project, build, (update) => {
-        if (!alive.current) return;
-        setMessage(update.message);
-        if (update.check) {
-          setLatest(update.check);
-          if (update.check.status !== 'running') refresh();
+    if (saving) return;
+    let closed = false;
+    let timer: number;
+    async function read() {
+      try {
+        const next = await request<WatchState>('/api/watch');
+        if (closed) return;
+        setState(next);
+        setError('');
+        setActive(next.project_id !== projectId || next.active);
+        if (
+          next.project_id === projectId &&
+          next.last_check_id &&
+          latest.current !== next.last_check_id
+        ) {
+          latest.current = next.last_check_id;
+          refreshRef.current();
         }
-        if (update.stopped) {
-          stop.current = undefined;
-          setActive(false);
-        }
-      });
-      if (!alive.current) {
-        disconnect();
-        return;
+      } catch (e) {
+        if (!closed) setError(String(e));
       }
-      stop.current = disconnect;
-      setMessage('Watching for changes.');
+      if (!closed) timer = window.setTimeout(read, 3000);
+    }
+    void read();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+    };
+  }, [saving, projectId, setActive]);
+
+  const [failure, setFailure] = useState('');
+  async function toggle() {
+    if (!state) return;
+    setSaving(true);
+    setFailure('');
+    try {
+      const next = await request<WatchState>('/api/watch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          state.active
+            ? { active: false }
+            : { active: true, build, project_id: projectId },
+        ),
+      });
+      setState(next);
+      setActive(next.active);
     } catch (e) {
-      if (!alive.current) return;
-      setActive(false);
-      setMessage(
-        e instanceof DOMException ? 'Folder access cancelled or unavailable.' : (e as Error).message,
-      );
+      setFailure(String(e));
+    } finally {
+      setSaving(false);
     }
   }
+
+  if (state && state.project_id !== projectId)
+    return <p role="alert">Project changed. Reload before running checks.</p>;
   return (
     <section className="watch-panel" aria-label="Automatic checks">
       <div>
         <h2>Check on save</h2>
+        <p>{project}</p>
         <p>
-          Watch source files for {project}. Edits run the selected build automatically. Fixes always require
-          approval.
+          Checks continue while the server runs, even after you close this tab.
+          Fixes require approval.
         </p>
-        {!supported ? (
-          <p>Open this page in a desktop browser with folder observation support, such as Edge.</p>
-        ) : (
+        <p role="status">
+          {error || state?.message || 'Reading watch settings…'}
+        </p>
+        {failure && <p role="alert">{failure}</p>}
+        {state?.active && (
           <p>
-            Keep this tab open. Choose the same folder the server runs. Matching manifests cannot distinguish
-            identical copies.
+            Build {state.build} · Checks started {state.checks_started}
           </p>
         )}
-        <div role="status">
-          {message && (
-            <p>
-              {active && folder ? (
-                <b>
-                  {folder} · {build} ·{' '}
-                </b>
-              ) : null}
-              {message}
-            </p>
-          )}
-          {latest && (
-            <a target="_blank" rel="noopener" href={'?check=' + latest.check_id}>
-              {latest.summary} · Open trace ↗
-            </a>
-          )}
-        </div>
+        {state?.last_change && <p>Last change · {state.last_change.file}</p>}
+        {state?.last_check_id && (
+          <a href={'?check=' + encodeURIComponent(state.last_check_id)}>
+            Open latest automatic check
+          </a>
+        )}
       </div>
-      {supported &&
-        (active ? (
-          <button
-            disabled={!stop.current}
-            onClick={() => {
-              stop.current?.();
-              stop.current = undefined;
-              setActive(false);
-              setMessage('Watch stopped. Any trace already started will finish.');
-            }}
-          >
-            Stop watching
-          </button>
-        ) : (
-          <button disabled={!enabled} onClick={start}>
-            Watch changes
-          </button>
-        ))}
+      {state && (
+        <button
+          disabled={saving || !!error || (!state.active && !enabled)}
+          onClick={toggle}
+        >
+          {state.active ? 'Stop watching' : 'Watch changes'}
+        </button>
+      )}
     </section>
   );
 }
