@@ -29,7 +29,8 @@
     "tool": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts tool",
     "tools:acceptance": "node --disable-warning=ExperimentalWarning src/toolbox/acceptance.ts",
     "affected": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts affected",
-    "shortcut": "node src/shortcut.ts"
+    "shortcut": "node src/shortcut.ts",
+    "examine": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts examine"
   },
   "dependencies": {
     "ajv": "8.20.0",

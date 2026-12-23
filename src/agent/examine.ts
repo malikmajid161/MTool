@@ -1,0 +1,203 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, extname, join, posix as p, resolve } from "node:path";
+import type { ExaminationEvent, Examination, ExaminationStep, ExaminedProblem, RiskFile } from "../../contracts/examination.ts";
+import type { AreaResult } from "../../contracts/health.ts";
+import { interfaceReport } from "../health/interface.ts";
+import { database, delivery, documents, reliability, structure } from "../health/signals.ts";
+import { isTest, readSource, type SourceFile } from "../health/source.ts";
+import { lint, packages, security, tests, types, type AreaReport, type Found } from "../health/tools.ts";
+import { startPage } from "../page-server.ts";
+import { realFolder } from "../project.ts";
+import { newSiteCheck, runSiteCheck } from "../site/check.ts";
+import { parseSiteRequest } from "../site/request.ts";
+import { newId } from "../store.ts";
+import { install, toolPython } from "../toolbox/install.ts";
+import { findTool } from "../toolbox/registry.ts";
+import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
+import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
+import { pythonFor, startService, workingCopy } from "./run-parts.ts";
+import { understand, type Understanding } from "./understand.ts";
+
+const RAN = new Set(["types", "lint", "tests", "packages", "interface"]), RANK = { problem: 0, warning: 1, note: 2 };
+const AREAS = ["tests", "security", "interface", "types", "database", "reliability", "packages", "lint", "delivery", "documents", "structure", "opinion"];
+interface Result { problems: Found[]; area: AreaResult | null; message: string; blocked?: string }
+interface Plan { id: string; name: string; why: string; tools: string[]; /** Files that can change the result. */ looks: (file: string) => boolean; extra?: string; runs: boolean; work: () => Promise<Result> }
+
+export const newExamination = (folder: string, runs: boolean): Examination => ({ schema_version: 1, examination_id: newId(), folder: resolve(folder), project: basename(resolve(folder)), status: "running", started_at: new Date().toISOString(), finished_at: null, runs, parts: [], steps: [], areas: [], problems: [], fixed: [], risks: [], verdict: null, summary: "Looking at the project", saved_ms: 0, limits: [], error: null });
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const fromArea = async (work: AreaReport | Promise<AreaReport>): Promise<Result> => { const r = await work; return { problems: r.problems, area: r.result, message: r.result.message }; };
+
+/** How often each file changed in the last 90 days. null without Git. */
+async function changes(root: string): Promise<Map<string, number> | null> {
+  const text = await new Promise<string | null>((done) => execFile("git", ["log", "--since=90.days", "--name-only", "--format=", "--relative", "--", "."], { cwd: root, maxBuffer: 50_000_000, timeout: 20_000, windowsHide: true }, (e, out) => done(e ? null : out)));
+  if (text === null) return null;
+  const all = new Map<string, number>();
+  for (const f of text.split("\n").filter(Boolean)) all.set(f, (all.get(f) ?? 0) + 1);
+  return all;
+}
+
+/** Files that some test reaches through its imports, directly or through other files. */
+export function reachedByTests(files: SourceFile[]): Set<string> {
+  const names = new Set(files.map((f) => f.file)), reached = new Set<string>(), open = files.filter((f) => isTest(f.file)).map((f) => f.file), by = new Map(files.map((f) => [f.file, f]));
+  const find = (from: string, to: string): string[] => {
+    if (!to.startsWith(".")) return [];
+    const path = p.normalize(p.join(p.dirname(from), to)), plain = path.replace(/\.[cm]?js$/, "");
+    return [path, ...[".ts", ".tsx", ".js", ".jsx", ".mjs"].flatMap((e) => [plain + e, `${plain}/index${e}`])].filter((x) => names.has(x)).slice(0, 1);
+  };
+  while (open.length) {
+    const file = open.pop()!;
+    if (reached.has(file)) continue;
+    reached.add(file);
+    const text = by.get(file)!.text;
+    for (const m of text.matchAll(/(?:from\s+|import\s*\(?\s*|require\(\s*)["']([^"']+)["']/g)) open.push(...find(file, m[1]!));
+    if (file.endsWith(".py")) for (const m of text.matchAll(/^\s*(?:from\s+([\w.]+)\s+import\s+([\w, ]+)|import\s+([\w.]+))/gm)) {
+      const base = (m[1] ?? m[3])!.replace(/^\.+/, "").replaceAll(".", "/"), ends = [`${base}.py`, ...(m[2] ?? "").split(",").map((x) => `${base ? `${base}/` : ""}${x.trim()}.py`)];
+      open.push(...files.filter((f) => ends.some((e) => f.file === e || f.file.endsWith(`/${e}`)) && f.file.split("/")[0] === file.split("/")[0]).map((f) => f.file));
+    }
+  }
+  return reached;
+}
+
+/** Runs one tool of the toolbox outside of the interface. */
+async function useTool(id: string, inputs: Record<string, string>, project: string, say: (t: string) => void): Promise<Outcome> {
+  const tool = findTool(id)!, folder = join(tmpdir(), `mtool-step-${newId()}`);
+  if (tool.needs && "packages" in tool.needs) await install(tool, say);
+  await mkdir(folder, { recursive: true });
+  const never = () => { throw new ToolError("This tool cannot be used here"); };
+  return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python: toolPython(tool), program: never, serve: never as Context["serve"], onStop: () => {} });
+}
+
+function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () => Promise<string>, say: (t: string) => void, limits: string[]): Plan[] {
+  const code = (f: string) => /\.([cm]?[jt]sx?|vue|svelte)$/.test(f), json = (f: string) => /(package|tsconfig[^/]*)\.json$/.test(f), any = () => true, plan: Plan[] = [];
+  const add = (x: Plan) => plan.push(x), day = new Date().toISOString().slice(0, 10);
+  add({ id: "security", name: "Secrets and dangerous code", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(security(root, files)) });
+  add({ id: "reliability", name: "Hidden errors and missing time limits", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(reliability(files)) });
+  if (files.some((f) => f.file.endsWith(".sql"))) add({ id: "database", name: "Database schema and queries", why: "The project has SQL files", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(database(files)) });
+  add({ id: "structure", name: "Structure", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(structure(files)) });
+  add({ id: "delivery", name: "Delivery and documents", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: async () => { const a = await delivery(root, u.packages, files), b = await documents(root, u.packages); return { problems: [...a.problems, ...b.problems], area: a.result, message: `${a.result.message}. ${b.result.message}` }; } });
+  const at = async (root: string) => u.packages.map((x) => ({ ...x, folder: join(root, x.name) }));
+  if (u.packages.length) {
+    if (existsSync(join(root, "package-lock.json"))) add({ id: "packages", name: "Known weaknesses of packages", why: "The project uses npm packages. Asked once a day", tools: ["npm"], looks: json, extra: day, runs: false, work: () => fromArea(packages(root, u.packages, files)) });
+    if (files.some((f) => /(^|\/)tsconfig[^/]*\.json$/.test(f.file))) add({ id: "types", name: "Types", why: "The project uses TypeScript", tools: ["TypeScript"], looks: (f) => code(f) || json(f), runs: true, work: async () => { const c = await copy(); return fromArea(types(c, await at(c), files)); } });
+    if (u.packages.some((x) => /eslint/.test(JSON.stringify(x.pkg.devDependencies ?? {})))) add({ id: "lint", name: "The project's own rules", why: "The project uses ESLint", tools: ["ESLint"], looks: (f) => code(f) || json(f), runs: true, work: async () => { const c = await copy(); return fromArea(lint(c, await at(c), files)); } });
+    if (u.packages.some((x) => x.pkg.scripts?.test)) add({ id: "tests", name: "The project's own tests", why: "The project has a test command", tools: ["Vitest", "npm test"], looks: (f) => !f.endsWith(".md") && !f.endsWith(".py"), runs: true, work: async () => { const c = await copy(); return fromArea(tests(c, await at(c), files, say)); } });
+  }
+  for (const s of u.services) {
+    const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", inside = (f: string) => name === "." || f.startsWith(`${name}/`), area = (status: AreaResult["status"], message: string): AreaResult => ({ area: "tests", status, message });
+    if (s.tests) add({ id: `pytest:${name}`, name: `Python tests of ${name}`, why: "The service has tests", tools: ["pytest"], looks: inside, extra: s.requirements, runs: true, work: async () => {
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked };
+      const c = await copy(), check = await useToolWith("pytest", { path: name }, c, python.python, say);
+      return { problems: (check.problems ?? []), area: area(check.outcome === "failed" ? "problems" : "good", check.summary), message: check.summary };
+    } });
+    if (s.kind === "FastAPI") add({ id: `api:${name}`, name: `Strange requests to ${name}`, why: "The service describes its own API, so requests can be invented", tools: ["Schemathesis"], looks: inside, extra: s.requirements, runs: true, work: async () => {
+      if (s.fixed) return { problems: [], area: null, message: "", blocked: `${s.fixed} always connects to one fixed database. The service was not started, because it could change real data` };
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked };
+      const app = await startService(s, join(await copy(), name), python.python).catch((e: Error) => e);
+      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message };
+      try { const r = await useTool("schemathesis", { schema: `${app.url}/openapi.json`, url: app.url, examples: "15" }, root, say); return { problems: (r.problems ?? []).map((x) => ({ ...x, area: "reliability", title: `${name}: ${x.title}` })), area: { area: "reliability", status: r.outcome === "failed" ? "problems" : "good", message: r.summary }, message: r.summary }; } finally { await app.stop(); }
+    } });
+  }
+  for (const page of u.pages) add({ id: `page:${page.name || "."}`, name: `The page ${page.name || basename(root)} in a real browser`, why: "The project has a page. It is opened with its own packages", tools: ["Playwright", "axe", "React inspector"], looks: (f) => !f.endsWith(".py") && !f.endsWith(".md") && !isTest(f), runs: true, work: async () => {
+    if (!existsSync(join(page.folder, "node_modules")) && !existsSync(join(root, "node_modules"))) return { problems: [], area: null, message: "", blocked: 'The packages are not installed. Run "npm install" in the project first' };
+    const c = await copy();
+    let service: { url: string; stop: () => Promise<void> } | null = null;
+    // The page gets the first service that can be started. Without one, answers that are missing say nothing about the page.
+    for (const s of u.services) { if (service || s.fixed) continue; const python = await pythonFor(s); if (!("blocked" in python)) service = await startService(s, join(c, s.folder.slice(root.length + 1)), python.python).catch(() => null); }
+    const urls = [...new Set(files.filter((f) => f.file.startsWith(page.name ? `${page.name}/` : "") && [".ts", ".tsx", ".js", ".jsx"].includes(extname(f.file))).flatMap((f) => f.text.match(/https?:\/\/(?:localhost|127\.0\.0\.1):\d+/g) ?? []))];
+    let app: Awaited<ReturnType<typeof startPage>> | undefined;
+    try {
+      app = await startPage({ folder: page.name || ".", start: ["npx", "vite", "--port", "{port}", "--strictPort", "--host", "127.0.0.1"], api_urls: urls }, c, service?.url ?? "http://127.0.0.1:9", {}, 90_000);
+      say("Opening the page in a browser");
+      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); });
+      if (!service) { const all = check.findings.length; check.findings = check.findings.filter((f) => f.category !== "failed_request" && !/ERR_|fetch|50[24]|network/i.test(f.title)); if (check.findings.length < all) limits.push(`${page.name || "The page"}: ${plural(all - check.findings.length, "failed request")} not counted, because no server of the project could be started`); }
+      const report = await fromArea(interfaceReport(check, "", files, c));
+      const inside = await useTool("react", { url: app.url }, root, say).catch(() => null);
+      return { ...report, problems: [...report.problems, ...(inside?.problems ?? [])] };
+    } catch (e) { return { problems: [], area: null, message: "", blocked: (e as Error).message }; } finally { await app?.stop(); await service?.stop(); }
+  } });
+  return plan;
+}
+async function useToolWith(id: string, inputs: Record<string, string>, project: string, python: string, say: (t: string) => void): Promise<Outcome> {
+  const tool = findTool(id)!, folder = join(tmpdir(), `mtool-step-${newId()}`), never = () => { throw new ToolError("This tool cannot be used here"); };
+  // pytest itself comes from Mtool only when the service does not bring it.
+  const { execute } = await import("../health/tools.ts");
+  if ((await execute([python, "-c", "import pytest"], project, 60)).code !== 0) { const r = await execute([python, "-m", "pip", "install", "-q", "--disable-pip-version-check", "pytest==9.2.0", "httpx"], project, 300); if (r.code !== 0) throw new ToolError("pytest is not installed in the service's Python"); }
+  await mkdir(folder, { recursive: true });
+  return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python, program: never, serve: never as Context["serve"], onStop: () => {} });
+}
+
+/** Places that several independent areas point to, together with how often a file changes and whether a test reaches it. */
+export function findRisks(problems: ExaminedProblem[], files: SourceFile[], changed: Map<string, number> | null): RiskFile[] {
+  const tested = reachedByTests(files), hasTests = files.some((f) => isTest(f.file)), by = new Map<string, ExaminedProblem[]>();
+  for (const x of problems) for (const f of new Set([x.place?.file, ...x.more_places.map((m) => m.file)])) if (f && !isTest(f)) by.set(f, [...(by.get(f) ?? []), x]);
+  return [...by].map(([file, list]): RiskFile & { score: number } => {
+    const areas = [...new Set(list.map((x) => x.area))], n = changed?.get(file) ?? (changed ? 0 : null), known = !hasTests || tested.has(file);
+    const reason = [`${plural(list.length, "finding")} from ${plural(areas.length, "area")}`, ...(n ? [`changed ${plural(n, "time")} in 90 days`] : []), ...(known ? [] : ["no test reaches it"])].join(", ");
+    return { file, problems: list.length, areas, changes: n, tested: known, reason, score: areas.length * 3 + list.length + Math.min(n ?? 0, 10) / 2 + (known ? 0 : 3) };
+  }).filter((r) => r.areas.length > 1 || r.problems > 2 || (r.changes ?? 0) > 4).sort((a, b) => b.score - a.score).slice(0, 10).map(({ score: _, ...r }) => r);
+}
+
+/** Looks at a whole project. Never throws and never changes the project. */
+export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { fresh?: boolean; memory?: string; signal?: AbortSignal } = {}): Promise<Examination> {
+  const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? memoryPath(root), now = new Date().toISOString();
+  let copied: Promise<Awaited<ReturnType<typeof workingCopy>>> | undefined;
+  try {
+    say("Reading the project");
+    const files = await readSource(root), memory = await recall(path), u = await understand(root);
+    if (!files.length) throw new Error("There is no source code in this folder");
+    e.parts = u.parts;
+    const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
+    const plan = makePlan(u, files, root, copy, say, e.limits), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
+    e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", tools: x.tools, found: 0, duration_ms: 0 }));
+    // One after the other: a test, a browser and a compiler at once make a laptop unusable and results unreliable.
+    for (const [i, step] of plan.entries()) {
+      const shown = e.steps[i]!, key = keyOf(step.id, files.filter((f) => step.looks(f.file)), step.extra ?? ""), old = memory.steps[step.id];
+      if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; continue; }
+      if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; e.limits.push(`${step.name}: not run`); continue; }
+      let result: Result;
+      if (old && old.key === key && !options.fresh) { Object.assign(shown, { status: "reused", message: old.message, duration_ms: 0 }); e.saved_ms += old.duration_ms; result = old; }
+      else {
+        shown.status = "running"; say(step.name);
+        const started = performance.now();
+        try { result = await step.work(); } catch (error) { result = { problems: [], area: null, message: "", blocked: (error as Error).message }; }
+        shown.duration_ms = Math.round(performance.now() - started);
+        shown.status = result.blocked || result.area?.status === "not_checked" ? "blocked" : "done"; shown.message = result.blocked ?? result.message;
+        // Something that was missing can be there next time, so only a real result is kept.
+        if (shown.status === "done") memory.steps[step.id] = { key, problems: result.problems, area: result.area, message: result.message, tools: step.tools, duration_ms: shown.duration_ms };
+      }
+      if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
+      else finished.add(step.id);
+      shown.found = result.problems.length;
+      if (result.area) e.areas.push(result.area);
+      found.push(...result.problems.map((problem) => ({ step: step.id, problem })));
+    }
+
+    say("Connecting the results");
+    const { states, fixed } = compare(memory, found, finished, now);
+    e.fixed = fixed;
+    const groups = new Map<string, { problem: Found; names: string[] }>();
+    for (const { problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
+    const weight = { returned: 0, new: 1, known: 1 };
+    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page):/.test(f.step)) ? "ran" : "read" }; })
+      .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
+    e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
+    for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
+    e.risks = findRisks(e.problems, files, await changes(root));
+    await remember(path, memory);
+
+    const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;
+    e.verdict = e.problems.some((x) => x.severity === "problem" && x.proof === "ran") ? "broken" : count("problem") || count("warning") ? "needs_work" : "healthy";
+    e.summary = `${plural(count("problem"), "problem")} and ${plural(count("warning"), "warning")}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} fixed since the last look` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
+    e.status = options.signal?.aborted ? "stopped" : "finished";
+    e.limits.push("Nothing found means that these steps found nothing. It does not prove that the project has no mistakes");
+  } catch (error) { Object.assign(e, { status: "error", summary: "The project could not be examined", error: (error as Error).message }); }
+  if (copied) await copied.then((c) => c.remove(), () => {});
+  e.finished_at = new Date().toISOString();
+  await mkdir(join(output, e.examination_id), { recursive: true });
+  await writeFile(join(output, e.examination_id, "examination.json"), JSON.stringify(e, null, 2));
+  onEvent({ type: "done", step: e.summary, at: e.finished_at });
+  return e;
+}

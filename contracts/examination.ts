@@ -1,0 +1,60 @@
+import type { AreaResult, HealthProblem, HealthSeverity } from "./health.ts";
+
+/** One look at a whole project of any kind. It chooses its own steps, connects their results and remembers them. */
+export type StepStatus = "waiting" | "running" | "done" | "reused" | "blocked" | "skipped";
+export interface ExaminationStep {
+  id: string;
+  name: string;
+  /** Why the agent chose this step for this project. */
+  why: string;
+  /** reused: nothing that this step looks at has changed, so the last result counts. blocked: something is missing, see message. */
+  status: StepStatus;
+  message: string;
+  /** The tools of the toolbox that did the work. */
+  tools: string[];
+  found: number;
+  duration_ms: number;
+}
+
+export interface ExaminedProblem extends HealthProblem {
+  /** new: not seen before. known: seen in an earlier run. returned: it was fixed once and is back. */
+  state: "new" | "known" | "returned";
+  first_seen: string;
+  /** ran: a tool or the app showed it while running. read: it was found in the code. */
+  proof: "ran" | "read";
+  /** Other findings at the same place, by ID. Two independent findings make a real cause more likely. */
+  related: string[];
+}
+export interface FixedProblem { title: string; file: string | null; severity: HealthSeverity; first_seen: string; /** Its step ran again and did not find it any more. */ fixed_at: string }
+
+/** A file where several signs meet. No single tool sees this. */
+export interface RiskFile { file: string; problems: number; areas: string[]; changes: number | null; tested: boolean; reason: string }
+export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string }
+
+export interface Examination {
+  schema_version: 1;
+  examination_id: string;
+  folder: string;
+  project: string;
+  status: "running" | "finished" | "stopped" | "error";
+  started_at: string;
+  finished_at: string | null;
+  /** false: the code was only read. */
+  runs: boolean;
+  parts: ProjectPart[];
+  steps: ExaminationStep[];
+  areas: AreaResult[];
+  /** Most important first. */
+  problems: ExaminedProblem[];
+  fixed: FixedProblem[];
+  risks: RiskFile[];
+  verdict: "healthy" | "needs_work" | "broken" | null;
+  summary: string;
+  /** Time that the reused steps took when they last ran. */
+  saved_ms: number;
+  /** What nobody looked at, and why. */
+  limits: string[];
+  error: string | null;
+}
+export interface ExaminationEvent { type: "progress" | "done"; step: string; at: string }
+export type ExaminationListItem = Pick<Examination, "examination_id" | "folder" | "project" | "status" | "verdict" | "summary" | "started_at">;

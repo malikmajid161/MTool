@@ -21,6 +21,7 @@ import { newReview, runReview } from "./health/review.ts";
 import { selfFlows, serveSelf } from "./self.ts";
 import type { SiteFlow } from "../contracts/site.ts";
 import { terminalReport } from "./report.ts";
+import { examine, newExamination } from "./agent/examine.ts";
 import { listTools, runTool } from "./toolbox/cli.ts";
 import { startServer } from "./server.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
@@ -109,6 +110,20 @@ async function affected(id: string, proposalId: string, connection?: string): Pr
   if (a.query) console.log(`\n${a.query}`);
   for (const l of a.limits) console.log(`- ${l}`);
   return a.status === "error" ? 2 : 0;
+}
+
+/** Looks at a whole project of any kind. */
+async function look(options: string[]): Promise<number> {
+  const folder = options.find((o) => !o.startsWith("--")), e = newExamination(folder ? resolve(process.env.INIT_CWD ?? process.cwd(), folder) : PROJECT, options.includes("--allow-runs"));
+  await examine(e, join(HOME, "mtool-output", "examinations"), (x) => { if (x.type === "progress") console.error(`  ${x.step}`); }, { fresh: options.includes("--fresh") });
+  console.log(`\n${e.project}: ${e.verdict ?? e.status}. ${e.error ?? e.summary}\n\nParts: ${e.parts.map((x) => `${x.folder} (${x.what})`).join(", ")}\n`);
+  for (const s of e.steps) console.log(`${s.status.padEnd(8)} ${String(s.found).padStart(3)}  ${(s.duration_ms / 1000).toFixed(1).padStart(6)} s  ${s.name}${s.status === "blocked" || s.status === "skipped" ? `\n              ${s.message}` : ""}`);
+  if (e.saved_ms > 1000) console.log(`\nUnchanged steps were not repeated: ${(e.saved_ms / 1000).toFixed(0)} seconds saved`);
+  for (const x of e.problems.slice(0, 25)) console.log(`\n${x.id} ${x.severity.toUpperCase()}${x.state === "known" ? "" : ` ${x.state}`}, ${x.proof === "ran" ? "seen while running" : "read in the code"}: ${x.title}${x.more_places.length ? ` (${x.more_places.length + 1} places)` : ""}\n   ${x.place ? `${x.place.file}:${x.place.line}  ${x.place.lines[x.place.line - x.place.first_line]?.trim().slice(0, 140)}` : x.evidence[0]?.slice(0, 200) ?? ""}\n   Fix: ${x.fix.slice(0, 220)}${x.related.length ? `\n   Meets: ${x.related.join(", ")}` : ""}`);
+  if (e.problems.length > 25) console.log(`\nand ${e.problems.length - 25} more`);
+  if (e.risks.length) console.log(`\nWhere several signs meet:\n${e.risks.map((r) => `  ${r.file}: ${r.reason}`).join("\n")}`);
+  for (const f of e.fixed) console.log(`FIXED: ${f.title}`);
+  return e.status === "error" ? 2 : e.verdict === "broken" ? 1 : 0;
 }
 
 async function init(folder: string): Promise<number> {
@@ -204,6 +219,7 @@ try {
   } else if (command === "acceptance") process.exitCode = await acceptance();
   else if (command === "investigate" && argument) process.exitCode = (await investigate(argument))?.status === "finished" ? 0 : 2;
   else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
+  else if (command === "examine") process.exitCode = await look(process.argv.slice(3));
   else if (command === "health") process.exitCode = await health(process.argv.slice(3));
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
@@ -217,7 +233,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

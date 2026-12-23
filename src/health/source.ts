@@ -6,13 +6,15 @@ export interface SourceFile { file: string; text: string; lines: string[] }
 const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results"]);
 const TEXT = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".ejs", ".hbs", ".css", ".scss", ".json", ".sql", ".py", ".php", ".rb"]);
 const MARKUP = new Set([".tsx", ".jsx", ".html", ".vue", ".svelte", ".ejs", ".hbs", ".js", ".php"]);
+/** Packed copies of a program, such as dist-electron or server-dist. */
+export const BUILT = /^dist[-_.]|[-_.]dist$|^release$|^\.qa|^site-packages$/;
 export const isTest = (file: string) => /(^|\/)(tests?|__tests__|e2e|fixtures|examples|samples)\/|\.(test|spec)\.[a-z]+$/i.test(file);
 
 export async function readSource(root: string): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
   const walk = async (folder: string): Promise<void> => {
     for (const name of (await readdir(folder)).sort()) {
-      if (SKIP.has(name) || files.length >= 5000) continue;
+      if (SKIP.has(name) || BUILT.test(name) || files.length >= 5000) continue;
       const path = join(folder, name), info = await lstat(path);
       if (info.isDirectory()) await walk(path);
       else if (info.isFile() && TEXT.has(extname(name)) && info.size < 500_000 && !/^(package-lock|\.env)/.test(name)) {
