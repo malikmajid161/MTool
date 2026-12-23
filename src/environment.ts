@@ -44,6 +44,13 @@ export function program(command: string[]): [string, string[]] {
   return [name, args];
 }
 
+/** The project's own Python knows its packages. */
+export function withPython(command: string[], folder: string): string[] {
+  if (!/^python3?$/.test(command[0]!)) return command;
+  const own = [".venv", "venv", "env"].map((d) => join(folder, d, process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python")).find((p) => existsSync(p));
+  return own ? [own, ...command.slice(1)] : command;
+}
+
 /** Commands such as "npm start" begin further programs. On Linux and macOS a group of their own lets all of them be stopped. */
 const running = new Set<ChildProcess>();
 const ownGroup = process.platform !== "win32";
@@ -141,7 +148,7 @@ export async function startPostgres(): Promise<{ url: string; port: number; stop
     const admin = new pg.Client({ connectionString: `postgres://mtool:mtool@127.0.0.1:${dbPort}/postgres` });
     await admin.connect();
     try { await admin.query("CREATE DATABASE app"); } finally { await admin.end(); }
-    return { url: `postgres://mtool:mtool@127.0.0.1:${dbPort}/app`, port: dbPort, stop };
+    return { url: `postgresql://mtool:mtool@127.0.0.1:${dbPort}/app`, port: dbPort, stop };
   } catch (error) {
     await stop().catch(() => {});
     throw error;
@@ -175,7 +182,7 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
       ...extra,
     });
     const run = async (command: string[], what: string) => {
-      const child = launch(command, base, variables({}));
+      const child = launch(withPython(command, base), base, variables({}));
       let output = "";
       child.stdout!.on("data", (d) => (output += d));
       child.stderr!.on("data", (d) => (output += d));
@@ -193,7 +200,7 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;
     const logs: string[] = [];
-    app = launch(manifest.app.start, base, variables({ ...build.env, PORT: String(port) }));
+    app = launch(withPython(manifest.app.start, base).map((x) => x.replaceAll("{port}", String(port))), base, variables({ ...build.env, PORT: String(port), PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1" }));
     let startError: Error | undefined;
     app.once("error", (e) => (startError = e));
     for (const stream of [app.stdout!, app.stderr!]) {

@@ -56,8 +56,14 @@ async function buildUi() {
   await npm("run build", ui);
 }
 
+/** Edge or Chrome can show one address without tabs and an address bar, like an application. */
+function appWindow(): string | undefined {
+  if (process.platform !== "win32") return undefined;
+  return [process.env["PROGRAMFILES(X86)"], process.env.PROGRAMFILES, process.env.LOCALAPPDATA].filter(Boolean).flatMap((d) => [join(d!, "Microsoft/Edge/Application/msedge.exe"), join(d!, "Google/Chrome/Application/chrome.exe")]).find(existsSync);
+}
 function open(url: string) {
-  const [program, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] as const : process.platform === "darwin" ? ["open", [url]] as const : ["xdg-open", [url]] as const;
+  const browser = process.env.MTOOL_WINDOW ? appWindow() : undefined;
+  const [program, args] = browser ? [browser, [`--app=${url}`]] as const : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] as const : process.platform === "darwin" ? ["open", [url]] as const : ["xdg-open", [url]] as const;
   // Without a desktop the address in the terminal is enough.
   spawn(program, args, { stdio: "ignore", detached: true, windowsHide: true }).once("error", () => {}).unref();
 }

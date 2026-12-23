@@ -46,7 +46,7 @@ export function setupRoutes({ project, list, open, init }: SetupOptions, { json,
     "GET folders": async (req, res) => {
       const path = await folderOf(new URL(req.url!, "http://localhost").searchParams.get("path") || homedir());
       const names = (await readdir(path, { withFileTypes: true }).catch(() => { throw new RequestError(400, "invalid_folder", "This folder cannot be read"); })).filter((d) => d.isDirectory() && !/^(\.|\$|node_modules$)/.test(d.name)).map((d) => d.name).sort((a, b) => a.localeCompare(b)).slice(0, 500);
-      json(res, 200, { path, parent: dirname(path) === path ? null : dirname(path), folders: names.map((name) => ({ name, path: join(path, name), is_project: existsSync(join(path, name, "package.json")) || existsSync(join(path, name, MANIFEST)) })) } satisfies FolderList);
+      json(res, 200, { path, parent: dirname(path) === path ? null : dirname(path), folders: names.map((name) => ({ name, path: join(path, name), is_project: existsSync(join(path, name, "package.json")) || existsSync(join(path, name, "requirements.txt")) || existsSync(join(path, name, "pyproject.toml")) || existsSync(join(path, name, MANIFEST)) })) } satisfies FolderList);
     },
     "POST projects/inspect": async (req, res) => {
       const folder = await folderOf((await readBody(req)).folder), { name, ready, problem } = await nameOf(folder);

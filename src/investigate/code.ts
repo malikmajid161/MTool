@@ -112,7 +112,7 @@ export async function copyProject(root: string, folders: string[]): Promise<{ ro
       await cp(resolve(root, folder), join(copy, folder), {
         recursive: true,
         filter: (path) => {
-          if (basename(path) === "node_modules") { links.add(relative(root, path)); return false; }
+          if (["node_modules", ".venv", "venv"].includes(basename(path))) { links.add(relative(root, path)); return false; }
           return ![".git", "mtool-output", "coverage"].includes(basename(path)) && !isSecret(path);
         },
       });

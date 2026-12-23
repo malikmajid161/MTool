@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Tickets</title></head>
+  <body>
+    <h1>Tickets</h1>
+    <form id="buy">
+      <p><label>Visitor <input name="visitor" /></label></p>
+      <p><label>Seats <input name="seats" type="number" value="1" min="1" /></label></p>
+      <p><label><input name="student" type="checkbox" /> Student</label></p>
+      <button>Reserve</button>
+    </form>
+    <p id="message"></p>
+    <p id="total"></p>
+    <script>
+      const form = document.getElementById("buy");
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const body = { visitor: form.visitor.value, seats: Number(form.seats.value), student: form.student.checked };
+        const answer = await (await fetch("/tickets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+        document.getElementById("message").textContent = answer.message;
+        document.getElementById("total").textContent = `Total Rs ${answer.total}`;
+      });
+    </script>
+  </body>
+</html>

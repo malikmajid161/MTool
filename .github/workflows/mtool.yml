@@ -32,6 +32,24 @@ jobs:
         shell: bash
       - name: A React page with a server of its own
         run: node --disable-warning=ExperimentalWarning --test tests/react.test.ts
+      - name: A FastAPI project
+        run: node --disable-warning=ExperimentalWarning --test tests/python.test.ts
+        env: { MTOOL_TEST_PYTHON: "1" }
+      - name: The Windows application starts from its shortcut
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mkdir shortcut | Out-Null
+          npm run shortcut -- shortcut
+          $env:MTOOL_NO_OPEN = "1"; $env:MTOOL_PORT = "4777"
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$PWD\shortcut\Mtool.lnk")
+          $app = Start-Process $link.TargetPath -WorkingDirectory $link.WorkingDirectory -PassThru
+          foreach ($i in 1..60) { try { $p = Invoke-RestMethod http://127.0.0.1:4777/api/project; break } catch { Start-Sleep 2 } }
+          if (-not $p.project_id) { throw "Mtool did not start" }
+          "Started: $($p.name)"; taskkill /pid $app.Id /t /f | Out-Null
+          npm run shortcut -- shortcut --remove
+          if (Test-Path shortcut\Mtool.lnk) { throw "The shortcut is still there" }
+          Remove-Item shortcut
       - name: Mtool uses its own interface
         run: npm run selftest
       - name: Every known bug is found at its own stage

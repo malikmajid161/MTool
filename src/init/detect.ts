@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, relative, sep } from "node:path";
 import { parseEnv } from "node:util";
+import { detectPython, isPythonServer, requirementsOf } from "./detect-python.ts";
 import type { PageServer } from "../manifest.ts";
 
 export interface Detection {
@@ -22,11 +23,11 @@ export interface Detection {
 /** The project cannot be tested safely or at all. The message says what to change. */
 export class InitError extends Error {}
 
-const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", "test", "tests", "__tests__", "e2e", "docs", "mtool-output", "mtool-recipes"]);
+const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", "coverage", "test", "tests", "__tests__", "e2e", "docs", "mtool-output", "mtool-recipes", ".venv", "venv", "__pycache__", "site-packages"]);
 const CODE = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"]);
-const posix = (p: string) => p.split(sep).join("/");
+export const posix = (p: string) => p.split(sep).join("/");
 
-async function files(folder: string, depth = 6): Promise<string[]> {
+export async function files(folder: string, depth = 6): Promise<string[]> {
   const found: string[] = [];
   const walk = async (path: string, left: number) => {
     for (const entry of (await readdir(path, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -51,20 +52,25 @@ export function databaseVariable(name: string, value = ""): string | null {
   if (/(NAME|DATABASE|DB)$/i.test(name)) return "{db_name}";
   return null;
 }
-const isPrivate = (name: string, value: string) => /(KEY|SECRET|TOKEN|PASS|PASSWORD|WEBHOOK|DSN|CREDENTIALS?|SID)$/i.test(name) || /^(SMTP|MAIL|EMAIL|TWILIO|STRIPE|AWS|SENDGRID|RESEND)_/i.test(name) || /^\w+:\/\/[^/\s]*@/.test(value);
+export const isPrivate = (name: string, value: string) => /(KEY|SECRET|TOKEN|PASS|PASSWORD|WEBHOOK|DSN|CREDENTIALS?|SID)$/i.test(name) || /^(SMTP|MAIL|EMAIL|TWILIO|STRIPE|AWS|SENDGRID|RESEND)_/i.test(name) || /^\w+:\/\/[^/\s]*@/.test(value);
 
 /** Places in the code that always use one fixed database. Running those would write to the real one. */
 export function fixedDatabase(text: string): number | null {
   const lines = text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).split("\n");
   for (const [i, raw] of lines.entries()) {
     const line = raw.replace(/(^|\s)\/\/.*$/, "");
-    if (/process\.env|import\.meta\.env/.test(line)) continue;
+    if (/process\.env|import\.meta\.env|os\.(environ|getenv)|getenv\(/.test(line)) continue;
     // An address with a variable host or port is built while the program runs, so it is not one fixed database.
-    const url = /["'`]postgres(?:ql)?:\/\/([^"'`]+)/i.exec(line)?.[1];
+    const url = /["'`]postgres(?:ql)?(?:\+\w+)?:\/\/([^"'`]+)/i.exec(line)?.[1];
     if (url && !/\$\{/.test(url.split("@").at(-1)!.split("/")[0]!)) return i + 1;
     if (/\bhost\s*:\s*["'`]/.test(line) && /\b(database|password|user)\s*:/.test(lines.slice(Math.max(0, i - 5), i + 6).join("\n"))) return i + 1;
   }
   return null;
+}
+
+export function sqlFiles(folder: string, all: string[]): string[] {
+  const rank = (f: string) => (/(schema|init|create|tables|structure|database|setup)/i.test(basename(f)) ? 0 : /(seed|data|insert|sample)/i.test(basename(f)) ? 2 : 1);
+  return all.filter((f) => extname(f).toLowerCase() === ".sql" && !/(drop|down|rollback|query|queries)/i.test(basename(f))).map((f) => posix(relative(folder, f))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 /** Turns simple scripts into the program they start, so that stopping it is certain. */
@@ -106,10 +112,11 @@ export async function detect(root: string): Promise<Detection> {
   const below = async (folder: string) => (await readdir(folder, { withFileTypes: true }).catch(() => [])).filter((d) => d.isDirectory() && !SKIP.has(d.name) && !d.name.startsWith(".")).map((d) => join(folder, d.name));
   const folders = [root, ...await below(root), ...await below(join(root, "packages")), ...await below(join(root, "apps"))];
   const all = (await Promise.all(folders.map(packageAt))).filter((p) => p !== null);
-  const server = all.find((p) => DATABASE.some((d) => d in p.deps));
-  const found = await detectServer(server?.folder ?? root), page = server && await detectPage(root, all, server);
+  let server = all.find((p) => DATABASE.some((d) => d in p.deps)), python = false;
+  if (!server) for (const f of folders) if (isPythonServer(await requirementsOf(f))) { server = { folder: f, deps: {}, scripts: {} }; python = true; break; }
+  const found = python ? await detectPython(server!.folder) : await detectServer(server?.folder ?? root), page = server && await detectPage(root, all, server);
   const app_folder = server ? posix(relative(root, server.folder)) : "";
-  if (page && page.folder === (app_folder || ".") && found.start[0] !== "node") throw new InitError('The page and the API start with one command. Add a "start" script that runs only the API, such as "node server.js"');
+  if (page && page.folder === (app_folder || ".") && found.start[0] !== "node" && !python) throw new InitError('The page and the API start with one command. Add a "start" script that runs only the API, such as "node server.js"');
   return { ...found, folder: root, ...(app_folder && { app_folder, name: basename(root), setup_sql: found.setup_sql.map((f) => `${app_folder}/${f}`) }), ...(page && { page, notes: [...found.notes.filter((n) => !/two servers/.test(n)), `The page has its own server in ${page.folder === "." ? "the project folder" : page.folder}. Mtool starts it as well and connects it to the tested API${page.api_urls.length ? ` instead of ${page.api_urls.join(" and ")}` : ""}`] }) };
 }
 
@@ -117,7 +124,7 @@ async function detectServer(folder: string): Promise<Detection> {
   if (!(await stat(folder).catch(() => null))?.isDirectory()) throw new InitError(`The folder ${folder} does not exist`);
   const read = (name: string) => readFile(join(folder, name), "utf8").catch(() => null);
   const packageText = await read("package.json");
-  if (!packageText) throw new InitError(`${folder} has no package.json. Automatic setup works for Node.js projects only. For another language, write mtool.manifest.json by hand`);
+  if (!packageText) throw new InitError(`${folder} has no package.json and no requirements.txt with FastAPI or Flask and a PostgreSQL driver. For another language, write mtool.manifest.json by hand`);
   let pkg: { name?: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
   try { pkg = JSON.parse(packageText); } catch { throw new InitError("package.json is not valid JSON"); }
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
@@ -161,8 +168,7 @@ async function detectServer(folder: string): Promise<Detection> {
   else { const migrate = command(/^(db[:_-])?(migrate|setup|init|create-tables)([:_-](up|latest|run|deploy))?$/i); if (migrate) setup.push(["npm", "run", migrate]); }
   let setup_sql: string[] = [];
   if (!setup.length) {
-    const rank = (f: string) => (/(schema|init|create|tables|structure|database|setup)/i.test(basename(f)) ? 0 : /(seed|data|insert|sample)/i.test(basename(f)) ? 2 : 1);
-    setup_sql = all.filter((f) => extname(f).toLowerCase() === ".sql" && !/(drop|down|rollback|query|queries)/i.test(basename(f))).map((f) => posix(relative(folder, f))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    setup_sql = sqlFiles(folder, all);
   }
   const seed = command(/^(db[:_-])?seed$/i);
   if (seed) setup.push(["npm", "run", seed]);
