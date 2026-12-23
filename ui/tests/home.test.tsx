@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Home } from '../src/Site';
+import { Landing } from '../src/Landing';
 
 it('offers both workflows and resumes a real check by id', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -15,7 +15,7 @@ it('offers both workflows and resumes a real check by id', async () => {
       },
     ]),
   );
-  render(<Home />);
+  render(<Landing />);
   expect(screen.getByRole('link', { name: 'Check a website' })).toHaveAttribute('href', '?site');
   expect(screen.getByRole('link', { name: 'Trace a failure' })).toHaveAttribute('href', '?trace');
   expect(await screen.findByRole('link', { name: /^https:\/\/shop\.test\/ Running Checking pages/ })).toHaveAttribute(
@@ -35,7 +35,7 @@ it('searches saved reports and clears an empty search', async () => {
       },
     ]),
   );
-  render(<Home />);
+  render(<Landing />);
   await screen.findByText('https://shop.test/');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
   expect(screen.queryByText('https://shop.test/')).toBeNull();
@@ -58,7 +58,7 @@ it('switches from website checks to local traces and opens the saved check', asy
         : [],
     ),
   );
-  render(<Home />);
+  render(<Landing />);
   fireEvent.click(screen.getByRole('button', { name: 'Local traces' }));
   expect(await screen.findByRole('link', { name: /^fixed Finished Rule held/ })).toHaveAttribute('href', '?check=sample');
 });
@@ -75,7 +75,7 @@ it('keeps running checks visible beyond the first three and filters by status', 
       })),
     ),
   );
-  render(<Home />);
+  render(<Landing />);
   expect(await screen.findByText('Running')).toBeVisible();
   expect(screen.getByRole('link', { name: /^https:\/\/shop\.test\/3 Running/ })).toHaveAttribute('href', '?site=3');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'running' } });
@@ -84,7 +84,7 @@ it('keeps running checks visible beyond the first three and filters by status', 
 });
 it('explains the two entry points and shows the latest completed website check', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([]));
-  render(<Home />);
+  render(<Landing />);
   expect(screen.getByRole('link', { name: 'Recent activity' })).toHaveAttribute('href', '#activity');
   expect(screen.getByRole('heading', { name: 'What can you check?' })).toBeVisible();
   expect(screen.queryByText(/Demo shop/)).toBeNull();
@@ -93,7 +93,7 @@ it('explains the two entry points and shows the latest completed website check',
 });
 it('links the homepage summary to the saved report with its real counts',async()=>{
  vi.spyOn(globalThis,'fetch').mockResolvedValue(Response.json([{site_check_id:'r2',url:'https://example.test',status:'finished',started_at:'2026-12-21T12:00:00Z',summary:'Inspected the shop',counts:{pages:12,problems:3,warnings:4,notes:0}}]));
- render(<Home/>);
+ render(<Landing/>);
  expect(await screen.findByRole('link',{name:'Open full report →'})).toHaveAttribute('href','?site=r2');
  expect(screen.getByText('12')).toBeVisible();
 });

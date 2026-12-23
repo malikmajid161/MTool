@@ -1,4 +1,4 @@
-import {FolderReview} from './FolderReview';
+import { FolderReview } from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
 import type {
   FolderList,
@@ -18,7 +18,9 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 export function ProjectSetup({
   onLock,
+  onFolder,
 }: {
+  onFolder?: (path: string) => Promise<void>;
   onLock?: (locked: boolean) => void;
 }) {
   useEffect(() => {
@@ -54,20 +56,31 @@ export function ProjectSetup({
     const data = await request<FolderList>(
       '/api/folders' + (folder ? '?path=' + encodeURIComponent(folder) : ''),
     );
+    if (
+      typeof data?.path !== 'string' ||
+      !Array.isArray(data.folders) ||
+      data.folders.some(
+        (f) => typeof f?.name !== 'string' || typeof f?.path !== 'string',
+      )
+    )
+      throw Error('Cannot read the folder list.');
     setList(data);
-    setPath(data.path);
+    setPath(onFolder && !folder ? '' : data.path);
   }
   useEffect(() => {
     alive.current = true;
     void run(() => browse());
     void request<KnownProject[]>('/api/projects')
-      .then(items=>setRecent(items.filter(item=>item.name!=='Demo shop')))
+      .then((items) =>
+        setRecent(items.filter((item) => item.name !== 'Demo shop')),
+      )
       .catch(() => setRecent([]));
     return () => {
       alive.current = false;
     };
   }, []);
   async function inspect(folder: string) {
+    if (onFolder) return onFolder(folder);
     const result = await post<ProjectInspection>('/api/projects/inspect', {
       folder,
     });
@@ -121,13 +134,24 @@ export function ProjectSetup({
     );
   }
   const q = setup?.question;
+  const nested = (
+    info as
+      | (ProjectInspection & {
+          projects?: { path: string; folder: string; problem: string | null }[];
+        })
+      | undefined
+  )?.projects;
+
   return (
     <div className="setup-flow">
       <fieldset disabled={busy}>
-        <legend>{info ? 'Selected folder' : 'Choose a project'}</legend>
+        <legend className={onFolder ? 'sr-only' : undefined}>
+          {info ? 'Selected folder' : 'Choose a project'}
+        </legend>
         {!info ? (
           <>
             <form
+              className="folder-action"
               onSubmit={(e) => {
                 e.preventDefault();
                 void run(() => inspect(path.trim()));
@@ -137,11 +161,14 @@ export function ProjectSetup({
                 Project folder
                 <input
                   required
+                  placeholder="Enter a project path or browse below"
                   value={path}
                   onChange={(e) => setPath(e.target.value)}
                 />
               </label>
-              <button disabled={!path.trim()}>Inspect folder</button>
+              <button className="primary" disabled={!path.trim()}>
+                {onFolder ? 'Analyze folder' : 'Inspect folder'}
+              </button>
               <button
                 type="button"
                 onClick={() => run(() => browse(path.trim()))}
@@ -155,7 +182,11 @@ export function ProjectSetup({
                 {recent.map((p) => (
                   <button
                     key={p.project_id}
-                    onClick={() => run(() => inspect(p.folder))}
+                    onClick={() =>
+                      run(() =>
+                        onFolder ? browse(p.folder) : inspect(p.folder),
+                      )
+                    }
                   >
                     {p.folder}
                     {p.current ? ' (active)' : ''}
@@ -165,23 +196,50 @@ export function ProjectSetup({
             )}
             {list && (
               <>
-                <p>{list.path}</p>
-                {list.parent && (
-                  <button onClick={() => run(() => browse(list.parent!))}>
-                    Up one folder
-                  </button>
-                )}
+                <div className="breadcrumb">
+                  <code>{list.path}</code>
+                  {list.parent && (
+                    <button onClick={() => run(() => browse(list.parent!))}>
+                      ↑ Up
+                    </button>
+                  )}
+                </div>
                 <div className="setup-folders">
                   {list.folders.map((f) => (
                     <div key={f.path}>
-                      <button onClick={() => run(() => inspect(f.path))}>
-                        {f.name}
+                      <button
+                        className="folder-entry"
+                        onClick={() =>
+                          run(() =>
+                            onFolder ? browse(f.path) : inspect(f.path),
+                          )
+                        }
+                      >
+                        <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          aria-hidden="true"
+                        >
+                          <path d="M3 7V5q0-1 1-1h6l2 3h8q1 0 1 1v11H3zM3 10h18" />
+                        </svg>
+                        <span>{f.name}</span>
+                        {f.is_project && <small>Project</small>}
                       </button>
                       <button
-                        aria-label={'Browse inside ' + f.name}
-                        onClick={() => run(() => browse(f.path))}
+                        aria-label={
+                          (onFolder ? 'Analyze ' : 'Browse inside ') + f.name
+                        }
+                        onClick={() =>
+                          run(() =>
+                            onFolder ? inspect(f.path) : browse(f.path),
+                          )
+                        }
                       >
-                        Browse →
+                        {onFolder ? 'Analyze →' : 'Browse →'}
                       </button>
                     </div>
                   ))}
@@ -199,14 +257,38 @@ export function ProjectSetup({
                 ))}
                 {!info.ready && !info.commands ? (
                   <>
-                    <FolderReview key={info.folder} folder={info.folder}/>
+                    {nested?.length ? (
+                      <div>
+                        <h2>Projects in this folder</h2>
+                        {nested.map((child) => (
+                          <div key={child.folder}>
+                            <button
+                              onClick={() => run(() => inspect(child.folder))}
+                            >
+                              {child.path}
+                            </button>
+                            {child.problem && <p>{child.problem}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    <FolderReview key={info.folder} folder={info.folder} />
                     <h2>Live checks</h2>
-                    <p>For a running web app, check pages and test user flows at its local address.</p>
+                    <p>
+                      For a running web app, check pages and test user flows at
+                      its local address.
+                    </p>
                     <a href="?site">Check a running website</a>
-                    <details><summary>Why automatic database tracing is unavailable</summary>
-                    <p>{info.problem}</p></details>
+                    <details>
+                      <summary>
+                        Why automatic database tracing is unavailable
+                      </summary>
+                      <p>{info.problem}</p>
+                    </details>
                   </>
-                ) : info.problem && <p role="status">{info.problem}</p>}
+                ) : (
+                  info.problem && <p role="status">{info.problem}</p>
+                )}
                 {info.disabled.length > 0 && (
                   <p>Disabled during setup · {info.disabled.join(', ')}</p>
                 )}

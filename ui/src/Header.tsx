@@ -24,9 +24,10 @@ export function Header() {
     }
     return () => media.removeEventListener('change', apply);
   }, [theme]);
-  const current = location.search.startsWith('?check') ? '?trace' : location.search.split('=')[0] || '/';
+  const current = /^\?(review|examination)=/.test(location.search) ? '/' : location.search.startsWith('?check') ? '?trace' : location.search.split('=')[0] || '/';
   const pages = [
-    ['Home', '/'],
+    ['Projects', '/'],
+    ['Activity', '?activity'],
     ['Website check', '?site'],
     ['Local trace', '?trace'],
     ['Investigations', '?investigation'],

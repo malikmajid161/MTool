@@ -1,17 +1,17 @@
 :root {
-  font-family: 'IBM Plex Sans', sans-serif;
+  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
   color: var(--ink); background: var(--bg); font-size: 14px; line-height: 20px;
   font-synthesis: none; text-rendering: optimizeLegibility;
   --bg: #EEF1F4; --surface: #FFFFFF; --line: #D3DAE1; --control: #7C8894;
   --ink: #17212B; --muted: #55616D; --accent: #1F4FD1; --on-accent: #FFFFFF;
-  --pass: #17714A; --pass-tint: #E6F4EC; --violation: #B3261E; --violation-tint: #FBEAE8;
+  --pass: #315690; --pass-tint: #E7F0FF; --violation: #B3261E; --violation-tint: #FBEAE8;
   --unstable: #8A5A00; --unstable-tint: #FAF0DA; --inconclusive: #55616D;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
   --bg: #11161C; --surface: #1A2129; --line: #2C3641; --control: #6B7987;
   --ink: #E6EBF0; --muted: #9AA7B4; --accent: #8FB0FF; --on-accent: #11161C;
-  --pass: #6FCF9F; --pass-tint: #17332A; --violation: #FF8F85; --violation-tint: #3A1F1E;
+  --pass: #A3C8FF; --pass-tint: #1F3356; --violation: #FF8F85; --violation-tint: #3A1F1E;
   --unstable: #E5B454; --unstable-tint: #352A14; --inconclusive: #9AA7B4;
   color-scheme: dark;
 }
