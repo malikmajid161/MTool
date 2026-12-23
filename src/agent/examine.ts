@@ -21,6 +21,7 @@ import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
 import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
+import { blameLine } from "./blame.ts";
 import { findChecks } from "./check-command.ts";
 import { execute } from "../health/tools.ts";
 import { findProgram } from "../toolbox/install.ts";
@@ -341,6 +342,8 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     if (collection.length) e.limits.push(`This folder holds ${collection.length} separate projects (${collection.slice(0, 8).join(", ")}${collection.length > 8 ? ", …" : ""}). Top-level README, changelog and CI checks were skipped because they belong to each project — examine a project on its own for an accurate report.`);
     e.problems = kept.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
+    // Tie each placed finding to the commit that last changed its line (top findings only; no-op outside a git repo).
+    for (const a of e.problems.slice(0, 40)) if (a.place) { const who = blameLine(root, a.place.file, a.place.line); if (who) a.introduced = who; }
     e.risks = findRisks(e.problems, files, await changes(root));
     if (options.ai && e.runs && !options.signal?.aborted) {
       const { aiState } = await import("../team/client.ts");

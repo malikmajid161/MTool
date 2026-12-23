@@ -30,6 +30,8 @@ export interface ExaminedProblem extends HealthProblem {
   related: string[];
   /** A fix that a model proposed and a real re-run proved. Absent when none was proven (no AI key, or nothing certain). */
   repair?: { verified: true; plan_id: string; diff: string; retest: string };
+  /** The commit that last changed the line this finding sits on — who to ask about it. Absent when the line is uncommitted or the project is not a git repository. */
+  introduced?: { commit: string; author: string; date: string; summary: string };
 }
 export interface FixedProblem { title: string; file: string | null; severity: HealthSeverity; first_seen: string; /** Its step ran again and did not find it any more. */ fixed_at: string }
 
