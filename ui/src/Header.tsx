@@ -25,7 +25,7 @@ export function Header() {
     return () => media.removeEventListener('change', apply);
   }, [theme]);
   const params = new URLSearchParams(location.search);
-  const current = params.has('investigation')
+  const current = params.has('recipes') ? '?recipes' : params.has('tools') ? '?tools' : params.has('investigation')
     ? '?investigation'
     : params.has('check') || params.has('trace')
       ? '?trace'
@@ -106,6 +106,7 @@ export function Header() {
       <header className="topbar">
         {brand}
         {navigation}
+        <a href="?recipes" aria-current={params.has('recipes')?'page':undefined}>Recipes</a>
         <label className="theme-control">
           Theme
           <select

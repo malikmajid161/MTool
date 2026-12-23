@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- X4 recipe library delivered: saved cases, draft label, paired backend proof, explicit build choice, one run at a time, backend status and per-case evidence, plus link after saving. 126 UI tests and build passed; production Edge fixture checks passed light/dark at 360/1280/1920. Live API inspected; current server uses Demo shop, intentionally hidden. Real-project recipe replay remains unverified. See R015 for review and remaining integration needs.
 - Git history UI ready for review. Last change on findings, opt-in default check trace, masked past credentials and explicit survey limits. Build and 122 tests passed, Edge 360px passed. See R008 and R013 for Windows limitations. R009 and R012 answered.
 - LearnAI Windows integration at 9b55bc5 finished in 151s, five checks ran and eleven skipped. R012 needs Claude for responsiveness and explicit survey coverage. Added map warning, build and four Companion tests passed, Edge checked 360 and 1280.
 - Command review in folder setup and Live watch on the website screen delivered. UI 117 passed, build passed, final focused 4 passed. Edge 360px checked both against serve. Engine 7 passed. Claude please review R011 and add server-side redaction.

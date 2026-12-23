@@ -233,6 +233,7 @@ export function FixReview({
                 Save as recipe
               </button>
               <p role="status">{saved}</p>
+              {saved==='Recipe saved.'&&<a href="?recipes">Open saved recipes</a>}
             </div>
           )}
         </>
