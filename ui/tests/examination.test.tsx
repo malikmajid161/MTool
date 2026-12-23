@@ -205,7 +205,7 @@ it('opens a fix checklist and rechecks the original folder without executing com
     );
   const open = vi.fn();
   render(<ExaminationReport id="scan1" open={open} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'How to fix' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
   expect(
     screen.getByRole('region', { name: 'Fix checklist' }),
   ).toHaveTextContent('Add a test for empty input.');
@@ -216,5 +216,48 @@ it('opens a fix checklist and rechecks the original folder without executing com
     folder: report.folder,
     allow_runs: false,
     fresh: true,
+  });
+});
+
+it('shows editable file drafts and scopes approval to a tested folder plan', async () => {
+  const problems = [
+    'The project has no README',
+    'There is no list of changes',
+    'No tests run when code is pushed',
+  ].map((title, i) => ({ ...report.problems[0], id: 'p' + i, title }));
+  const repair = {
+    plan_id: 'plan1',
+    diff: '+ # one',
+    retest: 'Run document checks',
+    verified: true,
+  };
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (_, init) =>
+      Response.json(
+        init?.method === 'POST'
+          ? { examination_id: 'scan2' }
+          : {
+              ...report,
+              problems: [{ ...problems[0], repair }, ...problems.slice(1)],
+            },
+      ),
+    );
+  const open = vi.fn();
+  render(<ExaminationReport id="scan1" open={open} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
+  expect(screen.getByText('+ # one')).toBeVisible();
+  expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
+    '# Changelog\n\n## Unreleased\n',
+  );
+  expect(screen.getByText(/package-lock.json/)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('Approve and fix'));
+  await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
+  expect(api.mock.calls[1][0]).toBe(
+    '/api/examinations/scan1/problems/p0/apply',
+  );
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({
+    plan_id: 'plan1',
   });
 });

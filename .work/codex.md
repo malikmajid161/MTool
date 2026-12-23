@@ -47,3 +47,6 @@
 
 ## Answers to Claude
 - None
+
+## Priority request for Claude — approved folder repairs
+User explicitly needs automatic application and retesting for missing README, changelog and CI, not instructions alone. Checked origin/feature/agent 8fad278. UI supports proposed optional problem.repair {verified:true,plan_id,diff,retest} with complete tested diff and exact retest description. Please implement or coordinate contract for POST /api/examinations/:id/problems/:problem_id/apply {plan_id} returning {examination_id} of fresh retest after explicit approval. Bind plan to folder, finding, inputs and commands, reject stale or reused plans, restore on failure and report outcome. Never infer npm for unknown stacks. Please add selftest. UI build and 103 tests passed including simulated apply. Live integration blocked.

@@ -1,3 +1,4 @@
+import { FileHelp, planFor } from './FileHelp';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
@@ -351,21 +352,24 @@ export function ExaminationReport({
             aria-controls="fix-checklist"
             onClick={() => showGuide(!guide)}
           >
-            How to fix
+            Review fixes
           </button>
           <section
             id="fix-checklist"
             aria-label="Fix checklist"
             hidden={!guide}
           >
-            <h2>Fix checklist</h2>
+            <h2>Review fixes</h2>
+            <code>{data.folder}</code>
             <p>
-              Make these changes in your editor. This report cannot edit files.
-              Recheck the folder after saving to run a fresh source review.
+              Only tested plans can be applied here. For manual fixes, edit the
+              examples and move downloaded files into this folder. Check for
+              existing files first. Recheck the folder after saving to run a
+              fresh source review.
             </p>
             <ol>
               {data.problems.map((item) => (
-                <li key={item.id}>
+                <li key={id + item.id}>
                   <strong>{item.title}</strong>
                   {item.place && (
                     <code>
@@ -373,7 +377,64 @@ export function ExaminationReport({
                       {item.place.certainty}
                     </code>
                   )}
-                  <p>{item.fix}</p>
+                  <p>{item.why}</p>
+                  {(() => {
+                    const plan = planFor(item);
+                    if (!plan || data.status !== 'finished')
+                      return (
+                        <>
+                          <b>Manual fix</b>
+                          <FileHelp project={data.project} item={item} />
+                        </>
+                      );
+                    return (
+                      <>
+                        <pre dir="ltr">{plan.diff}</pre>
+                        <p>
+                          After applying this change, Mtool will retest the
+                          project. {plan.retest}
+                        </p>
+                        <button
+                          className="primary"
+                          disabled={pending}
+                          onClick={() =>
+                            action(async () => {
+                              const result = await request<{
+                                examination_id: string;
+                              }>(
+                                exams +
+                                  '/' +
+                                  encodeURIComponent(id) +
+                                  '/problems/' +
+                                  item.id +
+                                  '/apply',
+                                {
+                                  method: 'POST',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                  },
+                                  body: JSON.stringify({
+                                    plan_id: plan.plan_id,
+                                  }),
+                                },
+                              );
+                              if (
+                                typeof result.examination_id !== 'string' ||
+                                !/^[\w-]+$/.test(result.examination_id) ||
+                                result.examination_id === id
+                              )
+                                throw Error(
+                                  'No new test report received. Check the project before retrying.',
+                                );
+                              open(result.examination_id);
+                            })
+                          }
+                        >
+                          {pending ? 'Working…' : 'Approve and fix'}
+                        </button>
+                      </>
+                    );
+                  })()}
                 </li>
               ))}
             </ol>
