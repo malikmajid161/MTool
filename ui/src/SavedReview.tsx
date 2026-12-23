@@ -1,3 +1,4 @@
+import { ToolchainSetup } from './ToolchainSetup';
 import { ProjectSetup } from './ProjectSetup';
 import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
@@ -116,6 +117,7 @@ export function SavedReview({ id }: { id: string }) {
                   <div>
                     <strong>{area.area}</strong>
                     <p>{area.message}</p>
+                    {data.status !== 'running' && area.status === 'not_checked' && (area.area === 'types' || area.area === 'lint') && <ToolchainSetup key={id + area.area} id={id} area={area.area} />}
                   </div>
                 </div>
               ))}
@@ -181,6 +183,7 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
 
 
 
