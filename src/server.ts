@@ -25,6 +25,7 @@ import { toRule } from "./manifest.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
 import { ID, Store } from "./store.ts";
+import { setupRoutes, type SetupOptions } from "./init/routes.ts";
 import { toolboxRoutes } from "./toolbox/routes.ts";
 
 const UI = join(HOME, "ui", "dist");
@@ -73,7 +74,7 @@ async function serveUi(path: string, res: ServerResponse) {
   res.end(page);
 }
 
-export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck }
+export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck; /** Starts Mtool again for another project. */ open?: SetupOptions["open"]; projectList?: string; init?: SetupOptions["init"] }
 
 export async function startServer(port: number, options: ServerOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
   const { output = OUTPUT, checkRunner = runCheck, siteRunner = runSiteCheck } = options;
@@ -329,8 +330,9 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       json(res, 200, await jobs.run("recipe", recipe.recipe_id, () => runRecipe(recipe, build, manifest)));
     },
   };
+  const setup = setupRoutes({ project: PROJECT, list: options.projectList ?? join(HOME, "mtool-output", "projects.json"), open: options.open, init: options.init }, { json, readBody, jobs });
   const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
-  const table = Object.entries({ ...routes, ...toolbox.routes }).map(([key, handler]) => {
+  const table = Object.entries({ ...routes, ...toolbox.routes, ...setup }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];
     return { method, parts: pattern.split("/"), handler };
   });

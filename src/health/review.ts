@@ -46,7 +46,7 @@ async function openInterface(root: string, o: ReviewOptions, say: (t: string) =>
     if (!url && o.serve) ({ url, close } = await o.serve());
     else if (!url && resolve(root) !== resolve(HOME) && existsSync(join(root, "mtool.manifest.json"))) {
       const { manifest } = await loadManifest();
-      const env = await startEnvironment(manifest, manifest.builds[0]!.id, root);
+      const env = await startEnvironment(manifest, manifest.builds[0]!.id, root, root);
       ({ baseUrl: url, stop: close } = env);
     }
     if (!url) return { check: null, reason: "No address was given and the project has no mtool.manifest.json" };

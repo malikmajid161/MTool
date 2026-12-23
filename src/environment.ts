@@ -3,13 +3,13 @@ import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
 import net from "node:net";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import type { Manifest } from "./manifest.ts";
-import { PROJECT } from "./project.ts";
+import { HOME, PROJECT } from "./project.ts";
 import { runSql, takeSnapshot } from "./snapshot.ts";
 
 export interface Environment {
@@ -62,8 +62,10 @@ export function kill(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM") {
 process.once("exit", () => { for (const child of running) kill(child, "SIGKILL"); });
 
 /** The project's own .env values are passed on in memory. They are never stored or shown. */
-async function projectEnv(): Promise<Record<string, string>> {
-  try { return parseEnv(await readFile(join(PROJECT, ".env"), "utf8")) as Record<string, string>; } catch { return {}; }
+export async function projectEnv(folder: string): Promise<Record<string, string>> {
+  // Mtool's own file holds the key of the AI. No tested app may see it.
+  if (resolve(folder) === resolve(HOME)) return {};
+  try { return parseEnv(await readFile(join(folder, ".env"), "utf8")) as Record<string, string>; } catch { return {}; }
 }
 
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
@@ -145,8 +147,8 @@ export async function startPostgres(): Promise<{ url: string; port: number; stop
   }
 }
 
-/** Starts a disposable PostgreSQL and the app. stop() removes both. */
-export async function startEnvironment(manifest: Manifest, buildId: string, root: string): Promise<Environment> {
+/** Starts a disposable PostgreSQL and the app. stop() removes both. envFolder is the project that owns the .env file, never another one. */
+export async function startEnvironment(manifest: Manifest, buildId: string, root: string, envFolder = PROJECT): Promise<Environment> {
   const build = manifest.builds.find((b) => b.id === buildId);
   if (!build) throw new Error(`Unknown build "${buildId}"`);
 
@@ -164,7 +166,7 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
 
   try {
     const values: Record<string, string> = { database_url: databaseUrl, db_host: "127.0.0.1", db_port: String(dbPort), db_user: "mtool", db_password: "mtool", db_name: "app" };
-    const fromProject = await projectEnv();
+    const fromProject = await projectEnv(envFolder);
     const variables = (extra: Record<string, string>) => ({
       ...fromProject, DATABASE_URL: databaseUrl, PGHOST: "127.0.0.1", PGPORT: String(dbPort), PGUSER: "mtool", PGPASSWORD: "mtool", PGDATABASE: "app",
       ...Object.fromEntries(Object.entries(manifest.app.env ?? {}).map(([k, v]) => [k, v.replace(/\{(\w+)\}/g, (all, name: string) => ({ ...values, port: extra.PORT ?? "0" })[name] ?? all)])),

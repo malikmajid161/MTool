@@ -66,7 +66,7 @@ export async function initProject(folder: string, d: Dialog): Promise<string | n
   let env: Environment | undefined, browser: Browser | undefined;
   try {
     d.say("Starting the app");
-    env = await startEnvironment({ ...manifest, app: { ...manifest.app, ready_path: path } }, "current", folder);
+    env = await startEnvironment({ ...manifest, app: { ...manifest.app, ready_path: path } }, "current", folder, folder);
     browser = await openBrowser();
     const forms = await openForms(browser, env, path);
     if (!forms.length) throw new InitError(`No form with a button was found on ${path}. If the page needs a login, automatic setup cannot reach it yet`);
