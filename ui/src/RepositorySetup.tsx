@@ -1,3 +1,4 @@
+import { post } from './api';
 import { useState } from 'react';
 
 function repository(input: string) {
@@ -36,11 +37,14 @@ function Command({ text }: { text: string }) {
 export function RepositorySetup() {
   const [repo, setRepo] = useState('');
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState('');
+  const [failure, setFailure] = useState('');
   const path = '../mtool-' + repo.replace('/', '-');
   return (
     <>
       <p>
-        Prepare a local checkout for a Node.js and PostgreSQL project. Pasting a link does not download or run
+        Check a public GitHub repository without running its code, or prepare a local checkout. Pasting a link does not run
         code.
       </p>
       <form
@@ -62,14 +66,31 @@ export function RepositorySetup() {
           spellCheck={false}
           placeholder="https://github.com/owner/repo"
           required
-          maxLength={200}
+          maxLength={200} disabled={busy}
           onChange={() => {
-            setError(false);
+            setError(false); setReview(''); setFailure('');
             setRepo('');
           }}
         />
-        <button type="submit">Show setup</button>
+        <button type="button" disabled={busy} onClick={async event => {
+          const field = event.currentTarget.form?.elements.namedItem('repository') as HTMLInputElement;
+          const value = repository(field.value);
+          setError(!value); setReview(''); setFailure('');
+          if (!value) return;
+          setBusy(true);
+          try {
+            const result = await post<{review_id:string}>('/api/health-reviews', {
+              repository: 'https://github.com/' + value, allow_runs: false,
+            });
+            if (!/^[\w-]+$/.test(result.review_id)) throw Error('Invalid report identifier');
+            setReview(result.review_id);
+          } catch { setFailure('Could not check this repository. Check that it is public and the backend is available, then retry.'); }
+          finally { setBusy(false); }
+        }}>{busy ? 'Checking repository…' : 'Check repository'}</button>
+        <button type="submit" disabled={busy}>Show setup</button>
       </form>
+      {review && <p role="status"><a href={'?review=' + encodeURIComponent(review)}>Open repository report</a></p>}
+      {failure && <p role="alert">{failure}</p>}
       {error && (
         <p role="alert">
           Use https://github.com/owner/repo without credentials, extra paths or query parameters.
@@ -97,3 +118,4 @@ export function RepositorySetup() {
     </>
   );
 }
+
