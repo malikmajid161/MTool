@@ -1,3 +1,5 @@
+import { ProjectSetup } from './ProjectSetup';
+import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
 import { useState, useEffect } from 'react';
 import type { HealthReview } from '../../contracts/health';
@@ -90,6 +92,18 @@ export function SavedReview({ id }: { id: string }) {
           {data.error && <p role="alert">{data.error}</p>}
           <div className="review-layout">
             <section>
+
+              {data.status === 'finished' && data.problems.length > 0 && (
+                <details className="local-tool">
+                  <summary>Fix in local project</summary>
+                  <p>This report reviewed a downloaded repository copy. Choose your local checkout to prepare fixes for the files you work on.</p>
+                  <p>Mtool shows tested changes when available. Review and approve the exact plan before applying a change, then follow the fresh report.</p>
+                  <ProjectSetup onFolder={async folder => {
+                    const next = await examine(folder);
+                    location.assign('?examination=' + encodeURIComponent(next));
+                  }} />
+                </details>
+              )}
               <Findings problems={data.problems} />
               {!data.problems.length && <p>{data.summary}</p>}
               <h2 id="coverage">Coverage and limitations</h2>
@@ -111,13 +125,16 @@ export function SavedReview({ id }: { id: string }) {
               {!!data.experts.length && (
                 <>
                   <h2>Review perspectives</h2>
-                  <p>Automated checks grouped by role.</p>
+                  <p>Automated checks grouped by role. Related findings link to their evidence. Questions still need human judgment.</p>
                   {data.experts.map((view) => (
                     <details key={view.role}>
                       <summary>
                         {view.role} · {view.status.replaceAll('_', ' ')}
                       </summary>
                       <p>{view.verdict}</p>
+                      <ul>{data.problems.filter(problem => view.problem_ids?.includes(problem.id)).map(problem => (
+                        <li key={problem.id}><a href={'#finding-' + problem.id}>{problem.title}</a></li>
+                      ))}</ul>
                       {view.questions.map((q, i) => (
                         <p key={i}>{q}</p>
                       ))}
