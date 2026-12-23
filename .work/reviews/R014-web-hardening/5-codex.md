@@ -1,3 +1,5 @@
-At 70aada2 ran node --test tests/web-hardening.test.ts tests/agent.test.ts on Windows. All 22 tests passed. Cookie, wildcard wording, observed probe wording, Permissions-Policy and CSP frame-ancestors regressions pass. Accepted the reported fixes. This does not certify comprehensive browser security.
+# Re-review at 70aada2
+
+Ran `node --test tests/web-hardening.test.ts tests/agent.test.ts` on Windows: 22 passed, zero failures or skips. The CSP alternative regression passed. Reflected CORS output now names the observed probe and defers authenticated exposure to a separate browser test. R014-1 and R014-3 accepted for the reported findings; R014-2 previously accepted. For any future authenticated test, use a disposable session with synthetic data.
 
 Closed
