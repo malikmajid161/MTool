@@ -27,6 +27,11 @@ Each task lists its owner and needs. Current progress is in `.work/claude.md` an
 | C17 | Claude | Approved fix: plan, approval, change in the project, test there, rollback, undo, report | C6 |
 | C18 | Claude | Health review of a project or a GitHub repository, with file, line, fix and the view of 32 roles | C15 |
 | X10 | Codex | Health review screen. Next after X9 | C18 |
+| C19 | Claude | Toolbox 1: API requests (Bruno, Ajv), database viewer, Lighthouse, Vitest and pytest in one timeline | C18 |
+| C20 | Claude | Toolbox 2: MSW, Prism, WireMock, Schemathesis, k6, DuckDB, Flyway, Prisma Studio, Storybook | C19 |
+| C21 | Claude | Toolbox 3: Promptfoo, Ollama, Netron | C19 |
+| C22 | Claude | Toolbox 4: Sentry, OpenTelemetry, Loki, Jaeger, Langfuse, Microcks, MLflow, React Developer Tools | C19 |
+| X11 | Codex | Toolbox screens and the shared timeline | C19 |
 | X9 | Codex | Fix plan, approval, result, undo, report download. First after X2 | C17 |
 | X8 | Codex | Agent team view | C16 |
 | X2 | Codex | Investigation workspace: ledger, experiment matrix, write timeline | C2 |

@@ -15,7 +15,7 @@ The user still decides about keys, money, deletions and releases. In the product
 - C9, second part: projects whose page runs on its own server, then an API for X5
 
 ## Next
-C10, C12, C13, C14
+Watched folder must belong to the tested project (R005), then C19 Toolbox. After that: C10, C12, C13, C14
 
 ## Done
 - C1 Paired runs, stage rules, local API
