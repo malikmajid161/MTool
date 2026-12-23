@@ -1,11 +1,16 @@
 /**
- * A reviewed cleanup plan. The companion lists clutter (build output, logs, OS leftovers, committed dep
- * folders) and duplicate files; this turns them into candidates the user chooses from, one by one. Mtool
- * never selects anything itself, never deletes — it moves an approved item to a trash folder inside the
- * project, so every removal is reversible. Protected and recently-changed files are flagged, never offered blind.
+ * A reviewed, reversible cleanup plan. The companion lists clutter (build output, logs, OS leftovers,
+ * committed dependency folders) and duplicate files; this turns them into candidates the user chooses from,
+ * one by one. Mtool never selects anything itself and never deletes — an approved item is MOVED to a trash
+ * folder inside the project, recorded in a manifest so it can be restored.
+ *
+ * The exact plan the user saw is persisted server-side with a content fingerprint of every candidate. Apply
+ * loads that plan by id and re-checks each file, so swapping a file's contents between the plan and the
+ * approval does not sneak a different file into the trash. Reads git/fs only until an approved move.
  */
-import { stat, mkdir, rename, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 export interface CleanupCandidate {
@@ -13,60 +18,105 @@ export interface CleanupCandidate {
   kind: "clutter" | "duplicate-copy";
   why: string;
   bytes: number;
-  /** Days since the file last changed; recent files are riskier to remove. */
   age_days: number | null;
-  /** True when Mtool will not offer to move it (a protected or source location). */
+  /** Size + a content hash for small files, taken when the plan was built; re-checked before moving. */
+  fingerprint: string;
   protected: boolean;
   protected_reason?: string;
 }
-export interface CleanupPlan { folder: string; trash: string; candidates: CleanupCandidate[]; note: string }
+export interface CleanupPlan { plan_id: string; folder: string; trash: string; candidates: CleanupCandidate[]; note: string }
 
-/** Never offer to move these — they are not clutter even if a pattern matched near them. */
+/** Never offer to move these — not clutter even if a pattern matched near them. */
 const PROTECTED = /(^|\/)(\.git|src|lib|app|tests?|contracts?|\.github)(\/|$)|\.(ts|tsx|js|jsx|py|go|rs|java|rb|php)$/i;
+const plansDir = (output: string) => join(output, "cleanup");
 
-async function ageDays(p: string): Promise<number | null> { try { const s = await stat(p); return Math.floor((Date.now() - s.mtimeMs) / 86_400_000); } catch { return null; } }
+async function fingerprint(p: string): Promise<{ bytes: number; mtimeMs: number; hash: string } | null> {
+  try {
+    const s = await stat(p);
+    const hash = s.size <= 1_000_000 ? createHash("sha1").update(await readFile(p)).digest("hex").slice(0, 16) : `size:${s.size}`;
+    return { bytes: s.size, mtimeMs: s.mtimeMs, hash };
+  } catch { return null; }
+}
+const fpString = (f: { bytes: number; hash: string }) => `${f.bytes}:${f.hash}`;
 
-/**
- * Builds a cleanup plan from a survey's clutter and duplicate lists. Duplicates offer only the extra COPIES,
- * never the first file, and nothing is pre-selected. The caller shows each candidate for explicit approval.
- */
-export async function cleanupPlan(folder: string, survey: { extra: { file: string; why: string; bytes: number }[]; duplicates: { bytes: number; files: string[] }[] }): Promise<CleanupPlan> {
+/** Builds and persists a cleanup plan from a survey's clutter and duplicates. Nothing is pre-selected. */
+export async function cleanupPlan(folder: string, survey: { extra: { file: string; why: string; bytes: number }[]; duplicates: { bytes: number; files: string[] }[] }, output: string): Promise<CleanupPlan> {
   const trash = join(folder, ".mtool-trash");
   const candidates: CleanupCandidate[] = [];
   const add = async (rel: string, kind: CleanupCandidate["kind"], why: string, bytes: number) => {
+    const fp = await fingerprint(join(folder, rel));
     const isProtected = PROTECTED.test(rel);
-    candidates.push({ path: rel, kind, why, bytes, age_days: await ageDays(join(folder, rel)), protected: isProtected, ...(isProtected ? { protected_reason: "a source or system location — Mtool will not move it" } : {}) });
+    candidates.push({ path: rel, kind, why, bytes: fp?.bytes ?? bytes, age_days: fp ? Math.floor((Date.now() - fp.mtimeMs) / 86_400_000) : null, fingerprint: fp ? fpString(fp) : "missing", protected: isProtected, ...(isProtected ? { protected_reason: "a source or system location — Mtool will not move it" } : {}) });
   };
-  for (const e of survey.extra) if (!e.file.endsWith("/")) await add(e.file, "clutter", e.why, e.bytes); // a whole dir is reported, not auto-moved
+  for (const e of survey.extra) if (!e.file.endsWith("/")) await add(e.file, "clutter", e.why, e.bytes);
   for (const d of survey.duplicates) for (const copy of d.files.slice(1)) await add(copy, "duplicate-copy", `identical to ${d.files[0]}`, d.bytes);
+  const plan_id = createHash("sha1").update(folder + "|" + candidates.map((c) => `${c.path}@${c.fingerprint}`).sort().join(",")).digest("hex").slice(0, 16);
   const movable = candidates.filter((c) => !c.protected).length;
-  return { folder, trash, candidates, note: candidates.length ? `${candidates.length} candidate${candidates.length === 1 ? "" : "s"} (${movable} movable). Nothing is selected or removed until you approve each one; approved items move to .mtool-trash and can be restored.` : "Nothing to clean up." };
+  const plan: CleanupPlan = { plan_id, folder, trash, candidates, note: candidates.length ? `${candidates.length} candidate${candidates.length === 1 ? "" : "s"} (${movable} movable). Nothing is selected or removed until you approve each one; approved items move to .mtool-trash and can be restored.` : "Nothing to clean up." };
+  await mkdir(plansDir(output), { recursive: true });
+  await writeFile(join(plansDir(output), `${plan_id}.json`), JSON.stringify(plan));
+  return plan;
+}
+
+async function loadPlan(output: string, planId: string): Promise<CleanupPlan | null> {
+  if (!/^[0-9a-f]{16}$/.test(planId)) return null;
+  return JSON.parse(await readFile(join(plansDir(output), `${planId}.json`), "utf8").catch(() => "null")) as CleanupPlan | null;
 }
 
 /**
- * Moves the approved paths into the project's trash folder (reversible). Refuses anything protected, anything
- * outside the folder, and anything that changed since the plan (freshness guard). Returns what moved and what did not.
+ * Moves the approved paths to a per-plan trash folder (reversible), recording a manifest so each can be restored.
+ * Refuses an unknown/expired plan, protected paths, anything outside the folder, and any file whose contents
+ * changed since the plan (fingerprint mismatch). Trash names are unique, so nothing is ever overwritten.
  */
-export async function applyCleanup(folder: string, paths: string[], plan: CleanupPlan): Promise<{ moved: string[]; skipped: { path: string; reason: string }[] }> {
+export async function applyCleanup(folder: string, planId: string, paths: string[], output: string): Promise<{ moved: string[]; skipped: { path: string; reason: string }[] }> {
+  const plan = await loadPlan(output, planId);
+  if (!plan || plan.folder !== folder) return { moved: [], skipped: paths.map((p) => ({ path: p, reason: "unknown or expired plan — scan the folder again" })) };
   const moved: string[] = [], skipped: { path: string; reason: string }[] = [];
-  await mkdir(plan.trash, { recursive: true });
+  const bin = join(plan.trash, planId);
+  await mkdir(bin, { recursive: true });
+  const manifestPath = join(bin, "manifest.json");
+  const manifest: { original: string; stored: string; at: string }[] = JSON.parse(await readFile(manifestPath, "utf8").catch(() => "[]"));
+  let n = manifest.length;
   for (const rel of paths) {
     const candidate = plan.candidates.find((c) => c.path === rel);
     if (!candidate) { skipped.push({ path: rel, reason: "not in the plan" }); continue; }
     if (candidate.protected) { skipped.push({ path: rel, reason: "protected location" }); continue; }
     const src = join(folder, rel);
     if (relative(folder, src).startsWith("..") || rel.split(/[\\/]/).includes("..")) { skipped.push({ path: rel, reason: "outside the project" }); continue; }
-    if (!existsSync(src)) { skipped.push({ path: rel, reason: "no longer there" }); continue; }
-    const now = await ageDays(src);
-    if (candidate.age_days !== null && now !== null && now < candidate.age_days) { skipped.push({ path: rel, reason: "changed since the plan — examine again" }); continue; }
-    const dest = join(plan.trash, rel.split(/[\\/]/).join("__"));
-    try { await mkdir(join(dest, ".."), { recursive: true }); await rename(src, dest); moved.push(rel); } catch (e) { skipped.push({ path: rel, reason: (e as Error).message }); }
+    const fp = await fingerprint(src);
+    if (!fp) { skipped.push({ path: rel, reason: "no longer there" }); continue; }
+    if (fpString(fp) !== candidate.fingerprint) { skipped.push({ path: rel, reason: "changed since the plan — scan again" }); continue; }
+    const stored = `${String(n).padStart(4, "0")}-${rel.split(/[\\/]/).pop()}`; // unique within this plan's bin
+    const dest = join(bin, stored);
+    if (existsSync(dest)) { skipped.push({ path: rel, reason: "a trash slot was occupied" }); continue; }
+    try { await rename(src, dest); manifest.push({ original: rel, stored, at: new Date().toISOString() }); moved.push(rel); n++; } catch (e) { skipped.push({ path: rel, reason: (e as Error).message }); }
   }
+  await writeFile(manifestPath, JSON.stringify(manifest));
   return { moved, skipped };
 }
 
-/** Lists what is currently in the project's trash, so the user can see what can be restored. */
-export async function trashContents(folder: string): Promise<string[]> {
+/** Restores trashed items to their original paths, refusing any whose original path is now occupied. */
+export async function restoreCleanup(folder: string, planId: string, originals: string[]): Promise<{ restored: string[]; skipped: { path: string; reason: string }[] }> {
+  const bin = join(folder, ".mtool-trash", planId);
+  const manifest: { original: string; stored: string; at: string }[] = JSON.parse(await readFile(join(bin, "manifest.json"), "utf8").catch(() => "[]"));
+  const restored: string[] = [], skipped: { path: string; reason: string }[] = [];
+  for (const rel of originals) {
+    const entry = [...manifest].reverse().find((m) => m.original === rel); // most recent trashing of this path
+    if (!entry) { skipped.push({ path: rel, reason: "not in this trash" }); continue; }
+    const dest = join(folder, rel);
+    if (existsSync(dest)) { skipped.push({ path: rel, reason: "the original path is occupied again" }); continue; }
+    try { await mkdir(join(dest, ".."), { recursive: true }); await rename(join(bin, entry.stored), dest); restored.push(rel); } catch (e) { skipped.push({ path: rel, reason: (e as Error).message }); }
+  }
+  return { restored, skipped };
+}
+
+/** What is currently recoverable from the project's trash, across plans. */
+export async function trashContents(folder: string): Promise<{ plan_id: string; original: string; stored: string; at: string }[]> {
   const trash = join(folder, ".mtool-trash");
-  try { return (await readdir(trash)).map((n) => n); } catch { return []; }
+  const out: { plan_id: string; original: string; stored: string; at: string }[] = [];
+  for (const planId of await readdir(trash).catch(() => [] as string[])) {
+    const manifest = await readFile(join(trash, planId, "manifest.json"), "utf8").catch(() => null);
+    if (manifest) for (const m of JSON.parse(manifest) as { original: string; stored: string; at: string }[]) out.push({ plan_id: planId, ...m });
+  }
+  return out;
 }

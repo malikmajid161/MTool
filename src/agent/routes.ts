@@ -73,22 +73,40 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         res.end();
       },
       // A reviewed cleanup plan from the companion's clutter/duplicates — nothing is selected or removed here.
+      // The plan is persisted with a content fingerprint of every candidate and identified by plan_id.
       "POST cleanup/plan": async (req, res) => {
         const { folder } = await readBody(req);
         const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
         if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
         const { survey } = await import("./survey.ts"); const { cleanupPlan } = await import("./cleanup.ts");
-        json(res, 200, await cleanupPlan(path, await survey(path)));
+        json(res, 200, await cleanupPlan(path, await survey(path), output));
       },
-      // Move the user-approved paths to the project trash (reversible). Rebuilds the plan to guard against staleness.
+      // Move the user-approved paths to the project trash (reversible). The exact approved plan is loaded by
+      // plan_id and each file re-checked against its fingerprint, so a file swapped after /plan is refused.
       "POST cleanup/apply": async (req, res) => {
-        const { folder, paths } = await readBody(req);
+        const { folder, plan_id, paths } = await readBody(req);
         const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
         if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        if (typeof plan_id !== "string") throw new RequestError(400, "no_plan", "Send the plan_id of the approved plan");
         if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string") || !paths.length) throw new RequestError(400, "no_paths", "Send the paths the user approved to move to trash");
-        const { survey } = await import("./survey.ts"); const { cleanupPlan, applyCleanup } = await import("./cleanup.ts");
-        const plan = await cleanupPlan(path, await survey(path));
-        json(res, 200, await applyCleanup(path, paths as string[], plan));
+        const { applyCleanup } = await import("./cleanup.ts");
+        json(res, 200, await applyCleanup(path, plan_id, paths as string[], output));
+      },
+      // Restore trashed items to their original paths (refuses an occupied target). Lists trash with GET.
+      "POST cleanup/restore": async (req, res) => {
+        const { folder, plan_id, paths } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        if (typeof plan_id !== "string" || !Array.isArray(paths) || !paths.length) throw new RequestError(400, "no_paths", "Send the plan_id and the original paths to restore");
+        const { restoreCleanup } = await import("./cleanup.ts");
+        json(res, 200, await restoreCleanup(path, plan_id, paths as string[]));
+      },
+      "POST cleanup/trash": async (req, res) => {
+        const { folder } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { trashContents } = await import("./cleanup.ts");
+        json(res, 200, { trash: await trashContents(path) });
       },
       // Classify a command so the UI can show its risk and the exact text before anything runs.
       "POST command/classify": async (req, res) => {
