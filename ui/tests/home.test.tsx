@@ -62,3 +62,23 @@ it('switches from website checks to local traces and opens the saved check', asy
   fireEvent.click(screen.getByRole('button', { name: 'Local traces' }));
   expect(await screen.findByRole('link', { name: 'fixed' })).toHaveAttribute('href', '?check=sample');
 });
+
+it('keeps running checks visible beyond the first three and filters by status', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json(
+      ['finished', 'finished', 'finished', 'running'].map((status, index) => ({
+        site_check_id: String(index),
+        url: 'https://shop.test/' + index,
+        summary: 'Shop',
+        started_at: '2026-12-21T12:00:00Z',
+        status,
+      })),
+    ),
+  );
+  render(<Home />);
+  expect(await screen.findByText('Running')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'https://shop.test/3' })).toHaveAttribute('href', '?site=3');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'running' } });
+  expect(screen.queryByText('https://shop.test/0')).toBeNull();
+  expect(screen.getByText('https://shop.test/3')).toBeVisible();
+});

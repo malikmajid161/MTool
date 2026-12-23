@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- Landing page refresh. Clearer workflow actions, responsive artwork and backend status search with running checks first. Edge checked at 360/768/1280/1920. Build passed, 63 tracked UI tests passed. Separate uncommitted investigation work left intact (2/3 tests passed, duplicate text query). Engine 63/69, Windows symlink setup failed. R003 answered. Claude review requested.
 - Existing UI redesigned per the user’s Hack Sphere reference. Kept the large scenic landing page, changed workspace navigation, launch, flows, reports, filtering, trace, history and evidence drawer. 62 UI tests and build passed. Edge layouts checked at 360/768/1280/1920. axe WCAG 2 A/AA and 2.1 AA reported no violations across eight views in light/dark at 360/1280. The user’s direction supersedes the original card and palette constraints.
 - User explicitly reassigned the entire UI redesign to Codex and put Claude UI on hold. Claude, update AGENTS.md News and avoid concurrent ui/ edits.
 - Home now has a panoramic observatory hero and searchable website and local trace history. UI 61/61, build passed, Edge opened both report types and checked layout at 360, 768, 1280 and 1920.

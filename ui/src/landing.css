@@ -53,13 +53,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 10px;
   text-decoration: none;
   color: white;
   font-weight: 600;
   min-height: 48px;
   border: 1px solid #8297bc;
-  padding: 12px 22px;
+  padding: 12px 18px;
   border-radius: 8px;
   font-size: 15px;
   background: #081933;
@@ -69,9 +69,7 @@
   background: white;
   border-color: white;
 }
-.pitch nav span {
-  font-size: 20px;
-}
+
 .pitch nav a:hover {
   background: #ffcfaf;
   border-color: #ffcfaf;
@@ -202,13 +200,10 @@
   .recent ul {
     animation: enter 0.32s ease-out;
   }
-  .pitch nav a:hover span {
-    transform: translateX(3px);
-  }
-  .pitch nav a,
-  .pitch nav span {
+
+  .pitch nav a {
     transition:
-      transform 0.2s ease-out,
+      color 0.2s ease-out,
       background-color 0.2s;
   }
 }
@@ -217,13 +212,13 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #020e2580 40%, transparent 74%);
+    background: linear-gradient(90deg, #020e25bb 40%, transparent 74%);
   }
 }
 @media (max-width: 1000px) {
   .horizon {
     background-size: cover;
-    background-position: 60% center;
+    background-position: 91% center;
   }
   .pitch p {
     font-size: 16px;
@@ -293,5 +288,69 @@
   }
   .recent li span:first-of-type {
     grid-column: 1/-1;
+  }
+}
+
+.stage-path {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  color: #ffcfaf;
+  font:
+    500 12px 'IBM Plex Mono',
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.stage-path i {
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+  position: relative;
+}
+.stage-path i::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pitch nav svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.recent li {
+  overflow-wrap: anywhere;
+}
+.recent li strong {
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.recent li .running {
+  color: var(--accent);
+}
+.recent li .error {
+  color: var(--violation);
+}
+.empty-history {
+  padding: 24px 0;
+  color: var(--muted);
+  margin: 0;
+}
+@media (max-width: 410px) {
+  .pitch nav a {
+    flex: 1 0 100%;
   }
 }

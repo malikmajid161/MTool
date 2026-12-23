@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import './landing.css';
-type Report = { label: string; href: string; summary: string; started_at: string };
+type Report = {
+  status: 'running' | 'finished' | 'error';
+  label: string;
+  href: string;
+  summary: string;
+  started_at: string;
+};
 
 function Recent({ local }: { local: boolean }) {
   const [items, setItems] = useState<Report[]>();
@@ -8,7 +14,7 @@ function Recent({ local }: { local: boolean }) {
   const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
   const matches = items?.filter((item) =>
-    (item.label + ' ' + item.summary).toLowerCase().includes(query.trim().toLowerCase()),
+    (item.label + ' ' + item.summary + ' ' + item.status).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -25,19 +31,22 @@ function Recent({ local }: { local: boolean }) {
             typeof id !== 'string' ||
             !/^[\w-]+$/.test(id) ||
             typeof label !== 'string' ||
+            !['running', 'finished', 'error'].includes(item.status) ||
             typeof item.summary !== 'string' ||
             typeof item.started_at !== 'string' ||
             !Number.isFinite(Date.parse(item.started_at))
           )
             throw Error();
           return {
+            status: item.status,
             label,
             href: (local ? '?check=' : '?site=') + id,
             summary: item.summary,
             started_at: item.started_at,
           };
         });
-        if (!controller.signal.aborted) setItems(reports);
+        if (!controller.signal.aborted)
+          setItems(reports.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running')));
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -51,13 +60,15 @@ function Recent({ local }: { local: boolean }) {
           <input
             type="search"
             aria-label={local ? 'Search local traces' : 'Search website checks'}
-            placeholder="Search checks…"
+            placeholder="Search by name or status…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         )}
         {matches && matches.length > 3 && (
-          <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : 'View all'}</button>
+          <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show fewer' : 'View all'}
+          </button>
         )}
       </div>
       {error ? (
@@ -75,7 +86,9 @@ function Recent({ local }: { local: boolean }) {
       ) : !items ? (
         <p role="status">Loading checks…</p>
       ) : !items.length ? (
-        <p>Your first {local ? 'local trace' : 'website report'} will appear here.</p>
+        <p className="empty-history">
+          Your first {local ? 'local trace' : 'website report'} will appear here.
+        </p>
       ) : !matches?.length ? (
         <p role="status">
           No matching checks. <button onClick={() => setQuery('')}>Clear search</button>
@@ -86,7 +99,12 @@ function Recent({ local }: { local: boolean }) {
             {(expanded ? matches : matches.slice(0, 3)).map((item) => (
               <li key={item.href}>
                 <a href={item.href}>{item.label}</a>
-                <span>{item.summary}</span>
+                <span>
+                  <strong className={item.status}>
+                    {item.status[0].toUpperCase() + item.status.slice(1)}
+                  </strong>
+                  {item.summary}
+                </span>
                 <time dateTime={item.started_at}>
                   {new Date(item.started_at).toLocaleString(undefined, {
                     month: 'short',
@@ -116,20 +134,33 @@ export function Landing() {
           <i />
         </div>
         <div className="pitch">
+          <div className="stage-path" aria-hidden="true">
+            Browser <i /> API <i /> Database
+          </div>
           <h1>
             See where your
             <br />
             software breaks.
           </h1>
           <p>
-            Check a website for problems visitors encounter, or trace a failure through your browser, API and
+            Find broken links and slow pages on a website, or trace a local failure from the browser to the
             database.
           </p>
           <nav aria-label="Start a check">
             <a href="?site">
-              Check a website <span aria-hidden="true">→</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4" ry="9" />
+                <path d="M3 12h18" />
+              </svg>
+              Check a website
             </a>
-            <a href="?trace">Trace a failure</a>
+            <a href="?trace">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 12h5l3-9 4 18 3-9h5" />
+              </svg>
+              Trace a failure
+            </a>
           </nav>
         </div>
       </section>
