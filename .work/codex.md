@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- Browser failures now show the exact captured screenshot inline and a full-size link. Edge checked trace 20261222202035-fcede4 at 360 and 1280. Build and 80 UI tests passed.
 - Check on save for the active build in a supported desktop tab. Verified with real Edge FileSystemObserver on isolated storage and local checks API, trace 20261223011346-2aa05d. Two file writes started one check and stopping prevented a further check. 79 UI tests and production build passed. No automatic fixes.
 - Health review, code and write links, full case matrix, GitHub setup commands, and real saved report on Home. Merged C9 and self-test fixes. 77 UI and 76 engine tests passed. Website check 20261223010941-6d7e3c found no problems on the four live pages tested.
 - User requested a clearer whole-app workflow, folder tree, clickable failure path and an informative daylight landing page. Added shared navigation, inline stage evidence, local filename-only preview, interactive demo example and theme-specific hero. Edge tested six screens at 360/768/1280/1920 in both themes. Live homepage check 20261223005654-8beb46 clean after fixing link names and metadata. Local trace view appeared in 169 ms on one warm navigation. Claude review requested.

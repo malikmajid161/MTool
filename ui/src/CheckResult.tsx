@@ -49,6 +49,7 @@ export function Joint({ outcome, left, right, leftName = 'API', rightName = 'Dat
 export function CheckResult({ check, buildLabel, onEvidence, investigation }: { investigation?: ReactNode; buildLabel?: string; check: Check; onEvidence: OpenEvidence }) {
   const [expanded, setExpanded] = useState<Partial<Record<RunId, boolean>>>({});
   const [selectedRun, setSelectedRun] = useState<RunId>('failing');
+  const [missingCapture,setMissingCapture] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -59,6 +60,8 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
   const violation = check.violation;
   const runs = [...check.runs.filter(run => run.role === 'working'), ...check.runs.filter(run => run.role === 'failing')];
   const changed = runs.find(run => run.role === 'failing');
+  const failedRun = violation?.observed_at==='browser' ? runs.find(run=>run.run_id===violation.run_id) : undefined;
+  const capture = failedRun?.browser.screenshot;
   const tone = check.verdict?.toLowerCase().replace('_', '-') ?? 'inconclusive';
   return <>
     <section className={`result ${tone}`}>
@@ -102,6 +105,18 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
         <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
         <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
         <div><span>{violation.right_label}</span><strong>{display(violation.right)}</strong></div>
+      </div>}
+      {failedRun && <div className="failure-capture">
+        <div><h2>What the user saw</h2>
+          <p>{failedRun.label}</p>
+          <p>{violation?.right_label} <strong>{display(violation?.right)}</strong></p>
+          <p>{violation?.left_label} <strong>{display(violation?.left)}</strong></p>
+        </div>
+        {capture && !missingCapture && /^[\w-]+$/.test(check.check_id) && capture==='/api/checks/'+check.check_id+'/screenshots/'+failedRun.run_id ?
+          <a href={capture} target="_blank" rel="noopener" aria-label="Open full screenshot">
+            <img src={capture} alt="Screenshot of the browser failure" onError={()=>setMissingCapture(true)}/>
+            Open full screenshot
+          </a> : <p>No screenshot is available.</p>}
       </div>}
     </section>
 

@@ -204,3 +204,13 @@ it('accepts a GitHub repository and keeps setup separate from the active project
  expect(screen.getByRole('button',{name:'Run check'})).toBeDisabled();
  expect(vi.mocked(fetch).mock.calls.every(([url])=>String(url).startsWith('/api/'))).toBe(true);
 });
+it('shows the actual failing browser screenshot inline and refuses unrelated images',()=>{
+ const data=structuredClone(browserViolation) as Check;
+ const {rerender}=render(<CheckResult check={data} onEvidence={vi.fn()}/>);
+ const image=screen.getByRole('img',{name:'Screenshot of the browser failure'});
+ expect(image).toHaveAttribute('src',data.runs[2].browser.screenshot);
+ expect(screen.getByRole('link',{name:'Open full screenshot'})).toHaveAttribute('href',data.runs[2].browser.screenshot);
+ data.runs[2].browser.screenshot='https://outside.test/image';
+ rerender(<CheckResult check={data} onEvidence={vi.fn()}/>);
+ expect(screen.queryByRole('link',{name:'Open full screenshot'})).toBeNull();
+});
