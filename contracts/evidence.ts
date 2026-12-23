@@ -178,7 +178,23 @@ export interface CheckListItem {
   finished_at: string | null;
 }
 
+/** Checks that Mtool starts by itself after a save. The server watches the folder of the active project. */
+export interface WatchState {
+  project_id: string;
+  active: boolean;
+  build: string | null;
+  since: string | null;
+  last_change: { file: string; at: string } | null;
+  last_check_id: string | null;
+  checks_started: number;
+  message: string;
+}
+
 export interface Project {
+  /** Belongs to the folder. Two folders with the same settings have different IDs. */
+  project_id: string;
+  /** Full path, so that a person can see which copy is tested. */
+  folder: string;
   name: string;
   rule: Rule;
   stage_rules: StageRule[];

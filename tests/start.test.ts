@@ -19,15 +19,20 @@ test("only missing or different packages cause an installation", () => {
   assert.deepEqual(outdated(wanted, null), ["everything"]);
 });
 test("a second start opens the running Mtool", async () => {
-  const running = await serve('{"builds":[]}');
-  try { assert.deepEqual(await start(running.port, listen), { url: `http://127.0.0.1:${running.port}`, already: true }); } finally { running.close(); }
+  const running = await serve('{"builds":[],"project_id":"p1"}');
+  try { assert.deepEqual(await start(running.port, listen, "p1"), { url: `http://127.0.0.1:${running.port}`, already: true }); } finally { running.close(); }
 });
 test("another program on the port is left alone and the next port is used", async () => {
   const other = await serve("<h1>Something else</h1>");
   let mine: { close: () => void } | undefined;
   try {
-    const result = await start(other.port, async (port) => { const s = await listen(port); mine = s; return s; });
+    const result = await start(other.port, async (port) => { const s = await listen(port); mine = s; return s; }, "p1");
     assert.equal(result.already, false);
     assert.notEqual(result.url, `http://127.0.0.1:${other.port}`);
   } finally { mine?.close(); other.close(); }
+});
+test("a running Mtool of another project is not opened by mistake", async () => {
+  const other = await serve('{"builds":[],"project_id":"p2"}');
+  let mine: { close: () => void } | undefined;
+  try { assert.equal((await start(other.port, async (port) => { const s = await listen(port); mine = s; return s; }, "p1")).already, false); } finally { mine?.close(); other.close(); }
 });

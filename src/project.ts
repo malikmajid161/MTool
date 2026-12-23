@@ -17,6 +17,9 @@ function chosen(): string {
 
 /** The project under test. Without a choice it is the demo shop inside Mtool. */
 export const PROJECT = chosen();
+/** The same folder always has the same identity, and two folders with equal settings have different ones. */
+export const projectId = (project: string) => createHash("sha256").update(process.platform === "win32" ? resolve(project).toLowerCase() : resolve(project)).digest("hex").slice(0, 16);
+export const PROJECT_ID = projectId(PROJECT);
 export const MANIFEST = "mtool.manifest.json";
 
 /** Results stay in Mtool's own folder, so that a tested project gets no files that nobody asked for. */

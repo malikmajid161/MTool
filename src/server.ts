@@ -6,7 +6,8 @@ import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../
 import type { Investigation, InvestigationEvent, InvestigationListItem, NewProposal } from "../contracts/investigation.ts";
 import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
 import { loadManifest, newCheck, runCheck } from "./check.ts";
-import { HOME, OUTPUT, PROJECT } from "./project.ts";
+import { HOME, OUTPUT, PROJECT, PROJECT_ID } from "./project.ts";
+import { Watcher } from "./watch.ts";
 import type { HealthEvent, HealthListItem, HealthReview } from "../contracts/health.ts";
 import { cloneRepository, parseRepository } from "./health/github.ts";
 import { newReview, runReview, type ReviewOptions } from "./health/review.ts";
@@ -129,21 +130,40 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     void work.catch((e: Error) => console.error(`Job ${id} failed: ${e.message}`)).finally(() => store.release(id));
   };
 
+  /** A page that was opened for another project must not start work here. */
+  const sameProject = (id: unknown) => {
+    if (id !== undefined && id !== PROJECT_ID) throw new RequestError(409, "other_project", `This Mtool tests ${PROJECT}. Reload the page`);
+  };
+  const startCheck = async (build: unknown): Promise<string> => {
+    const { manifest, hash } = await loadManifest();
+    if (typeof build !== "string" || !manifest.builds.some((b) => b.id === build)) throw new RequestError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
+    jobs.assertFree();
+    const check = newCheck(manifest, hash, build);
+    background(checks, check.check_id, check, jobs.run<ProgressEvent, Check>("check", check.check_id, (send) => checkRunner(check, manifest, send)));
+    return check.check_id;
+  };
+  const watcher = new Watcher(PROJECT, PROJECT_ID, startCheck);
+
   const routes: Record<string, (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void> = {
     "GET project": async (_req, res) => {
       const { manifest: m } = await loadManifest();
-      json(res, 200, { name: m.name, rule: toRule(m.stage_rules, m.primary_rule), stage_rules: m.stage_rules, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
+      json(res, 200, { project_id: PROJECT_ID, folder: PROJECT, name: m.name, rule: toRule(m.stage_rules, m.primary_rule), stage_rules: m.stage_rules, builds: m.builds.map(({ id, label }) => ({ id, label })), cases: m.cases } satisfies Project);
     },
 
     "GET checks": async (_req, res) => json(res, 200, (await checks.list()).map(({ check_id, build, status, verdict, summary, started_at, finished_at }): CheckListItem => ({ check_id, build, status, verdict, summary, started_at, finished_at }))),
-    "POST checks": async (req, res) => {
-      const { build } = await readBody(req);
-      const { manifest, hash } = await loadManifest();
+    "GET watch": (_req, res) => json(res, 200, watcher.state),
+    "POST watch": async (req, res) => {
+      const { active, build, project_id } = await readBody(req);
+      if (active === false) return json(res, 200, watcher.stop());
+      const { manifest } = await loadManifest();
+      sameProject(project_id);
       if (typeof build !== "string" || !manifest.builds.some((b) => b.id === build)) throw new RequestError(400, "unknown_build", `Choose one of: ${manifest.builds.map((b) => b.id).join(", ")}`);
-      jobs.assertFree();
-      const check = newCheck(manifest, hash, build);
-      background(checks, check.check_id, check, jobs.run<ProgressEvent, Check>("check", check.check_id, (send) => checkRunner(check, manifest, send)));
-      json(res, 202, { check_id: check.check_id });
+      json(res, 200, await watcher.start(build));
+    },
+    "POST checks": async (req, res) => {
+      const { build, project_id } = await readBody(req);
+      sameProject(project_id);
+      json(res, 202, { check_id: await startCheck(build) });
     },
     "GET checks/:id": async (_req, res, [id]) => { const c = await checks.load(id!); if (!c) throw missing("check"); json(res, 200, c); },
     "GET checks/:id/events": async (req, res, [id]) => {
@@ -342,6 +362,6 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: () => new Promise((done) => { server.close(() => done()); server.closeAllConnections(); }),
+    close: () => new Promise((done) => { watcher.stop(); server.close(() => done()); server.closeAllConnections(); }),
   };
 }

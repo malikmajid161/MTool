@@ -62,21 +62,21 @@ function open(url: string) {
   spawn(program, args, { stdio: "ignore", detached: true, windowsHide: true }).once("error", () => {}).unref();
 }
 
-/** true when the program on this port is Mtool. */
-export async function isMtool(url: string): Promise<boolean> {
+/** true when the program on this port is Mtool and tests the same project. */
+export async function isMtool(url: string, projectId: string): Promise<boolean> {
   try {
     const answer = await fetch(`${url}/api/project`, { signal: AbortSignal.timeout(2000) });
-    const project = (await answer.json()) as { builds?: unknown };
-    return answer.ok && Array.isArray(project.builds);
+    const project = (await answer.json()) as { builds?: unknown; project_id?: unknown };
+    return answer.ok && Array.isArray(project.builds) && project.project_id === projectId;
   } catch { return false; }
 }
 
-export async function start(first: number, startServer: (port: number) => Promise<{ url: string }>): Promise<{ url: string; already: boolean }> {
+export async function start(first: number, startServer: (port: number) => Promise<{ url: string }>, projectId: string): Promise<{ url: string; already: boolean }> {
   for (let port = first; ; port++) {
     try { return { url: (await startServer(port)).url, already: false }; } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE" || port - first >= LAST_ATTEMPT) throw error;
       const url = `http://127.0.0.1:${port}`;
-      if (await isMtool(url)) return { url, already: true };
+      if (await isMtool(url, projectId)) return { url, already: true };
     }
   }
 }
@@ -86,8 +86,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     await install(ROOT, "Mtool");
     await buildUi();
     const { startServer } = await import("./server.ts");
-    const { url, already } = await start(Number(process.env.MTOOL_PORT ?? 4317), startServer);
-    console.log(already ? `Mtool is already running at ${url}` : `Mtool is running at ${url}\nPress Ctrl+C to stop`);
+    const { PROJECT, PROJECT_ID } = await import("./project.ts");
+    const { url, already } = await start(Number(process.env.MTOOL_PORT ?? 4317), startServer, PROJECT_ID);
+    console.log(already ? `Mtool is already running at ${url}` : `Mtool is running at ${url}\nProject: ${PROJECT}\nPress Ctrl+C to stop`);
     if (!process.env.MTOOL_NO_OPEN) open(url);
   } catch (error) {
     console.error((error as Error).message);
