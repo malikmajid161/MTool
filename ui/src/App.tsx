@@ -1,3 +1,4 @@
+import {WatchPanel} from './WatchPanel';
 import {TraceStart} from './TraceStart';
 import {FindTrigger} from './InvestigationView';
 import { useCallback, useState } from 'react';
@@ -8,6 +9,7 @@ import { useWorkbench } from './useWorkbench';
 import { Header } from './Header';
 
 export function App() {
+  const [watching,setWatching]=useState(false);
   const [preview,setPreview]=useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const closeDrawer = useCallback(() => {setSelection(null);setPreview(false)}, []);
@@ -29,12 +31,13 @@ export function App() {
             <p className="eyebrow">Local trace</p>
             <h2>{project?.name ?? 'Local workbench'}</h2>
           </div>
-          <form onSubmit={event => { event.preventDefault(); if(!preview)void startCheck(); }}>
-            <label>Build<select aria-label="Build" value={build} disabled={starting || running || !project} onChange={event => setBuild(event.target.value)}>{build && project && !project.builds.some(item=>item.id===build) && <option value={build} disabled>Unavailable build</option>}{project?.builds.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
+          <form onSubmit={event => { event.preventDefault(); if(!preview&&!watching&&!starting&&!running&&!loading)void startCheck(); }}>
+            <label>Build<select aria-label="Build" value={build} disabled={watching || starting || running || !project} onChange={event => setBuild(event.target.value)}>{build && project && !project.builds.some(item=>item.id===build) && <option value={build} disabled>Unavailable build</option>}{project?.builds.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
             </label>
-            <button className="primary" disabled={preview || starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
+            <button className="primary" disabled={watching || preview || starting || running || !project?.builds.some(item=>item.id===build) || loading} type="submit">{starting ? 'Starting check…' : running ? 'Check running' : 'Run check'}</button>
           </form>
         </section>
+        {!loading && !check && project && <WatchPanel project={project.name} build={build} active={watching} setActive={setWatching} enabled={!!build&&!preview&&!starting} refresh={reloadHistory}/>}
         {issue && <section className="connection-error" role="alert">
           <h2>{issue.status === 409 ? 'A check is already running' : issue.status === 0 ? 'Backend unavailable' : 'Request could not finish'}</h2>
           <p>{issue.message}</p>{issue.status === 0 && <p>Run <code>npm run serve</code> in the project root, then retry.</p>}{conflictId && <a href={`?check=${encodeURIComponent(conflictId)}`} onClick={event => { event.preventDefault(); void openCheck(conflictId); }}>Open running check</a>}<button onClick={() => void initialize()}>Retry</button>
@@ -55,13 +58,13 @@ export function App() {
               <span>{event.run_id && <code>{event.run_id} · </code>}{event.step}</span>
             </li>)}</ol>}{streamIssue && <p role="status">Progress connection interrupted. Reconnecting… <button onClick={() => { retryProgress(); }}>Retry progress</button>
             </p>}</section>}
-        </> : !issue && project && <TraceStart project={project} onPreview={setPreview}/>}
+        </> : !issue && project && !watching && <TraceStart project={project} onPreview={setPreview}/>}
         <section hidden={loading} id="history" className="history" aria-labelledby="history-title">
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>
             <button onClick={() => { reloadHistory(); }}>Refresh history</button>
           </div>{history.length ? <ul>{history.map(item => <li key={item.check_id}>
-            <a aria-current={check?.check_id === item.check_id ? 'page' : undefined} href={`?check=${encodeURIComponent(item.check_id)}`} onClick={event => { event.preventDefault(); void openCheck(item.check_id); }}>
+            <a aria-current={check?.check_id === item.check_id ? 'page' : undefined} href={`?check=${encodeURIComponent(item.check_id)}`} target={watching?"_blank":undefined} rel="noopener" onClick={event => { if(watching || event.metaKey || event.ctrlKey || event.shiftKey)return; event.preventDefault(); void openCheck(item.check_id); }}>
               <span className="history-meta">
                 <strong>{item.build}</strong>
                 <span className={`history-state ${item.verdict?.toLowerCase().replace('_', '-') ?? 'inconclusive'}`}>{item.verdict ? verdictNames[item.verdict] : item.status}</span>
