@@ -1,0 +1,444 @@
+.project-hub .report-back {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 12px;
+  color: var(--accent);
+}
+.analysis-report,
+.project-hub .folder-review {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.analysis-report {
+  max-width: 980px;
+  margin: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(16px, 3.6vw, 52px);
+  overflow-wrap: anywhere;
+}
+.project-hub .analysis-report h2,
+.project-hub .findings h2 {
+  font-size: 22px;
+  margin: 30px 0 14px;
+  letter-spacing: -0.03em;
+}
+.analysis-report .report-lead h1 {
+  margin: 15px 0 4px;
+  font-size: clamp(28px, 4vw, 42px);
+}
+.analysis-report .report-lead > p {
+  font-size: 19px;
+  color: var(--ink);
+  margin: 16px 0;
+}
+.report-lead small,
+.analysis-report code,
+.findings code {
+  font:
+    13px/1.65 'IBM Plex Mono',
+    monospace;
+  overflow-wrap: anywhere;
+}
+.report-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+  margin: 20px 0;
+  gap: 12px;
+}
+.report-numbers div {
+  color: var(--muted);
+  font-size: 14px;
+}
+.report-numbers strong {
+  display: block;
+  font:
+    500 28px/1.4 'IBM Plex Mono',
+    monospace;
+  color: var(--ink);
+}
+.report-controls {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.report-controls > div,
+.proof-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.report-controls label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.report-controls input {
+  height: 18px;
+  width: 18px;
+  accent-color: var(--accent);
+}
+.report-controls button {
+  height: auto;
+  white-space: normal;
+}
+.proof-strip b,
+.step-row > b,
+.severity {
+  font-size: 12px;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 4px 8px;
+  width: fit-content;
+  font-weight: 600;
+}
+.proof-strip .returned,
+.severity.problem,
+.step-row .problems {
+  color: var(--violation);
+  background: var(--violation-tint);
+}
+.severity.warning,
+.step-row .blocked {
+  color: var(--unstable);
+  background: var(--unstable-tint);
+}
+.step-row .done,
+.step-row .good,
+.resolved,
+.step-row .reused {
+  background: var(--pass-tint);
+  color: var(--pass);
+}
+.proof-strip .ran,
+.step-row .running {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.resolved {
+  border-radius: 12px;
+  padding: 1px 18px 10px;
+  margin-top: 20px;
+}
+.findings .priority {
+  border: 1px solid var(--line);
+  padding: clamp(14px, 2vw, 26px);
+  border-radius: 12px;
+}
+.findings .priority h3 {
+  margin: 0;
+}
+.priority h3 strong {
+  display: block;
+  font-size: clamp(18px, 2.1vw, 24px);
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  margin: 12px 0;
+}
+.findings .additional,
+.step-row {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.findings .additional > details > summary strong {
+  margin-left: 8px;
+}
+.findings summary {
+  cursor: pointer;
+  line-height: 1.6;
+}
+.findings .reference {
+  padding: 10px 12px;
+  margin: 14px 0;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.findings .proof-strip:empty {
+  display: none;
+}
+.findings .reason-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+.reason-pair h4 {
+  font-size: 15px;
+  margin: 0;
+}
+.reason-pair p {
+  margin: 4px 0;
+}
+.findings pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.findings details:target,
+.findings article:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.step-row {
+  display: grid;
+  grid-template-columns: minmax(105px, 16%) 1fr;
+  align-items: start;
+  gap: 12px;
+}
+.step-row p {
+  margin: 3px 0;
+}
+.step-row small {
+  display: block;
+  margin: 5px 0 0;
+}
+.project-hub .hub-tabs {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.project-hub .hub-content .setup-folders > div {
+  padding: 3px 0;
+}
+.project-hub .setup-folders button {
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.project-hub .setup-folders button:first-child {
+  flex: 1;
+  color: var(--ink);
+  padding-left: 3px;
+}
+.project-hub .setup-folders button:last-child {
+  color: var(--accent);
+}
+.project-hub .setup-folders button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .report-numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+  .findings .reason-pair,
+  .step-row {
+    grid-template-columns: 1fr;
+  }
+  .report-controls button {
+    width: 100%;
+  }
+  .project-hub .hub-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media print {
+  body,
+  .workbench,
+  .project-hub,
+  .analysis-report {
+    background: white !important;
+    color: black !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: none;
+    padding: 0 !important;
+  }
+  .topbar,
+  .report-controls,
+  .report-back,
+  .project-hub aside,
+  .hub-tabs,
+  .project-hub button,
+  .project-hub a {
+    display: none !important;
+  }
+  .hub-layout {
+    display: block !important;
+  }
+  .step-row,
+  .findings article,
+  .report-numbers {
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  details::details-content {
+    content-visibility: visible !important;
+    display: block !important;
+  }
+}
+.saved-report .report-toolbar,
+.saved-report .report-toolbar > div,
+.saved-title,
+.count-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.report-toolbar a {
+  font-size: 15px;
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.report-toolbar a:hover {
+  text-decoration: underline;
+}
+.report-toolbar .download {
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 12px 17px;
+  border-radius: 10px;
+}
+.saved-title {
+  margin: 26px 0 32px;
+  padding: 0 0 26px;
+  border-bottom: 1px solid var(--line);
+  align-items: end;
+}
+.saved-title h1 {
+  margin: 10px 0;
+}
+.saved-title code {
+  font:
+    14px/1.6 'IBM Plex Mono',
+    monospace;
+  color: var(--muted);
+}
+.saved-title small {
+  margin: 0;
+}
+.review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 27%);
+  gap: 32px;
+  align-items: start;
+}
+.review-layout > section {
+  min-width: 0;
+}
+.review-layout .priority,
+.review-layout .additional {
+  background: var(--surface);
+  padding: clamp(16px, 2vw, 28px);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.review-layout .findings h2:first-child {
+  margin-top: 0;
+}
+.review-layout h2 {
+  margin: 26px 0 14px;
+}
+.review-layout aside h2 {
+  margin: 0;
+}
+.review-layout details summary {
+  cursor: pointer;
+  line-height: 1.6;
+}
+.review-layout > section > details {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.severity-bar {
+  display: flex;
+  gap: 3px;
+  height: 9px;
+  margin: 20px 0 12px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.severity-bar .problem {
+  background: var(--violation);
+}
+.severity-bar .warning {
+  background: var(--unstable);
+}
+.severity-bar .note {
+  background: var(--muted);
+}
+.count-line {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.count-line b {
+  font:
+    500 18px 'IBM Plex Mono',
+    monospace;
+}
+.review-layout aside p {
+  font-size: 14px;
+  margin: 16px 0;
+}
+.review-layout .reason-pair > div + div {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+@media (max-width: 850px) {
+  .review-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .review-layout > section,
+  .review-layout aside {
+    width: 100%;
+  }
+  .review-layout aside {
+    order: -1;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 14px;
+  }
+  .review-layout aside h2,
+  .review-layout aside p {
+    display: none;
+  }
+  .review-layout aside a {
+    font-size: 14px;
+  }
+  .severity-bar {
+    width: 100%;
+    margin: 0;
+  }
+  .count-line {
+    border: none;
+    font-size: 13px;
+    padding: 4px 0;
+    gap: 5px;
+  }
+  .review-layout .reason-pair > div + div {
+    padding: 0;
+    border: none;
+  }
+}
+@media print {
+  .report-toolbar {
+    display: none !important;
+  }
+  .review-layout {
+    display: block;
+  }
+  .review-layout aside {
+    display: none !important;
+  }
+  .review-layout details {
+    break-inside: avoid;
+  }
+}

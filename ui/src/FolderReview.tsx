@@ -1,3 +1,4 @@
+import { Findings } from './ExaminationReport';
 import { useEffect, useState } from 'react';
 import type { HealthListItem, HealthReview } from '../../contracts/health';
 import { request } from './api';
@@ -64,22 +65,7 @@ export function FolderReview({ folder }: { folder: string }) {
             </small>
           )}
           {report.error && <p role="alert">{report.error}</p>}
-          {report.problems.map((problem) => (
-            <details key={problem.id}>
-              <summary>
-                {problem.title}{' '}
-                {problem.place && (
-                  <code>
-                    {problem.place.file}:{problem.place.line}
-                  </code>
-                )}
-              </summary>
-              <p>{problem.why}</p>
-              <p>
-                <b>Suggested change</b> {problem.fix}
-              </p>
-            </details>
-          ))}
+          <Findings problems={report.problems} />
           <details>
             <summary>Checks and limitations</summary>
             {report.areas.map((area) => (
@@ -108,15 +94,7 @@ export function FolderReview({ folder }: { folder: string }) {
           )}
         </>
       )}
-      <details open={!report && !message.startsWith('Looking')}>
-        <summary>Run a new review</summary>
-        <p>
-          In the Mtool terminal, run this command. Paste the selected folder
-          path when prompted, then refresh the report here.
-        </p>
-        <pre>node ui/review-folder.mjs</pre>
-        <code>{folder}</code>
-      </details>
+      <a href="/">Open project workspace</a>
       <button onClick={() => reload((n) => n + 1)}>Refresh report</button>
     </div>
   );

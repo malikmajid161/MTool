@@ -4,7 +4,7 @@ import { request } from './api';
 import { inspectFiles } from './inspectFiles';
 import { ProjectSetup } from './ProjectSetup';
 import { RepositorySetup } from './RepositorySetup';
-import { FolderReview } from './FolderReview';
+import { SavedReview } from './SavedReview';
 import './trace-start.css';
 import './projects.css';
 
@@ -120,12 +120,47 @@ function Inventory() {
   );
 }
 
+import { ExaminationReport, examine, exams } from './ExaminationReport';
+import type { ExaminationListItem } from '../../contracts/examination';
 export function ChooseProject() {
+  const current = () =>
+    new URLSearchParams(location.search).get('examination') || '';
+  const [id, setId] = useState(current);
+  const [history, setHistory] = useState<ExaminationListItem[]>();
+  const open = (next: string) => {
+    window.history.pushState(
+      null,
+      '',
+      next ? '?examination=' + encodeURIComponent(next) : '/',
+    );
+    setId(next);
+    setLocked(false);
+  };
+  useEffect(() => {
+    const pop = () => setId(current());
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<ExaminationListItem[]>(exams, { signal: controller.signal })
+      .then((rows) => {
+        if (!Array.isArray(rows) || controller.signal.aborted) return;
+        setHistory(rows);
+        setTab((previous) =>
+          previous === 'Scan folder' ? 'Analyze' : previous,
+        );
+      })
+      .catch(() => {
+        /* Older local servers only expose saved health reviews. */
+      });
+    return () => controller.abort();
+  }, [id]);
   const [tab, setTab] = useState('Scan folder');
   const [locked, setLocked] = useState(false);
   const [saved, setSaved] = useState<HealthListItem[]>([]);
   const [error, setError] = useState(false);
-  const [folder, setFolder] = useState('');
+  const reviewId = new URLSearchParams(location.search).get('review');
   useEffect(() => {
     const controller = new AbortController();
     request<HealthListItem[]>('/api/health-reviews', {
@@ -152,6 +187,16 @@ export function ChooseProject() {
       });
     return () => controller.abort();
   }, []);
+  if (reviewId) return <SavedReview id={reviewId} />;
+  if (id)
+    return (
+      <div className="project-hub">
+        <button className="report-back" onClick={() => open('')}>
+          ← All projects
+        </button>
+        <ExaminationReport key={id} id={id} open={open} />
+      </div>
+    );
   return (
     <div className="project-hub">
       <header>
@@ -161,13 +206,17 @@ export function ChooseProject() {
       <div className="hub-layout">
         <section className="hub-main">
           <div className="hub-tabs" role="group" aria-label="Project source">
-            {['Scan folder', 'Project setup', 'GitHub'].map((name) => (
+            {[
+              ...(history ? ['Analyze'] : []),
+              'Scan folder',
+              'Project setup',
+              'GitHub',
+            ].map((name) => (
               <button
                 key={name}
-                aria-pressed={!folder && tab === name}
+                aria-pressed={tab === name}
                 disabled={locked}
                 onClick={() => {
-                  setFolder('');
                   setTab(name);
                 }}
               >
@@ -175,15 +224,24 @@ export function ChooseProject() {
               </button>
             ))}
           </div>
-          <div hidden={!!folder || tab !== 'Scan folder'}>
+          <div hidden={tab !== 'Scan folder'}>
             <Inventory />
           </div>
-          {folder ? (
+          {tab === 'Analyze' && (
             <div className="hub-content">
-              <strong>{folder}</strong>
-              <FolderReview key={folder} folder={folder} />
+              <h2>Analyze a project</h2>
+              <p>
+                Choose a folder to start a read-only review. Run tests
+                separately after reviewing the results.
+              </p>
+              <ProjectSetup
+                key="analyze"
+                onLock={setLocked}
+                onFolder={async (path) => open(await examine(path))}
+              />
             </div>
-          ) : tab === 'Project setup' ? (
+          )}
+          {tab === 'Project setup' ? (
             <div className="hub-content">
               <ProjectSetup onLock={setLocked} />
             </div>
@@ -195,14 +253,27 @@ export function ChooseProject() {
         </section>
         <aside>
           <h2>Saved reviews</h2>
+          {history?.slice(0, 6).map((r) => (
+            <button
+              key={r.examination_id}
+              className="review-row"
+              disabled={locked}
+              onClick={() => open(r.examination_id)}
+            >
+              <strong>{r.project}</strong>
+              <span>{r.summary}</span>
+              <small>
+                {r.folder} · {new Date(r.started_at).toLocaleString()}
+              </small>
+            </button>
+          ))}
           {saved.map((r) => (
             <button
               className="review-row"
               disabled={locked}
               key={r.review_id}
-              aria-pressed={folder === r.project}
               onClick={() => {
-                setFolder(r.project);
+                location.assign('?review=' + encodeURIComponent(r.review_id));
                 window.scrollTo({ top: 0 });
               }}
             >
@@ -211,7 +282,7 @@ export function ChooseProject() {
               <small>{new Date(r.started_at).toLocaleString()}</small>
             </button>
           ))}
-          {!saved.length && (
+          {!history?.length && !saved.length && (
             <p>
               {error
                 ? 'The review service is unavailable.'

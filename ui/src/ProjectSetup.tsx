@@ -1,4 +1,4 @@
-import {FolderReview} from './FolderReview';
+import { FolderReview } from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
 import type {
   FolderList,
@@ -18,7 +18,9 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 export function ProjectSetup({
   onLock,
+  onFolder,
 }: {
+  onFolder?: (path: string) => Promise<void>;
   onLock?: (locked: boolean) => void;
 }) {
   useEffect(() => {
@@ -61,13 +63,16 @@ export function ProjectSetup({
     alive.current = true;
     void run(() => browse());
     void request<KnownProject[]>('/api/projects')
-      .then(items=>setRecent(items.filter(item=>item.name!=='Demo shop')))
+      .then((items) =>
+        setRecent(items.filter((item) => item.name !== 'Demo shop')),
+      )
       .catch(() => setRecent([]));
     return () => {
       alive.current = false;
     };
   }, []);
   async function inspect(folder: string) {
+    if (onFolder) return onFolder(folder);
     const result = await post<ProjectInspection>('/api/projects/inspect', {
       folder,
     });
@@ -141,7 +146,9 @@ export function ProjectSetup({
                   onChange={(e) => setPath(e.target.value)}
                 />
               </label>
-              <button disabled={!path.trim()}>Inspect folder</button>
+              <button disabled={!path.trim()}>
+                {onFolder ? 'Analyze folder' : 'Inspect folder'}
+              </button>
               <button
                 type="button"
                 onClick={() => run(() => browse(path.trim()))}
@@ -199,14 +206,23 @@ export function ProjectSetup({
                 ))}
                 {!info.ready && !info.commands ? (
                   <>
-                    <FolderReview key={info.folder} folder={info.folder}/>
+                    <FolderReview key={info.folder} folder={info.folder} />
                     <h2>Live checks</h2>
-                    <p>For a running web app, check pages and test user flows at its local address.</p>
+                    <p>
+                      For a running web app, check pages and test user flows at
+                      its local address.
+                    </p>
                     <a href="?site">Check a running website</a>
-                    <details><summary>Why automatic database tracing is unavailable</summary>
-                    <p>{info.problem}</p></details>
+                    <details>
+                      <summary>
+                        Why automatic database tracing is unavailable
+                      </summary>
+                      <p>{info.problem}</p>
+                    </details>
                   </>
-                ) : info.problem && <p role="status">{info.problem}</p>}
+                ) : (
+                  info.problem && <p role="status">{info.problem}</p>
+                )}
                 {info.disabled.length > 0 && (
                   <p>Disabled during setup · {info.disabled.join(', ')}</p>
                 )}

@@ -1,0 +1,148 @@
+import { useState, useEffect } from 'react';
+import type { HealthReview } from '../../contracts/health';
+import { request } from './api';
+import { Findings } from './ExaminationReport';
+
+export function SavedReview({ id }: { id: string }) {
+  const [data, setData] = useState<HealthReview>();
+  const [error, setError] = useState('');
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError('');
+    if (!/^[\w-]+$/.test(id)) {
+      setError('Invalid report address.');
+      return;
+    }
+    request<HealthReview>('/api/health-reviews/' + id, {
+      signal: controller.signal,
+    })
+      .then((review) => {
+        if (controller.signal.aborted) return;
+        if (
+          review.review_id !== id ||
+          typeof review.project !== 'string' ||
+          ![review.areas, review.problems, review.limits, review.experts].every(
+            Array.isArray,
+          )
+        )
+          throw Error('Unknown report format.');
+        setData(review);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(String(e));
+      });
+    return () => controller.abort();
+  }, [id, attempt]);
+  return (
+    <div className="project-hub saved-report">
+      <div className="report-toolbar">
+        <a href="/">← Projects</a>
+        {data && (
+          <div>
+            <button onClick={() => window.print()}>Print / Save PDF</button>
+            <a
+              className="download"
+              href={'/api/health-reviews/' + id + '/report'}
+              download
+            >
+              Download report
+            </a>
+          </div>
+        )}
+      </div>
+      {error ? (
+        <p role="alert">
+          {error} <button onClick={() => retry((n) => n + 1)}>Retry</button>
+        </p>
+      ) : !data ? (
+        <p role="status">Opening report…</p>
+      ) : (
+        <>
+          <div className="saved-title">
+            <div>
+              <div className="proof-strip">
+                <b>Source review</b>
+                <b>{(data.verdict || data.status).replaceAll('_', ' ')}</b>
+              </div>
+              <h1>{data.project.split(/[\\/]/).pop()}</h1>
+              <code>{data.project}</code>
+            </div>
+            <small>Saved {new Date(data.started_at).toLocaleString()}</small>
+          </div>
+          {data.error && <p role="alert">{data.error}</p>}
+          <div className="review-layout">
+            <section>
+              <Findings problems={data.problems} />
+              {!data.problems.length && <p>{data.summary}</p>}
+              <h2 id="coverage">Coverage and limitations</h2>
+              {data.areas.map((area) => (
+                <div key={area.area} className="step-row">
+                  <b className={area.status}>
+                    {area.status.replaceAll('_', ' ')}
+                  </b>
+                  <div>
+                    <strong>{area.area}</strong>
+                    <p>{area.message}</p>
+                  </div>
+                </div>
+              ))}
+              {data.limits.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+              {!!data.experts.length && (
+                <>
+                  <h2>Review perspectives</h2>
+                  <p>Automated checks grouped by role.</p>
+                  {data.experts.map((view) => (
+                    <details key={view.role}>
+                      <summary>
+                        {view.role} · {view.status.replaceAll('_', ' ')}
+                      </summary>
+                      <p>{view.verdict}</p>
+                      {view.questions.map((q, i) => (
+                        <p key={i}>{q}</p>
+                      ))}
+                    </details>
+                  ))}
+                </>
+              )}
+            </section>
+            <aside>
+              <h2>Findings</h2>
+              <div className="severity-bar" aria-hidden="true">
+                {(['problem', 'warning', 'note'] as const).map((key) => (
+                  <i
+                    key={key}
+                    className={key}
+                    style={{
+                      flex: data.problems.filter((p) => p.severity === key)
+                        .length,
+                    }}
+                  />
+                ))}
+              </div>
+              {(['problem', 'warning', 'note'] as const).map((key) => {
+                const matches = data.problems.filter((p) => p.severity === key);
+                return (
+                  <div key={key} className="count-line">
+                    <span>
+                      {key === 'problem'
+                        ? 'Problems'
+                        : key === 'warning'
+                          ? 'Warnings'
+                          : 'Notes'}
+                    </span>
+                    <b>{matches.length}</b>
+                  </div>
+                );
+              })}
+              <p>Saved snapshot. Files may have changed since this review.</p>
+              <a href="#coverage">See what was checked ↓</a>
+            </aside>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

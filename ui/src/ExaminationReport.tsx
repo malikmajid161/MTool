@@ -1,0 +1,392 @@
+import { useEffect, useState } from 'react';
+import type { Examination, ExaminedProblem } from '../../contracts/examination';
+import type { HealthProblem } from '../../contracts/health';
+import { request } from './api';
+import './report.css';
+
+export const exams = '/api/examinations';
+export async function examine(
+  folder: string,
+  allow_runs = false,
+  fresh = false,
+) {
+  const result = await request<{ examination_id: string }>(exams, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder, allow_runs, fresh }),
+  });
+  if (!/^[\w-]+$/.test(result.examination_id) || !result.examination_id)
+    throw Error('Missing examination ID.');
+  return result.examination_id;
+}
+
+function Finding({
+  item,
+  first,
+  all,
+}: {
+  item: HealthProblem;
+  first: boolean;
+  all: HealthProblem[];
+}) {
+  const p = item as Partial<ExaminedProblem>;
+  const place = item.place;
+  const content = (
+    <>
+      <div className="proof-strip">
+        {p.state && (
+          <b className={p.state}>
+            {p.state === 'returned' ? 'Returned' : p.state}
+          </b>
+        )}
+        {p.proof && (
+          <b className={p.proof}>
+            {p.proof === 'ran'
+              ? 'Observed during execution'
+              : 'Found in source'}
+          </b>
+        )}
+        {p.first_seen && (
+          <small>
+            First seen {new Date(p.first_seen).toLocaleDateString()}
+          </small>
+        )}
+      </div>
+      {place && (
+        <div className="reference">
+          <code>
+            {place.file}:{place.line}
+          </code>{' '}
+          · {place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
+        </div>
+      )}
+      <div className="reason-pair">
+        <div>
+          <h4>Why it matters</h4>
+          <p>{item.why}</p>
+        </div>
+        <div>
+          <h4>Suggested change</h4>
+          <p>{item.fix}</p>
+        </div>
+      </div>
+      {item.evidence?.length > 0 && (
+        <details>
+          <summary>Supporting evidence</summary>
+          {item.evidence.map((line, i) => (
+            <pre key={i}>{line}</pre>
+          ))}
+        </details>
+      )}
+      {item.more_places?.length > 0 && (
+        <details>
+          <summary>Other locations</summary>
+          {item.more_places.map((loc, i) => (
+            <p key={i}>
+              {loc.file}:{loc.line}
+            </p>
+          ))}
+        </details>
+      )}
+      {p.related?.map((id) => (
+        <a key={id} href={'#finding-' + encodeURIComponent(id)}>
+          {all.find((other) => other.id === id)?.title || id}
+        </a>
+      ))}
+    </>
+  );
+  const title = (
+    <>
+      <span className={'severity ' + item.severity}>
+        {item.severity} · {item.area}
+      </span>
+      <strong>{item.title}</strong>
+    </>
+  );
+  return (
+    <article
+      id={'finding-' + item.id}
+      className={first ? 'priority' : 'additional'}
+    >
+      {first ? (
+        <>
+          <h3>{title}</h3>
+          {content}
+        </>
+      ) : (
+        <details>
+          <summary>{title}</summary>
+          {content}
+        </details>
+      )}
+    </article>
+  );
+}
+export function Findings({ problems }: { problems: HealthProblem[] }) {
+  return (
+    <div className="findings">
+      {problems.length > 0 && (
+        <>
+          <h2>Start here</h2>
+          <Finding item={problems[0]} first all={problems} />
+        </>
+      )}
+      {problems.length > 1 && <h2>Other findings</h2>}
+      {problems.slice(1).map((item) => (
+        <Finding key={item.id} item={item} first={false} all={problems} />
+      ))}
+    </div>
+  );
+}
+
+export function ExaminationReport({
+  id,
+  open,
+}: {
+  id: string;
+  open: (id: string) => void;
+}) {
+  const [data, setData] = useState<Examination>();
+  const [issue, setIssue] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const path = exams + '/' + encodeURIComponent(id);
+  useEffect(() => {
+    const controller = new AbortController();
+    let stream: EventSource | undefined,
+      timer: number,
+      sequence = 0;
+    async function load() {
+      const ticket = ++sequence;
+      window.clearTimeout(timer);
+      try {
+        const next = await request<Examination>(path, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || ticket !== sequence) return;
+        if (
+          next.examination_id !== id ||
+          ![
+            next.parts,
+            next.steps,
+            next.areas,
+            next.problems,
+            next.risks,
+            next.fixed,
+            next.limits,
+          ].every(Array.isArray)
+        )
+          throw Error('Invalid project report.');
+        setData(next);
+        setIssue('');
+        if (next.status !== 'running') {
+          stream?.close();
+          return;
+        }
+        if (!stream && typeof EventSource !== 'undefined') {
+          stream = new EventSource(path + '/events');
+          stream.onmessage = () => void load();
+          stream.onerror = () => stream?.close();
+        }
+        timer = window.setTimeout(load, 2500);
+      } catch (e) {
+        if (!controller.signal.aborted && ticket === sequence)
+          setIssue(String(e));
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      stream?.close();
+      window.clearTimeout(timer);
+    };
+  }, [id, path, retry]);
+  async function action(work: () => Promise<void>) {
+    setPending(true);
+    setIssue('');
+    try {
+      await work();
+    } catch (e) {
+      setIssue(String(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  const alert = issue && (
+    <div role="alert">
+      {issue}{' '}
+      <button onClick={() => setRetry((n) => n + 1)}>Reload report</button>
+    </div>
+  );
+  if (!data) return alert || <p role="status">Opening project report…</p>;
+  const running = data.status === 'running';
+  return (
+    <section className="analysis-report">
+      <div className="report-lead">
+        <div className="proof-strip">
+          <b>{data.status}</b>
+          <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
+          {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
+        </div>
+        <h1>{data.project}</h1>
+        <small>{data.folder}</small>
+        <p role="status">{data.summary}</p>
+        <div className="report-numbers">
+          {[
+            [data.parts.length, 'Project parts'],
+            [data.steps.length, 'Steps'],
+            [data.problems.length, 'Findings'],
+            [data.fixed.length, 'Resolved'],
+          ].map(([value, label]) => (
+            <div key={label}>
+              <strong>{value}</strong>
+              {label}
+            </div>
+          ))}
+        </div>
+      </div>
+      {alert}
+      {data.error && <p role="alert">{data.error}</p>}
+      <div className="report-controls">
+        {running ? (
+          <button
+            disabled={pending || stopping}
+            onClick={() =>
+              action(async () => {
+                await request(path + '/stop', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: '{}',
+                });
+                setStopping(true);
+                setRetry((n) => n + 1);
+              })
+            }
+          >
+            {stopping ? 'Stopping after this step…' : 'Stop after current step'}
+          </button>
+        ) : (
+          <>
+            <p>
+              Only run trusted code. Tests and pages run in a copy without .env
+              files, keys or databases.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={fresh}
+                onChange={(e) => setFresh(e.target.checked)}
+              />{' '}
+              Ignore saved results
+            </label>
+            <div>
+              <button
+                disabled={pending}
+                className="primary"
+                onClick={() =>
+                  action(async () =>
+                    open(await examine(data.folder, true, fresh)),
+                  )
+                }
+              >
+                Run the project's tests and page as well
+              </button>
+              <button
+                disabled={pending}
+                onClick={() =>
+                  action(async () =>
+                    open(await examine(data.folder, false, fresh)),
+                  )
+                }
+              >
+                Review source again
+              </button>
+              <button onClick={() => window.print()}>Print / Save PDF</button>
+              <a
+                download="project-report.json"
+                href={
+                  'data:application/json;charset=utf-8,' +
+                  encodeURIComponent(JSON.stringify(data, null, 2))
+                }
+              >
+                Export JSON
+              </a>
+            </div>
+          </>
+        )}
+      </div>
+      {data.fixed.length > 0 && (
+        <div className="resolved">
+          <h2>No longer found on recheck</h2>
+          {data.fixed.map((f, i) => (
+            <p key={i}>
+              {f.title} · {f.file} · {new Date(f.fixed_at).toLocaleDateString()}
+            </p>
+          ))}
+        </div>
+      )}
+      {!running && <Findings problems={data.problems} />}
+      {data.parts.length > 0 && (
+        <>
+          <h2>Project structure</h2>
+          {data.parts.map((part, i) => (
+            <p key={i}>
+              <b>{part.name}</b> · {part.kind} · {part.what}{' '}
+              <code>{part.folder}</code>
+            </p>
+          ))}
+        </>
+      )}
+      <h2>Analysis steps</h2>
+      {data.saved_ms > 0 && (
+        <p>Reusing previous results saved {data.saved_ms} ms.</p>
+      )}
+      {data.steps.map((step) => (
+        <div key={step.id} className="step-row">
+          <b className={step.status}>{step.status}</b>
+          <div>
+            <strong>{step.name}</strong>
+            <p>{step.why}</p>
+            <div>{step.message}</div>
+            <small>
+              {step.tools.join(', ')} · {step.found} findings ·{' '}
+              {step.duration_ms} ms
+            </small>
+          </div>
+        </div>
+      ))}
+      {running && <Findings problems={data.problems} />}
+      {data.risks.length > 0 && (
+        <>
+          <h2>Files to investigate</h2>
+          {data.risks.map((r) => (
+            <div key={r.file}>
+              <strong>{r.file}</strong>
+              <p>{r.reason}</p>
+              <small>
+                {r.problems} findings · {r.areas.join(', ')} ·{' '}
+                {r.tested ? 'Tested' : 'No test identified'}
+                {r.changes !== null && ' · ' + r.changes + ' changes'}
+              </small>
+            </div>
+          ))}
+        </>
+      )}
+      <h2>Coverage and limits</h2>
+      {data.areas.map((area) => (
+        <div key={area.area} className="step-row">
+          <b className={area.status}>{area.status.replaceAll('_', ' ')}</b>
+          <div>
+            <strong>{area.area}</strong>
+            <p>{area.message}</p>
+          </div>
+        </div>
+      ))}
+      {data.limits.map((limit, i) => (
+        <p key={i}>{limit}</p>
+      ))}
+    </section>
+  );
+}
