@@ -73,7 +73,7 @@ function problemBelongs(problem: ExaminedProblem, stepId: string): boolean {
   if (problem.area === "tests") return stepId === "tests" || stepId.startsWith("pytest:");
   if (problem.area === "types") return stepId === "types";
   if (problem.area === "interface") return stepId.startsWith("page:") || stepId.startsWith("site:");
-  if (problem.area === "security" || problem.area === "reliability") return stepId.startsWith("probe:") || stepId.startsWith("node:") || stepId.startsWith("api:") || stepId.startsWith("start:");
+  if (problem.area === "security" || problem.area === "reliability") return stepId.startsWith("probe:") || stepId.startsWith("node:") || stepId.startsWith("check:") || stepId.startsWith("api:") || stepId.startsWith("start:");
   return false;
 }
 

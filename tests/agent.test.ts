@@ -169,3 +169,37 @@ test("the companion reads any language, maps the layout, and finds duplicates an
   assert.ok(s.structure.some((x) => x.path === "src" && x.role === "source code"), "layout roles");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("the project's own tests in any language: run when the toolchain is present, honestly blocked when not", async () => {
+  // A Go project: Mtool should plan a 'go test' check and, with no Go installed here, block it honestly (never guess a pass).
+  const go = await mkdtemp(join(tmpdir(), "mtool-go-"));
+  await writeFile(join(go, "go.mod"), "module x\ngo 1.22\n");
+  await writeFile(join(go, "main.go"), "package main\nfunc main() {}\n");
+  await writeFile(join(go, "main_test.go"), "package main\nimport \"testing\"\nfunc TestX(t *testing.T) { if 1+1 != 2 { t.Fatal(\"no\") } }\n");
+  const e = await examine(newExamination(go, true), join(go, "out"), () => {}, { memory: join(go, "m.json") });
+  const goStep = e.steps.find((s) => s.id === "check:go-test");
+  assert.ok(goStep, "a go test step was planned");
+  assert.ok(goStep!.status === "blocked" || goStep!.status === "done", `go step status: ${goStep!.status}`);
+  if (goStep!.status === "blocked") assert.equal(goStep!.reason, "missing_packages", "blocked because Go is not installed, stated honestly");
+  assert.ok(!e.problems.some((p) => /Go tests/.test(p.title) && p.proof === "ran") || goStep!.status === "done", "no runtime Go verdict unless it actually ran");
+  await rm(go, { recursive: true, force: true });
+});
+
+test("a failing project check is caught at runtime and proven; a passing one is not a problem", async () => {
+  // Make is present here, so this exercises the real run path, not just the blocked path.
+  const bad = await mkdtemp(join(tmpdir(), "mtool-make-bad-"));
+  await writeFile(join(bad, "main.c"), "int main(){return 0;}\n");
+  await writeFile(join(bad, "Makefile"), "test:\n\texit 1\n");
+  const e1 = await examine(newExamination(bad, true), join(bad, "out"), () => {}, { memory: join(bad, "m.json") });
+  const s1 = e1.steps.find((s) => s.id === "check:make-test");
+  assert.ok(s1 && s1.status === "done", `make step ran: ${s1?.status}`);
+  assert.ok(e1.problems.some((p) => /Make tests fail/.test(p.title) && p.proof === "ran"), "a failing check is a proven runtime problem");
+  await rm(bad, { recursive: true, force: true });
+
+  const good = await mkdtemp(join(tmpdir(), "mtool-make-good-"));
+  await writeFile(join(good, "main.c"), "int main(){return 0;}\n");
+  await writeFile(join(good, "Makefile"), "test:\n\ttrue\n");
+  const e2 = await examine(newExamination(good, true), join(good, "out"), () => {}, { memory: join(good, "m.json") });
+  assert.ok(!e2.problems.some((p) => /Make tests fail/.test(p.title)), "a passing check reports no failure");
+  await rm(good, { recursive: true, force: true });
+});
