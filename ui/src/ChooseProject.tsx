@@ -134,6 +134,7 @@ export function ChooseProject() {
       next ? '?examination=' + encodeURIComponent(next) : '/',
     );
     setId(next);
+    document.getElementById('main')?.scrollIntoView?.();
     setLocked(false);
   };
   useEffect(() => {
@@ -142,6 +143,7 @@ export function ChooseProject() {
     return () => window.removeEventListener('popstate', pop);
   }, []);
   useEffect(() => {
+    if(id)return;
     const controller = new AbortController();
     request<ExaminationListItem[]>(exams, { signal: controller.signal })
       .then((rows) => {
@@ -200,8 +202,7 @@ export function ChooseProject() {
   return (
     <div className="project-hub">
       <header>
-        <span className="eyebrow">Projects</span>
-        <h1>Project workspace</h1>
+        <h1>Projects</h1>
       </header>
       <div className="hub-layout">
         <section className="hub-main">
@@ -229,10 +230,10 @@ export function ChooseProject() {
           </div>
           {tab === 'Analyze' && (
             <div className="hub-content">
-              <h2>Analyze a project</h2>
+              <h2>Analyze a folder</h2>
               <p>
-                Choose a folder to start a read-only review. Run tests
-                separately after reviewing the results.
+                Select a project to review its source. You decide when to run
+                its tests.
               </p>
               <ProjectSetup
                 key="analyze"
@@ -252,7 +253,7 @@ export function ChooseProject() {
           ) : null}
         </section>
         <aside>
-          <h2>Saved reviews</h2>
+          <h2>Recent reports</h2>
           {history?.slice(0, 6).map((r) => (
             <button
               key={r.examination_id}
@@ -260,28 +261,32 @@ export function ChooseProject() {
               disabled={locked}
               onClick={() => open(r.examination_id)}
             >
-              <strong>{r.project}</strong>
+              <strong title={r.folder}>{r.project}</strong>
               <span>{r.summary}</span>
               <small>
-                {r.folder} · {new Date(r.started_at).toLocaleString()}
+                {r.status} · {new Date(r.started_at).toLocaleString()}
               </small>
             </button>
           ))}
-          {saved.map((r) => (
-            <button
-              className="review-row"
-              disabled={locked}
-              key={r.review_id}
-              onClick={() => {
-                location.assign('?review=' + encodeURIComponent(r.review_id));
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              <strong>{r.project.split(/[\\/]/).pop()}</strong>
-              <span>{r.project}</span>
-              <small>{new Date(r.started_at).toLocaleString()}</small>
-            </button>
-          ))}
+          {saved
+            .filter(
+              (r) => !history?.some((entry) => entry.folder === r.project),
+            )
+            .map((r) => (
+              <button
+                className="review-row"
+                disabled={locked}
+                key={r.review_id}
+                onClick={() => {
+                  location.assign('?review=' + encodeURIComponent(r.review_id));
+                  window.scrollTo({ top: 0 });
+                }}
+              >
+                <strong>{r.project.split(/[\\/]/).pop()}</strong>
+                <span>{r.project}</span>
+                <small>{new Date(r.started_at).toLocaleString()}</small>
+              </button>
+            ))}
           {!history?.length && !saved.length && (
             <p>
               {error

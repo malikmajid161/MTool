@@ -1,0 +1,151 @@
+.live-steps {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.live-heading,
+.live-heading strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.live-heading {
+  justify-content: space-between;
+  padding: 10px 14px;
+  min-height: 48px;
+}
+.live-heading strong::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.live-steps [role='log'] {
+  overflow: auto;
+  max-height: 172px;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+.live-steps [role='log'] > div {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 10px;
+  padding: 9px 14px;
+}
+.live-steps time {
+  font:
+    12px/1.7 'IBM Plex Mono',
+    monospace;
+  color: var(--muted);
+}
+.live-steps [role='log'] > div:last-child {
+  background: var(--chip);
+  color: var(--accent);
+}
+.project-hub :is([id], details) {
+  scroll-margin-top: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .workbench :is(button, select, summary, a, .scan-box label) {
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.14s ease;
+  }
+  .workbench :is(button:enabled, .scan-box label, .download):active {
+    transform: scale(0.982);
+  }
+  .workbench :is(.review-row, .folder-entry):hover {
+    background: var(--chip);
+  }
+  .workbench .folder-entry svg {
+    transition: transform 0.18s ease;
+  }
+  .workbench .folder-entry:hover svg {
+    transform: translateX(2px);
+  }
+  .hub-tabs button {
+    position: relative;
+  }
+  .hub-tabs button[aria-pressed='true']::after {
+    position: absolute;
+    content: '';
+    background: var(--accent);
+    bottom: -3px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    animation: tab-in 0.18s ease-out;
+  }
+  .workbench .hub-tabs button[aria-pressed='true'] {
+    border-bottom-color: transparent;
+  }
+  .project-hub
+    :is(
+      .hub-content,
+      .scan-box,
+      .inventory,
+      .analysis-report,
+      .review-layout,
+      .resolved
+    ),
+  .project-hub details[open] > :not(summary),
+  .live-steps [role='log'] > div,
+  .step-row > .running {
+    animation: reveal 0.23s cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  .live-heading strong::before {
+    animation: signal 1.8s ease-out infinite;
+  }
+  .project-hub :target {
+    animation: locate 1s ease-out;
+  }
+}
+@keyframes signal {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@keyframes tab-in {
+  from {
+    transform: scaleX(0.25);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes locate {
+  from {
+    background: var(--chip);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media print {
+  .live-steps {
+    display: none;
+  }
+}

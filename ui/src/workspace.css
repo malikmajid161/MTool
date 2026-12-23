@@ -393,15 +393,15 @@
   }
 }
 :root:has(.desk) {
-  --bg: #f4f4f1;
+  --bg: #f5f7fb;
   --line: #dedfe4;
   --muted: #595e69;
   --ink: #191c22;
-  --accent: #425539;
+  --accent: #3457b9;
   --on-accent: white;
   --chip: #edecef;
   background: var(--bg);
-  font-family: 'IBM Plex Sans', sans-serif;
+  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
 }
 :root[data-theme='dark']:has(.desk) {
   --bg: #111419;
@@ -477,7 +477,7 @@
 }
 .desk .configure h1,
 .desk .project-bar h2 {
-  font-size: clamp(32px, 3.2vw, 44px);
+  font-size: clamp(24px, 2.4vw, 30px);
   font-weight: 400;
   letter-spacing: -0.05em;
   line-height: 1.12;
@@ -513,15 +513,15 @@
 }
 .desk .configure .info-strip {
   overflow: hidden;
-  background: linear-gradient(130deg, #eaf5ed, #c2e4d5);
-  color: #143b34;
+  background: linear-gradient(130deg, #edf2ff, #cedcff);
+  color: #213868;
   padding: 24px;
   align-self: start;
 }
 .info-strip .scan-globe {
   width: min(100%, 280px);
-  color: #165845;
-  --surface: #e1f3e8;
+  color: #3457b9;
+  --surface: #e9efff;
 }
 .info-strip .scope-note {
   font-size: 15px;
@@ -586,8 +586,8 @@
   color: #362650;
 }
 .totals span:nth-child(4) {
-  background: linear-gradient(140deg, #e8f8ef, #afdfce);
-  color: #1e4237;
+  background: linear-gradient(140deg, #e8effd, #c6d6ff);
+  color: #243659;
 }
 .desk .report-body article h2,
 .desk .stage-results h2,
@@ -840,15 +840,15 @@
   padding-inline: max(4vw, (100% - 1240px)/2);
 }
 :root:not([data-theme='dark']) {
-  --ink: #142e2a;
-  --muted: #50615e;
-  --accent: #155f50;
-  --line: #dae3df;
-  --chip: #f0f5f2;
+  --ink: #1d293d;
+  --muted: #536279;
+  --accent: #3457b9;
+  --line: #dce2ec;
+  --chip: #eff3fb;
 }
 :root[data-theme='dark'] {
-  --accent: #9cdec8;
-  --chip: #23313b;
+  --accent: #a8bfff;
+  --chip: #252f44;
 }
 
 .desk .configure h1,

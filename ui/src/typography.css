@@ -1,0 +1,176 @@
+:root,
+:root:has(.desk) {
+  --bg: #f5f7fb;
+  --surface: #fff;
+  --line: #dce2ed;
+  --control: #818da2;
+  --ink: #1c2940;
+  --muted: #53627a;
+  --accent: #3457b9;
+  --on-accent: #fff;
+  --chip: #eef2fb;
+  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
+  line-height: 1.55;
+}
+:root[data-theme='dark'],
+:root[data-theme='dark']:has(.desk) {
+  --bg: #101624;
+  --surface: #182132;
+  --line: #334055;
+  --control: #73819a;
+  --ink: #e8edf7;
+  --muted: #adbbd2;
+  --accent: #a8bfff;
+  --on-accent: #112345;
+  --chip: #23304a;
+}
+.workbench :is(h1, h2, h3, h4, strong, b, summary) {
+  font-weight: 550;
+}
+.workbench .topbar nav a,
+.workbench .topbar .theme-control,
+.workbench button {
+  font-weight: 475;
+}
+.workbench .topbar .brand {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.workbench .topbar .brand svg {
+  color: var(--accent);
+}
+.workbench .topbar .brand svg path {
+  fill: currentColor;
+}
+.workbench .project-hub {
+  margin: 32px auto 48px;
+}
+.workbench .project-hub header {
+  margin-bottom: 18px;
+}
+.workbench .project-hub h1,
+.workbench .analysis-report .report-lead h1,
+.workbench.desk .configure h1,
+.workbench.desk .project-bar h2,
+.workbench.desk .report-title h1 {
+  font-size: clamp(23px, 2.2vw, 29px);
+  font-weight: 550;
+  letter-spacing: -0.032em;
+  line-height: 1.28;
+}
+.workbench .project-hub h2,
+.workbench .project-hub .findings h2,
+.workbench .project-hub .analysis-report h2 {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+.workbench .priority h3 strong {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.018em;
+}
+.workbench .project-hub .report-lead > p {
+  font-size: 16px;
+}
+.workbench .project-hub .review-row strong,
+.workbench .project-hub .reason-pair h4 {
+  font-size: 15px;
+  font-weight: 550;
+}
+.workbench
+  .project-hub
+  :is(.analysis-report, .folder-review, .hub-content, .hub-site, .inventory) {
+  font-size: 14px;
+}
+.workbench .project-hub .hub-tabs button {
+  font-size: 14px;
+  font-weight: 500;
+}
+.workbench .project-hub :is(.hub-main, aside, .analysis-report) {
+  border-radius: 14px;
+  box-shadow: 0 3px 10px #172e5505;
+}
+.workbench.desk :is(button, select),
+.workbench.desk button.primary {
+  border-radius: 9px;
+}
+.workbench .hub-tabs button,
+.workbench .project-hub .review-row {
+  border-radius: 0;
+}
+.workbench button.primary,
+.workbench .scan-box label,
+.workbench .report-toolbar .download {
+  font-size: 14px;
+  font-weight: 520;
+}
+.workbench
+  .project-hub
+  :is(button.primary, .scan-box label, .download):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  color: var(--on-accent);
+}
+.workbench .project-hub .report-numbers strong {
+  font-size: 23px;
+  font-weight: 500;
+}
+.workbench .project-hub .report-numbers div {
+  font-size: 13px;
+}
+.workbench :is(button, input, select, a, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  :root,
+  :root[data-theme='dark']:has(.desk) {
+    color-scheme: light;
+    --bg: white;
+    --surface: white;
+    --ink: black;
+    --muted: #3b4555;
+    --line: #ddd;
+    --accent: #244187;
+  }
+}
+@media (max-width: 700px) {
+  .workbench .topbar nav {
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 18px;
+    scrollbar-width: thin;
+  }
+  .workbench .topbar nav a {
+    flex: none;
+    font-size: 13px;
+    white-space: nowrap;
+    min-height: 44px;
+    align-items: center;
+  }
+  .workbench .project-hub {
+    margin-top: 20px;
+  }
+  .workbench .project-hub .report-links {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .workbench .project-hub .report-controls > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workbench .project-hub .report-controls button {
+    padding: 12px;
+    font-size: 14px;
+  }
+}

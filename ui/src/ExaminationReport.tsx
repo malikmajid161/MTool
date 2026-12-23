@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
 import { request } from './api';
@@ -149,9 +149,27 @@ export function ExaminationReport({
   const [data, setData] = useState<Examination>();
   const [issue, setIssue] = useState('');
   const [retry, setRetry] = useState(0);
+  const [updates, setUpdates] = useState<
+    { at: string; step: string; key: number }[]
+  >([]);
+  const [polling, setPolling] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = log.current;
+    if (panel && follow) panel.scrollTop = panel.scrollHeight;
+  }, [updates, follow]);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    setUpdates([]);
+    setPolling(false);
+    setFollow(true);
+    setFresh(false);
+    setStopping(false);
+    setIssue('');
+  }, [id]);
   const path = exams + '/' + encodeURIComponent(id);
   useEffect(() => {
     const controller = new AbortController();
@@ -159,6 +177,10 @@ export function ExaminationReport({
       timer: number,
       sequence = 0;
     async function load() {
+      if (!/^[\w-]+$/.test(id)) {
+        setIssue('Invalid examination address.');
+        return;
+      }
       const ticket = ++sequence;
       window.clearTimeout(timer);
       try {
@@ -187,8 +209,29 @@ export function ExaminationReport({
         }
         if (!stream && typeof EventSource !== 'undefined') {
           stream = new EventSource(path + '/events');
-          stream.onmessage = () => void load();
-          stream.onerror = () => stream?.close();
+          let key = 0;
+          stream.onmessage = (event) => {
+            if (controller.signal.aborted) return;
+            try {
+              const item = JSON.parse(event.data);
+              if (
+                item?.type === 'progress' &&
+                typeof item.step === 'string' &&
+                typeof item.at === 'string' &&
+                Number.isFinite(Date.parse(item.at))
+              ) {
+                const next = { at: item.at, step: item.step, key: ++key };
+                setUpdates((old) => [...old.slice(-99), next]);
+              }
+            } catch {
+              /* The report request below remains authoritative. */
+            }
+            void load();
+          };
+          stream.onerror = () => {
+            stream?.close();
+            if (!controller.signal.aborted) setPolling(true);
+          };
         }
         timer = window.setTimeout(load, 2500);
       } catch (e) {
@@ -220,7 +263,8 @@ export function ExaminationReport({
       <button onClick={() => setRetry((n) => n + 1)}>Reload report</button>
     </div>
   );
-  if (!data) return alert || <p role="status">Opening project report…</p>;
+  if (!data || data.examination_id !== id)
+    return alert || <p role="status">Opening project report…</p>;
   const running = data.status === 'running';
   return (
     <section className="analysis-report">
@@ -231,14 +275,25 @@ export function ExaminationReport({
           {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
         </div>
         <h1>{data.project}</h1>
-        <small>{data.folder}</small>
+        <small>
+          {data.folder} · {new Date(data.started_at).toLocaleString()}
+        </small>
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
           {[
-            [data.parts.length, 'Project parts'],
+            [
+              data.problems.filter((p) => p.severity === 'problem').length,
+              'Problems',
+            ],
             [data.steps.length, 'Steps'],
-            [data.problems.length, 'Findings'],
-            [data.fixed.length, 'Resolved'],
+            [
+              data.problems.filter((p) => p.severity === 'warning').length,
+              'Warnings',
+            ],
+            [
+              data.problems.filter((p) => p.severity === 'note').length,
+              'Notes',
+            ],
           ].map(([value, label]) => (
             <div key={label}>
               <strong>{value}</strong>
@@ -246,6 +301,51 @@ export function ExaminationReport({
             </div>
           ))}
         </div>
+      </div>
+      {running && (
+        <section className="live-steps" aria-label="Analysis progress">
+          <div className="live-heading">
+            <strong>
+              {polling ? 'Checking for updates' : 'Analysis in progress'}
+            </strong>
+            {updates.length > 0 && (
+              <button
+                aria-pressed={follow}
+                onClick={() => setFollow((f) => !f)}
+              >
+                {follow ? 'Pause scrolling' : 'Follow latest'}
+              </button>
+            )}
+          </div>
+          {updates.length > 0 && (
+            <div
+              role="log"
+              aria-label="Latest steps"
+              ref={log}
+              tabIndex={0}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                if (el.scrollTop + el.clientHeight < el.scrollHeight - 10)
+                  setFollow(false);
+              }}
+            >
+              {updates.map((row) => (
+                <div key={row.key}>
+                  <time dateTime={row.at}>
+                    {new Date(row.at).toLocaleTimeString()}
+                  </time>
+                  <span>{row.step}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      <div className="report-links">
+        {!running && <a href="#findings">Findings</a>}
+        <a href="#steps">Analysis steps</a>
+        {data.risks.length > 0 && <a href="#risks">Risk files</a>}
+        <a href="#limits">Coverage</a>
       </div>
       {alert}
       {data.error && <p role="alert">{data.error}</p>}
@@ -270,8 +370,11 @@ export function ExaminationReport({
         ) : (
           <>
             <p>
-              Only run trusted code. Tests and pages run in a copy without .env
-              files, keys or databases.
+              {!data.runs && (
+                <b>Source only. The application and tests did not run. </b>
+              )}
+              Only run trusted code. Mtool uses a copy without .env files, keys
+              or databases.
             </p>
             <label>
               <input
@@ -327,7 +430,20 @@ export function ExaminationReport({
           ))}
         </div>
       )}
-      {!running && <Findings problems={data.problems} />}
+      {!running && (
+        <div id="findings">
+          {data.problems.length ? (
+            <Findings problems={data.problems} />
+          ) : (
+            <p>No findings recorded. Review coverage below.</p>
+          )}
+        </div>
+      )}
+      {!data.parts.length && !running && (
+        <p>
+          No application components identified. Runtime coverage may be limited.
+        </p>
+      )}
       {data.parts.length > 0 && (
         <>
           <h2>Project structure</h2>
@@ -339,7 +455,7 @@ export function ExaminationReport({
           ))}
         </>
       )}
-      <h2>Analysis steps</h2>
+      <h2 id="steps">Analysis steps</h2>
       {data.saved_ms > 0 && (
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
       )}
@@ -360,7 +476,7 @@ export function ExaminationReport({
       {running && <Findings problems={data.problems} />}
       {data.risks.length > 0 && (
         <>
-          <h2>Files to investigate</h2>
+          <h2 id="risks">Files to investigate</h2>
           {data.risks.map((r) => (
             <div key={r.file}>
               <strong>{r.file}</strong>
@@ -374,7 +490,7 @@ export function ExaminationReport({
           ))}
         </>
       )}
-      <h2>Coverage and limits</h2>
+      <h2 id="limits">Coverage and limits</h2>
       {data.areas.map((area) => (
         <div key={area.area} className="step-row">
           <b className={area.status}>{area.status.replaceAll('_', ' ')}</b>

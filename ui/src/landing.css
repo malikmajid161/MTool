@@ -31,7 +31,7 @@
   padding-block: 52px;
 }
 .pitch h1 {
-  font-size: clamp(46px, 5.1vw, 78px);
+  font-size: clamp(30px, 3.4vw, 46px);
   line-height: 1.02;
   font-weight: 600;
   letter-spacing: -0.055em;
@@ -239,7 +239,7 @@
     padding: 32px 0 0;
   }
   .pitch h1 {
-    font-size: clamp(36px, 10vw, 52px);
+    font-size: clamp(26px, 7vw, 34px);
   }
   .pitch p {
     max-width: 40ch;
@@ -371,37 +371,37 @@
 }
 
 :root:not([data-theme='dark']) .landing .summit {
-  background: #f4ecdf;
-  color: #112f29;
+  background: #f1f4fa;
+  color: #182949;
 }
 :root:not([data-theme='dark']) .horizon {
-  background-image: linear-gradient(90deg, #faf5edb8, transparent 62%), url(./daylight.png);
+  background-image: linear-gradient(90deg, #f5f8ffb8, transparent 62%), url(./daylight.png);
 }
 :root:not([data-theme='dark']) .horizon i {
   display: none;
 }
 :root:not([data-theme='dark']) .pitch p {
-  color: #35493f;
+  color: #394c6c;
 }
 :root:not([data-theme='dark']) .stage-path {
-  color: #275849;
+  color: #2a4374;
 }
 :root:not([data-theme='dark']) .pitch nav a {
-  background: #fffaf3d9;
-  color: #163e33;
-  border-color: #74877e;
+  background: #f8faffd9;
+  color: #203764;
+  border-color: #7e8fa9;
 }
 :root:not([data-theme='dark']) .pitch nav a:first-child {
-  background: #164e3f;
+  background: #3457b9;
   color: white;
-  border-color: #164e3f;
+  border-color: #3457b9;
 }
 :root:not([data-theme='dark']) .pitch nav a:hover {
-  background: #0b3429;
+  background: #223f94;
   color: white;
 }
 :root:not([data-theme='dark']) .pitch nav a:focus-visible {
-  outline-color: #155f50;
+  outline-color: #3457b9;
 }
 .landing .guide,
 .fix-steps > div {
@@ -493,7 +493,7 @@
 }
 @media (min-width: 761px) and (max-width: 1100px) {
   :root:not([data-theme='dark']) .horizon:before {
-    background: linear-gradient(90deg, #f5ecdf 10%, #f5ecdfec 40%, transparent 63%);
+    background: linear-gradient(90deg, #f1f4fa 10%, #f1f4faec 40%, transparent 63%);
   }
   :root:not([data-theme='dark']) .horizon {
     background-position: 64% center;
@@ -529,7 +529,7 @@
     padding: 32px 0 0;
   }
   .pitch h1 {
-    font-size: clamp(39px, 10vw, 56px);
+    font-size: clamp(27px, 7vw, 34px);
   }
   .pitch .jump {
     margin-top: 4px;

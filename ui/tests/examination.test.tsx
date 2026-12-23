@@ -37,14 +37,14 @@ const report = {
     },
   ],
 };
-it('shows the project agent first and starts read-only on folder selection', async () => {
+it('shows the project agent first and separates browsing from read-only analysis', async () => {
   const api = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (path, options) =>
       Response.json(
         options?.method === 'POST'
           ? { examination_id: 'scan1' }
-          : path === '/api/folders'
+          : String(path).startsWith('/api/folders')
             ? { path: '/apps', folders: [{ name: 'one', path: report.folder }] }
             : path === '/api/examinations/scan1'
               ? report
@@ -53,6 +53,16 @@ it('shows the project agent first and starts read-only on folder selection', asy
     );
   render(<Home />);
   fireEvent.click(await screen.findByText('one'));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(([url]) => String(url).startsWith('/api/folders?')),
+    ).toBe(true),
+  );
+  expect(api.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Analyze one' })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze one' }));
   expect(await screen.findByText('Read source')).toBeVisible();
   expect(
     api.mock.calls
@@ -82,4 +92,71 @@ it('only requests execution after the explicit button', async () => {
       String(api.mock.calls.find(([, o]) => o?.method === 'POST')?.[1]?.body),
     ),
   ).toEqual({ folder: report.folder, allow_runs: true, fresh: false });
+});
+it('does not keep an older report visible while another ID loads', async () => {
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (path) =>
+      String(path).endsWith('scan1')
+        ? Response.json(report)
+        : Response.json({ error: { message: 'Unavailable' } }, { status: 503 }),
+    );
+  const { rerender } = render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  await screen.findByText('Read source');
+  rerender(<ExaminationReport id="scan2" open={vi.fn()} />);
+  await screen.findByRole('alert');
+  expect(screen.queryByText('Read source')).toBeNull();
+  expect(api.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+});
+it('recovers from a disconnected report request without running commands', async () => {
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json(report));
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  fireEvent.click(await screen.findByText('Reload report'));
+  expect(await screen.findByText('Read source')).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+it('locks the stop action while a step finishes and posts only once', async () => {
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (_, o) =>
+      Response.json(
+        o?.method === 'POST' ? {} : { ...report, status: 'running' },
+      ),
+    );
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  const stop = await screen.findByText('Stop after current step');
+  fireEvent.click(stop);
+  fireEvent.click(stop);
+  expect(await screen.findByText('Stopping after this step…')).toBeDisabled();
+  expect(api.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(
+    1,
+  );
+  expect(
+    screen.queryByText("Run the project's tests and page as well"),
+  ).toBeNull();
+});
+import { EventStream } from './setup';
+import { act } from '@testing-library/react';
+it('streams real step text and switches to polling when the connection drops', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ ...report, status: 'running' }),
+  );
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  await screen.findByText('Read source');
+  const stream = EventStream.instances.at(-1)!;
+  act(() =>
+    stream.onmessage?.({
+      data: JSON.stringify({
+        type: 'progress',
+        at: '2026-01-02T12:00:00Z',
+        step: 'Inspecting <src> files',
+      }),
+    } as MessageEvent),
+  );
+  expect(await screen.findByText('Inspecting <src> files')).toBeVisible();
+  act(() => stream.onerror?.());
+  expect(screen.getByText('Checking for updates')).toBeVisible();
 });
