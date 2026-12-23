@@ -35,6 +35,25 @@ export interface FixedProblem { title: string; file: string | null; severity: He
 
 /** A file where several signs meet. No single tool sees this. */
 export interface RiskFile { file: string; problems: number; areas: string[]; changes: number | null; tested: boolean; reason: string }
+
+/** The project companion: what the project is made of, read without running it. Works for any language. */
+export interface Survey {
+  /** Languages found, by how much code is in each, most first. */
+  languages: { name: string; files: number; lines: number; share: number }[];
+  /** Frameworks and tools recognised from manifests, imports or config files. */
+  frameworks: { name: string; kind: "framework" | "runtime" | "database" | "build" | "test" | "infra"; where: string }[];
+  /** The top folders and what each seems to be for. */
+  structure: { path: string; role: string; files: number }[];
+  /** Groups of files with identical content. The first is kept, the rest are copies. */
+  duplicates: { bytes: number; files: string[] }[];
+  /** Files that look like clutter: build output, logs, editor and OS leftovers, committed archives. */
+  extra: { file: string; why: string; bytes: number }[];
+  /** Source files whose name is never imported or referenced elsewhere — possibly unused. A guess, not a verdict. */
+  unreferenced: { file: string; why: string }[];
+  /** The git remote and working state, when the folder is a git repository. */
+  git: { remote: string | null; host: string | null; branch: string | null; uncommitted: number; last_commit: string | null } | null;
+  totals: { files: number; folders: number; lines: number; bytes: number };
+}
 export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
 export interface Examination {
@@ -50,6 +69,8 @@ export interface Examination {
   /** Whether a model was used to propose fixes. */
   hadAi?: boolean;
   parts: ProjectPart[];
+  /** What the project is made of, read without running it. Present once the survey step has run. */
+  survey?: Survey;
   steps: ExaminationStep[];
   areas: AreaResult[];
   /** Most important first. */

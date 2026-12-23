@@ -21,6 +21,7 @@ import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
 import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
+import { survey } from "./survey.ts";
 import { understand, type Understanding } from "./understand.ts";
 
 const RAN = new Set(["types", "lint", "tests", "packages", "interface"]), RANK = { problem: 0, warning: 1, note: 2 };
@@ -211,6 +212,8 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const files = await readSource(root), memory = await recall(path), u = await understand(root);
     if (!files.length) throw new Error("There is no source code in this folder");
     e.parts = u.parts;
+    say("Reading what the project is made of");
+    e.survey = await survey(root).catch(() => undefined);
     const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
     const plan = makePlan(u, files, root, copy, say, e.limits), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
     e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));

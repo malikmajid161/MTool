@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { initProject } from "./init/init.ts";
 import type { Check } from "../contracts/evidence.ts";
 import { applyFix, undoFix } from "./investigate/apply.ts";
@@ -117,6 +117,7 @@ async function look(options: string[]): Promise<number> {
   const folder = options.find((o) => !o.startsWith("--")), e = newExamination(folder ? resolve(process.env.INIT_CWD ?? process.cwd(), folder) : PROJECT, options.includes("--allow-runs"));
   await examine(e, join(HOME, "mtool-output", "examinations"), (x) => { if (x.type === "progress") console.error(`  ${x.step}`); }, { fresh: options.includes("--fresh") });
   console.log(`\n${e.project}: ${e.verdict ?? e.status}. ${e.error ?? e.summary}\n\nParts: ${e.parts.map((x) => `${x.folder} (${x.what})`).join(", ")}\n`);
+  if (e.survey) printSurvey(e.survey);
   for (const s of e.steps) console.log(`${s.status.padEnd(8)} ${String(s.found).padStart(3)}  ${(s.duration_ms / 1000).toFixed(1).padStart(6)} s  ${s.name}${s.status === "blocked" || s.status === "skipped" ? `\n              ${s.message}` : ""}`);
   if (e.saved_ms > 1000) console.log(`\nUnchanged steps were not repeated: ${(e.saved_ms / 1000).toFixed(0)} seconds saved`);
   for (const x of e.problems.slice(0, 25)) console.log(`\n${x.id} ${x.severity.toUpperCase()}${x.state === "known" ? "" : ` ${x.state}`}, ${x.proof === "ran" ? "seen while running" : "read in the code"}: ${x.title}${x.more_places.length ? ` (${x.more_places.length + 1} places)` : ""}\n   ${x.place ? `${x.place.file}:${x.place.line}  ${x.place.lines[x.place.line - x.place.first_line]?.trim().slice(0, 140)}` : x.evidence[0]?.slice(0, 200) ?? ""}\n   Fix: ${x.fix.slice(0, 220)}${x.related.length ? `\n   Meets: ${x.related.join(", ")}` : ""}`);
@@ -124,6 +125,28 @@ async function look(options: string[]): Promise<number> {
   if (e.risks.length) console.log(`\nWhere several signs meet:\n${e.risks.map((r) => `  ${r.file}: ${r.reason}`).join("\n")}`);
   for (const f of e.fixed) console.log(`FIXED: ${f.title}`);
   return e.status === "error" ? 2 : e.verdict === "broken" ? 1 : 0;
+}
+
+function printSurvey(s: import("../contracts/examination.ts").Survey): void {
+  console.log(`What it is made of: ${s.totals.files} files, ${s.totals.folders} folders, ${s.totals.lines} lines`);
+  console.log(`Languages: ${s.languages.slice(0, 10).map((l) => `${l.name} ${l.share}%`).join(", ")}`);
+  if (s.frameworks.length) console.log(`Frameworks & libraries: ${s.frameworks.map((f) => f.name).join(", ")}`);
+  if (s.structure.length) console.log(`Layout: ${s.structure.slice(0, 12).map((x) => `${x.path}=${x.role}`).join(", ")}`);
+  if (s.git) console.log(`Git: ${s.git.host ?? "?"} ${s.git.branch ?? ""}${s.git.uncommitted ? ` (${s.git.uncommitted} uncommitted)` : ""}`);
+  if (s.duplicates.length) console.log(`\nDuplicate files (${s.duplicates.length} groups):\n${s.duplicates.slice(0, 10).map((d) => `  ${d.files.length}× identical: ${d.files.join(", ")}`).join("\n")}`);
+  if (s.extra.length) console.log(`\nClutter (${s.extra.length}):\n${s.extra.slice(0, 12).map((x) => `  ${x.file} — ${x.why}`).join("\n")}`);
+  if (s.unreferenced.length) console.log(`\nPossibly unused (${s.unreferenced.length}):\n${s.unreferenced.slice(0, 12).map((x) => `  ${x.file}`).join("\n")}`);
+  console.log("");
+}
+
+/** Reads what a project is made of, without running it. */
+async function surveyCmd(options: string[]): Promise<number> {
+  const folder = options.find((o) => !o.startsWith("--"));
+  const root = realFolder(resolve(process.env.INIT_CWD ?? process.cwd(), folder ?? "."));
+  const { survey } = await import("./agent/survey.ts");
+  console.log(`\n${basename(root)} — project companion\n`);
+  printSurvey(await survey(root));
+  return 0;
 }
 
 async function init(folder: string): Promise<number> {
@@ -220,6 +243,7 @@ try {
   else if (command === "investigate" && argument) process.exitCode = (await investigate(argument))?.status === "finished" ? 0 : 2;
   else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
   else if (command === "examine") process.exitCode = await look(process.argv.slice(3));
+  else if (command === "survey") process.exitCode = await surveyCmd(process.argv.slice(3));
   else if (command === "health") process.exitCode = await health(process.argv.slice(3));
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
@@ -233,7 +257,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

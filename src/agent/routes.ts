@@ -31,6 +31,13 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
           .catch((error: Error) => { Object.assign(e, { status: "error", summary: "The project could not be examined", error: error.message }); }).finally(() => { stops.delete(id); all.release(id); });
         json(res, 202, { examination_id: id });
       },
+      "POST survey": async (req, res) => {
+        const { folder } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { survey } = await import("./survey.ts");
+        json(res, 200, await survey(path));
+      },
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
       "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },

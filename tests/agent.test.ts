@@ -137,3 +137,35 @@ test("a Vite page is not mistaken for a Node service", async () => {
   assert.equal(u.nodeServices.length, 0, "vite dep means a page, not a probeable server");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("the companion reads any language, maps the layout, and finds duplicates and clutter", async () => {
+  const { survey } = await import("../src/agent/survey.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-survey-"));
+  const w = async (p: string, t: string) => { await mkdir(join(dir, p, ".."), { recursive: true }); await writeFile(join(dir, p), t); };
+  await w("src/main.go", "package main\nimport \"fmt\"\nfunc main() { fmt.Println(helper()) }\n");       // Go, references helper
+  await w("src/helper.go", "package main\nfunc helper() string { return \"hi\" }\n");                    // referenced
+  await w("src/orphan.go", "package main\nfunc orphan() string { return \"x\" }\n");                     // referenced by nobody
+  await w("api/app.py", "from fastapi import FastAPI\napp = FastAPI()\n");                               // Python + FastAPI
+  await w("web/index.html", "<!doctype html><h1>hi</h1>");                                               // HTML
+  await w("copy-a.txt", "the exact same bytes here\n");
+  await w("nested/copy-b.txt", "the exact same bytes here\n");                                           // duplicate of copy-a
+  await w("build/out.js", "console.log(1)");                                                             // clutter (build output)
+  await w(".DS_Store", "junk");                                                                          // clutter (OS leftover)
+  await w("package.json", JSON.stringify({ dependencies: { express: "^5.0.0", pg: "^8.0.0" } }));        // Express + PostgreSQL
+  spawnSync("git", ["-C", dir, "init", "-q"]);
+  spawnSync("git", ["-C", dir, "add", "-A"]);
+  spawnSync("git", ["-C", dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]);
+  const s = await survey(dir);
+  const langs = s.languages.map((l) => l.name);
+  assert.ok(langs.includes("Go") && langs.includes("Python") && langs.includes("HTML"), `languages: ${langs.join(",")}`);
+  const fw = s.frameworks.map((f) => f.name);
+  assert.ok(fw.includes("FastAPI") && fw.includes("Express") && fw.includes("PostgreSQL"), `frameworks: ${fw.join(",")}`);
+  assert.equal(s.duplicates.length, 1, "one duplicate group");
+  assert.equal(s.duplicates[0]!.files.length, 2);
+  assert.ok(s.extra.some((e) => e.file === ".DS_Store"), `OS leftover flagged: ${s.extra.map((e) => e.file).join(",")}`);
+  assert.ok(s.extra.some((e) => e.file.startsWith("build/") && /committed to git/.test(e.why)), `committed build output flagged: ${s.extra.map((e) => e.file).join(",")}`);
+  assert.ok(s.unreferenced.some((u) => u.file === "src/orphan.go"), `unreferenced: ${s.unreferenced.map((u) => u.file).join(",")}`);
+  assert.ok(!s.unreferenced.some((u) => u.file === "src/helper.go"), "a referenced file is not called unused");
+  assert.ok(s.structure.some((x) => x.path === "src" && x.role === "source code"), "layout roles");
+  await rm(dir, { recursive: true, force: true });
+});
