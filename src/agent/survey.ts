@@ -114,6 +114,28 @@ const ROLE: [RegExp, string][] = [
 ];
 const extOf = (f: string) => (basename(f).toLowerCase() === "dockerfile" ? "dockerfile" : extname(f).slice(1).toLowerCase());
 
+/** Per-language dependency manifests. Each pulls the declared dependency names out of the manifest text,
+ * then well-known ones are mapped to a framework/library label. This is how the companion reaches past the
+ * top languages into Go, Rust, Java, PHP, Ruby, .NET and Dart without running anything. */
+const MANIFEST: { file: RegExp; deps: (text: string) => string[]; map: [RegExp, string, Survey["frameworks"][number]["kind"]][] }[] = [
+  { file: /^go\.mod$/, deps: (t) => [...t.matchAll(/([\w.\-]+(?:\/[\w.\-]+)+)\s+v\d/g)].map((m) => m[1]!),
+    map: [[/gin-gonic\/gin/, "Gin", "framework"], [/labstack\/echo/, "Echo", "framework"], [/gofiber\/fiber/, "Fiber", "framework"], [/gorm\.io\/gorm/, "GORM", "database"], [/jmoiron\/sqlx|lib\/pq|jackc\/pgx/, "PostgreSQL", "database"], [/go-redis/, "Redis", "database"], [/stretchr\/testify/, "testify", "test"], [/grpc/, "gRPC", "framework"]] },
+  { file: /^Cargo\.toml$/, deps: (t) => [...t.matchAll(/^\s*([\w\-]+)\s*=/gm)].map((m) => m[1]!),
+    map: [[/^actix-web$/, "Actix Web", "framework"], [/^axum$/, "Axum", "framework"], [/^rocket$/, "Rocket", "framework"], [/^warp$/, "Warp", "framework"], [/^tokio$/, "Tokio", "runtime"], [/^diesel$/, "Diesel", "database"], [/^sqlx$/, "SQLx", "database"], [/^serde$/, "Serde", "runtime"]] },
+  { file: /^composer\.json$/, deps: (t) => { try { const j = JSON.parse(t); return Object.keys({ ...j.require, ...j["require-dev"] }); } catch { return []; } },
+    map: [[/^laravel\/framework$/, "Laravel", "framework"], [/^symfony\//, "Symfony", "framework"], [/^slim\/slim$/, "Slim", "framework"], [/^laminas\//, "Laminas", "framework"], [/^phpunit\/phpunit$/, "PHPUnit", "test"], [/^doctrine\//, "Doctrine", "database"]] },
+  { file: /^Gemfile$/, deps: (t) => [...t.matchAll(/gem\s+['"]([\w\-]+)['"]/g)].map((m) => m[1]!),
+    map: [[/^rails$/, "Ruby on Rails", "framework"], [/^sinatra$/, "Sinatra", "framework"], [/^rspec/, "RSpec", "test"], [/^pg$/, "PostgreSQL", "database"], [/^sidekiq$/, "Sidekiq", "runtime"]] },
+  { file: /^pubspec\.yaml$/, deps: (t) => [...t.matchAll(/^\s{2}([a-z_][\w]+):/gm)].map((m) => m[1]!),
+    map: [[/^flutter$/, "Flutter", "framework"], [/^dio$/, "Dio", "runtime"], [/^provider|riverpod|bloc$/, "state management", "framework"], [/^sqflite$/, "SQLite", "database"]] },
+  { file: /^(pom\.xml|build\.gradle(\.kts)?)$/, deps: (t) => [...t.matchAll(/<(?:groupId|artifactId)>([\w.\-]+)<|(?:implementation|testImplementation|api|compile)\s*[("']+([\w.\-]+:[\w.\-]+)/g)].map((m) => m[1] ?? m[2] ?? ""),
+    map: [[/springframework|spring-boot/, "Spring Boot", "framework"], [/junit/, "JUnit", "test"], [/hibernate/, "Hibernate", "database"], [/mockito/, "Mockito", "test"], [/jackson/, "Jackson", "runtime"], [/postgresql/, "PostgreSQL", "database"]] },
+  { file: /\.(csproj|fsproj)$/, deps: (t) => [...t.matchAll(/PackageReference\s+Include="([\w.]+)"/g)].map((m) => m[1]!),
+    map: [[/Microsoft\.AspNetCore|Microsoft\.NET\.Sdk\.Web/, "ASP.NET Core", "framework"], [/xunit/i, "xUnit", "test"], [/nunit/i, "NUnit", "test"], [/EntityFrameworkCore/, "Entity Framework Core", "database"], [/Npgsql/, "PostgreSQL", "database"], [/Dapper/, "Dapper", "database"]] },
+  { file: /^(requirements\.txt|pyproject\.toml)$/, deps: (t) => [...t.matchAll(/^\s*["']?([A-Za-z][\w\-]+)/gm)].map((m) => m[1]!.toLowerCase()),
+    map: [[/^fastapi$/, "FastAPI", "framework"], [/^flask$/, "Flask", "framework"], [/^django$/, "Django", "framework"], [/^sqlalchemy$/, "SQLAlchemy", "database"], [/^psycopg/, "PostgreSQL", "database"], [/^pytest$/, "pytest", "test"], [/^torch$|^tensorflow$/, "ML (PyTorch/TF)", "runtime"], [/^pandas$/, "pandas", "runtime"]] },
+];
+
 /** Reads one folder and reports what it is made of. Never runs the project. */
 export async function survey(root: string): Promise<Survey> {
   const { all, pruned } = await walkProject(root);
@@ -137,6 +159,9 @@ export async function survey(root: string): Promise<Survey> {
     const clutter = CLUTTER.find(([re]) => re.test(r));
     if (clutter) extra.push({ file: r, why: clutter[1], bytes: info.size });
     for (const [re, label, kind] of BY_FILE) if (re.test(name)) addFramework(label, kind, r);
+    // Dependency manifests of any language: read the declared dependencies and label the well-known ones.
+    const manifest = info.size < 2_000_000 ? MANIFEST.find((m) => m.file.test(name) || (name === basename(r).toLowerCase() && m.file.test(basename(r)))) : undefined;
+    if (manifest) { let mt = ""; try { mt = await readFile(f, "utf8"); } catch { /* unreadable */ } if (mt) for (const dep of manifest.deps(mt)) for (const [re, label, kind] of manifest.map) if (re.test(dep)) addFramework(label, kind, r); }
     const lang = LANGUAGE[ext];
     // Read every file under the cap once (as bytes): hash it for duplicate detection, and decode
     // to text for counting, reference scanning and manifest parsing when it is code or a manifest.
