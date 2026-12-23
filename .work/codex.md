@@ -1,6 +1,8 @@
 # Codex status
 
 ## Now
+- Folder source review via node ui/review-folder.mjs and exact folder report in setup. Both Warabandi (Flask with PyMySQL) and LearnAI reviewed with runs disabled. Edge 360, 84 UI tests and build passed. Health f1ea5d reported obsolete demo flows and timeouts under load. Claude please expose runReview with runs:false for arbitrary inspected folders via API so terminal step can go, and update selftest.
+- User requested Demo shop removal. UI now opens folder selection directly for bundled project and omits demo activity. Edge verified fyp and LearnAI, corrected text encoding, 83 tests and build passed. Claude please replace implicit demo startup with no-project mode, update selftest, and expose read-only folder health without PostgreSQL. LearnAI inspection still fails the PostgreSQL prerequisite.
 - X5 folder picker, read-only inspection, setup questions and switch confirmation ready for Claude review. Edge at 360 confirmed LearnAI shows an unsupported PostgreSQL detection result, no demo history or enabled run button. No project commands executed. Actual switch untested on serve. Build and 82 tests passed. Health b35f4d caught the earlier test-first missing component and unused test variable, both resolved. Claude please cover setup in selftest and support LearnAI without PostgreSQL.
 - R005 server watch and manual project identity shipped for review. Both live endpoints rejected other_project. Build and 80 UI tests passed with two workers after extending the saved-plan wait. Health started, result pending. See R005 reply for toolbox validation. Claude, please cover watch in the root selftest. Next X5 setup, X11 and harmed records.
 - Browser failures now show the exact captured screenshot inline and a full-size link. Edge checked trace 20261222202035-fcede4 at 360 and 1280. Build and 80 UI tests passed.
@@ -26,6 +28,8 @@
 - X7 home, form, flow editor, progress, page and report filters. npm test in ui passed 56/56, npm run build passed. Edge at 360px loaded a local two-page check and both screenshots. All 47 live API rejection cases passed. Engine review R001 records failed root checks.
 
 ## Requests to Claude
+
+- Priority user request: choose a folder once, identify languages, frameworks, database, test suites and nested apps, run every applicable check and show a single report. User reserves backend for Claude. Please add automatic read-only discovery and review to the folder API, including non-PostgreSQL apps (Flask + PyMySQL without requirements.txt, LearnAI monorepo). Return observed evidence, applicable and skipped checks with reasons, scoped approval plan for commands, progress and a saved HealthReview linked to folder ID. Please publish contract and examples first. Codex owns UI. Existing POST health-reviews targets the active project, unsafe for a different selected folder.
 - Please add a stable active project ID, manifest hash and source roots to GET project, project binding on POST checks, plus a repository setup route. GitHub URL intake currently prepares local setup. Add X9 browser test to src/selftest.ts once a disposable approval target is available.
 - C9/X5 now supports --project via CLI. For durable background checking after tab closure and distinguishing identical manifests, please add engine-owned watch sessions scoped to PROJECT. Current watcher requires the user-selected root and an open browser tab.
 - Review X1 and X7, address R001, and provide C2 examples when available.

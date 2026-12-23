@@ -1,3 +1,4 @@
+import {hasBundledShop} from './bundled';
 import { useEffect, useState } from 'react';
 import { verdictNames } from './CheckResult';
 import './landing.css';
@@ -24,7 +25,10 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(local ? '/api/checks' : '/api/site-checks', { signal: controller.signal })
+    (async () => {
+      if(local && await hasBundledShop(controller.signal)) return Response.json([]);
+      return fetch(local ? '/api/checks' : '/api/site-checks', { signal: controller.signal });
+    })()
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data = await r.json();

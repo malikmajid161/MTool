@@ -1,3 +1,5 @@
+import {ChooseProject} from './ChooseProject';
+import {bundledShop} from './bundled';
 import {WatchPanel} from './WatchPanel';
 import {TraceStart} from './TraceStart';
 import {FindTrigger} from './InvestigationView';
@@ -20,6 +22,10 @@ export function App() {
     conflictId, events, streamIssue, runningId, selectedCheckId, running,
     activeStep, openCheck, initialize, startCheck, retryProgress, reloadHistory,
   } = useWorkbench(closeDrawer);
+
+  if (project && bundledShop(project) && !selectedCheckId && !check) {
+    return <div className="workbench trace desk"><Header/><main id="main"><ChooseProject/></main></div>;
+  }
 
   return <>
     <div className="workbench trace desk" inert={selection ? true : undefined}>
@@ -63,7 +69,7 @@ export function App() {
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>
             <button onClick={() => { reloadHistory(); }}>Refresh history</button>
-          </div><p className="muted" style={{overflowWrap:"anywhere"}}>Active project · {project?.folder || project?.name}</p>{history.length ? <ul>{history.map(item => <li key={item.check_id}>
+          </div><p className="muted" style={{overflowWrap:"anywhere"}}>Active project Â· {project?.folder || project?.name}</p>{history.length ? <ul>{history.map(item => <li key={item.check_id}>
             <a aria-current={check?.check_id === item.check_id ? 'page' : undefined} href={`?check=${encodeURIComponent(item.check_id)}`} target={watching?"_blank":undefined} rel="noopener" onClick={event => { if(watching || event.metaKey || event.ctrlKey || event.shiftKey)return; event.preventDefault(); void openCheck(item.check_id); }}>
               <span className="history-meta">
                 <strong>{item.build}</strong>
