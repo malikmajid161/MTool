@@ -75,5 +75,8 @@ export function npmEntry(tool: Tool, parts: Part[] | null) {
 export const toolPython = (tool: Tool) => venvPython(folderOf(tool));
 export function projectPython(project: string): string | null {
   for (const name of [".venv", "venv", "env"]) { const q = join(project, name, windows ? "Scripts" : "bin", windows ? "python.exe" : "python"); if (existsSync(q)) return q; }
+  // Tests set MTOOL_IGNORE_SYSTEM_PYTHON so a project with no venv of its own behaves the same on every host,
+  // instead of silently using whatever packages the machine's global Python happens to have.
+  if (process.env.MTOOL_IGNORE_SYSTEM_PYTHON) return null;
   return findProgram(["python3", "python"]);
 }

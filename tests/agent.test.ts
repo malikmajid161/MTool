@@ -15,6 +15,9 @@ import { readSource } from "../src/health/source.ts";
 import type { Found } from "../src/health/tools.ts";
 import { startServer } from "../src/server.ts";
 
+// Make Python discovery deterministic on every host: a fixture with no venv of its own never borrows the
+// machine's global Python, so the missing-requirements and torch-guard branches are actually exercised.
+process.env.MTOOL_IGNORE_SYSTEM_PYTHON = "1";
 let root: string, shop: string, memory: string, out: string;
 const put = async (path: string, text: string) => { await mkdir(join(shop, path, ".."), { recursive: true }); await writeFile(join(shop, path), text); };
 const TEST = `import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { sum } from "../src/sum.js";\ntest("adds", () => { assert.equal(sum(1, 1), 2); });\n`;
