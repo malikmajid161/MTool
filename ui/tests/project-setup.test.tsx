@@ -1,0 +1,78 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { ProjectSetup } from '../src/ProjectSetup';
+
+it('inspects the nested project and waits for explicit command consent', async () => {
+  const responses = [
+    {
+      path: '/work',
+      parent: null,
+      folders: [{ path: '/work/LearnAI', name: 'LearnAI', is_project: true }],
+    },
+    {
+      folder: '/work/LearnAI',
+      name: 'LearnAI',
+      ready: false,
+      commands: ['npm test'],
+      disabled: [],
+      notes: [],
+    },
+    { setup_id: 's' },
+    {
+      status: 'waiting',
+      log: [{ from: 'mtool', text: 'npm test' }],
+      question: { kind: 'yes_no', text: 'Run them?', question_id: 'q1' },
+    },
+    {},
+    { status: 'stopped', log: [] },
+  ];
+  const api = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) =>
+      Response.json(url === '/api/projects' ? [] : responses.shift()),
+    );
+  render(<ProjectSetup />);
+  fireEvent.click(await screen.findByText('LearnAI'));
+  fireEvent.click(await screen.findByText('Review setup'));
+  expect(await screen.findByText('Run them?')).toBeVisible();
+  expect(api.mock.calls.some(([url]) => String(url).endsWith('/answer'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByText('No'));
+  expect(await screen.findByText('Setup stopped.')).toBeVisible();
+  expect(api).toHaveBeenCalledWith(
+    '/api/setups/s/answer',
+    expect.objectContaining({
+      body: JSON.stringify({ question_id: 'q1', answer: 'no' }),
+    }),
+  );
+});
+it('explains unsupported projects without offering to run commands', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    Response.json(
+      url === '/api/projects'
+        ? []
+        : url === '/api/projects/inspect'
+          ? {
+              folder: '/work/LearnAI',
+              ready: false,
+              commands: null,
+              disabled: [],
+              notes: [],
+              problem: 'No PostgreSQL package was found in package.json',
+            }
+          : {
+              path: '/work',
+              folders: [{ name: 'LearnAI', path: '/work/LearnAI' }],
+            },
+    ),
+  );
+  render(<ProjectSetup />);
+  fireEvent.click(await screen.findByText('LearnAI'));
+  expect(await screen.findByText(/No PostgreSQL/)).toBeVisible();
+  expect(screen.getByText('Check a running website')).toHaveAttribute(
+    'href',
+    '?site',
+  );
+  expect(screen.queryByText('Review setup')).toBeNull();
+});

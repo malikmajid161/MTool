@@ -1,3 +1,4 @@
+import { ProjectSetup } from './ProjectSetup';
 import { useState } from 'react';
 import { RepositorySetup } from './RepositorySetup';
 import type { Project } from '../../contracts/evidence';
@@ -14,7 +15,9 @@ function readPaths(files: FileList) {
       !path.length ||
       path.some(
         (name) =>
-          !name || name.startsWith('.') || ['node_modules', 'dist', 'build', 'coverage'].includes(name),
+          !name ||
+          name.startsWith('.') ||
+          ['node_modules', 'dist', 'build', 'coverage'].includes(name),
       )
     )
       continue;
@@ -75,18 +78,31 @@ export function TraceStart({
   onPreview: (active: boolean) => void;
 }) {
   const [folder, setFolder] = useState<ReturnType<typeof readPaths>>();
+  const [locked, setLocked] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [github, setGithub] = useState(false);
   return (
     <div className="trace-start">
       <section>
         <span className="eyebrow">Active project · {project.name}</span>
         <h1>Start a local trace</h1>
-        <p>Choose a build and run the check. Mtool repeats the working case twice, then changes the input.</p>
+        <p>
+          Choose a build and run the check. Mtool repeats the working case
+          twice, then changes the input.
+        </p>
         <div className="trace-path" aria-label="Trace stages" role="group">
           {['Browser', 'API', 'Database'].map((label, index) => (
             <div key={label}>
               <b>{label}</b>
-              <span>{['What appeared', 'What the server returned', 'What was saved'][index]}</span>
+              <span>
+                {
+                  [
+                    'What appeared',
+                    'What the server returned',
+                    'What was saved',
+                  ][index]
+                }
+              </span>
             </div>
           ))}
         </div>
@@ -96,83 +112,124 @@ export function TraceStart({
         </p>
         {project.cases.map((c) => (
           <p key={c.role}>
-            <b>{c.role === 'working' ? 'Working case' : 'Changed input'}</b> · {c.label}
+            <b>{c.role === 'working' ? 'Working case' : 'Changed input'}</b> ·{' '}
+            {c.label}
           </p>
         ))}
         <a href="#history">Open a previous trace ↓</a>
       </section>
       <section>
         <h2>Project files</h2>
-        <div className="project-source" role="group" aria-label="Project source">
-          <button
-            aria-pressed={!github}
-            onClick={() => {
-              setGithub(false);
-              onPreview(!!folder);
-            }}
-          >
-            Local folder
-          </button>
-          <button
-            aria-pressed={github}
-            onClick={() => {
-              setGithub(true);
-              onPreview(true);
-            }}
-          >
-            GitHub
-          </button>
-        </div>
-        {github ? (
-          <RepositorySetup />
+        <p style={{ overflowWrap: 'anywhere' }}>
+          Active folder � {project.folder || project.name}
+        </p>
+        {choosing ? (
+          <>
+            <ProjectSetup onLock={setLocked} />
+            <button
+              disabled={locked}
+              onClick={() => {
+                setChoosing(false);
+                onPreview(!!folder);
+              }}
+            >
+              Back to {project.name}
+            </button>
+          </>
         ) : (
           <>
-            <p>
-              Preview a folder on this device. Only file names are used. The server runs the project
-              configured in its own <code>mtool.manifest.json</code>.
-            </p>
-            <input
-              id="project-directory"
-              className="sr-only"
-              type="file"
-              multiple
-              {...{ webkitdirectory: '' }}
-              onChange={(e) => {
-                const files = e.currentTarget.files;
-                if (files?.length) {
-                  setFolder(readPaths(files));
+            <div
+              className="project-source"
+              role="group"
+              aria-label="Project source"
+            >
+              <button
+                aria-pressed={!github}
+                onClick={() => {
+                  setGithub(false);
+                  onPreview(!!folder);
+                }}
+              >
+                Local folder
+              </button>
+              <button
+                aria-pressed={github}
+                onClick={() => {
+                  setGithub(true);
                   onPreview(true);
-                }
-                e.currentTarget.value = '';
-              }}
-            />
-            <label htmlFor="project-directory">Choose project folder</label>
-            {folder && (
+                }}
+              >
+                GitHub
+              </button>
+            </div>
+            {github ? (
+              <RepositorySetup />
+            ) : (
               <>
-                <h3>{folder.root}</h3>
-                <p role="status">
-                  {folder.tree.has('mtool.manifest.json')
-                    ? 'Manifest found.'
-                    : 'No mtool.manifest.json at the folder root.'}{' '}
-                  Preview only. Close to run {project.name}.
-                </p>
-                <div className="folder-tree">
-                  {folder.tree.size ? <Branch tree={folder.tree} /> : <p>No visible files.</p>}
-                </div>
-                <small>Hidden files, dependencies and build output are excluded.</small>
                 <p>
-                  From Mtool, run <code>npm run init -- "&lt;folder&gt;"</code> if the folder needs a
-                  manifest. Only initialize trusted projects. Restart with{' '}
-                  <code>npm start -- --project "&lt;folder&gt;"</code>.
+                  Select the folder containing your app. You can inspect it
+                  before running any commands.
                 </p>
                 <button
+                  className="primary"
                   onClick={() => {
-                    setFolder(undefined);
-                    onPreview(false);
+                    setChoosing(true);
+                    onPreview(true);
                   }}
                 >
-                  Close preview
+                  Open or set up a project
                 </button>
+                <input
+                  id="project-directory"
+                  className="sr-only"
+                  type="file"
+                  multiple
+                  {...{ webkitdirectory: '' }}
+                  onChange={(e) => {
+                    const files = e.currentTarget.files;
+                    if (files?.length) {
+                      setFolder(readPaths(files));
+                      onPreview(true);
+                    }
+                    e.currentTarget.value = '';
+                  }}
+                />
+                <label htmlFor="project-directory">
+                  Preview file names only
+                </label>
+                {folder && (
+                  <>
+                    <h3>{folder.root}</h3>
+                    <p role="status">
+                      {folder.tree.has('mtool.manifest.json')
+                        ? 'Manifest found.'
+                        : 'No mtool.manifest.json at the folder root.'}{' '}
+                      Preview only. Close to run {project.name}.
+                    </p>
+                    <div className="folder-tree">
+                      {folder.tree.size ? (
+                        <Branch tree={folder.tree} />
+                      ) : (
+                        <p>No visible files.</p>
+                      )}
+                    </div>
+                    <small>
+                      Hidden files, dependencies and build output are excluded.
+                    </small>
+                    <p>
+                      To use this project, choose �Open or set up a project� and
+                      select the app folder itself.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setFolder(undefined);
+                        onPreview(false);
+                      }}
+                    >
+                      Close preview
+                    </button>
+                  </>
+                )}
               </>
             )}
           </>

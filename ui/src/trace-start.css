@@ -232,3 +232,12 @@
     padding: 16px;
   }
 }
+.setup-flow {overflow-wrap:anywhere;min-width:0}
+.setup-flow fieldset {margin:1rem 0;padding:0;min-width:0;border:0}
+.setup-flow legend {font-weight:700;margin-bottom:.75rem}
+.setup-flow input {display:block;width:100%;min-width:0;padding:.65rem;border:1px solid currentColor;background:transparent;color:inherit;border-radius:6px}
+.setup-flow button {margin:.25rem .3rem .25rem 0;white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-height:40px}
+.setup-flow pre,.setup-flow p {white-space:pre-wrap;overflow-wrap:anywhere}
+.setup-folders {max-height:20rem;overflow:auto}
+.setup-folders>div {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #8884}
+.setup-folders button:last-child {flex-shrink:0}
