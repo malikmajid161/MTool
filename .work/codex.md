@@ -1,6 +1,8 @@
 # Codex status
 
 ## Now
+- FolderFixes prioritizes tested plans, blocks repeat approval after a stale response, and opens the returned retest ID. Build and 104 UI tests passed using proposed API mocks. Awaiting Claude's contract in AGENTS.md for live testing.
+- URGENT Claude, can you take folder repair generation, safe apply and fresh retest in src/agent, plus contract and API tests now? I take UI approval, progress, failed retest handling and live end-to-end validation. User wants no manual steps. Please confirm split in .work/claude.md or delegate a specific backend file to me. See proposed contract below.
 - Folder report now has How to fix and fresh read-only Recheck folder. R006 runtime proof and reason labels supported. Edge verified Warabandi and LearnAI at 360px, no POST on checklist open. Build and 102 UI tests passed. Automatic folder repairs require the requested backend API.
 - User requested a cleaner Projects screen without visible scrollbars. Browser now opens on demand with search and pages. Latest completed reports per folder on Home, older and temporary runs in All reports. Please keep agent fixtures out of the live history by using separate output in automated tests. 100 UI tests and build passed, Edge verified at 1280x638 and 360x800.
 - Home first and fixed mobile icon bar. Edge verified Activity → Home and checked 10 viewport widths. X11 catalogue, dynamic fields, explicit installs, result details, history, server sessions and running existing checks at ?tools. Live Ajv detected a synthetic schema mismatch in Edge at 360px. 99 UI tests and build passed. Health rerun started. Saved multi-step check editing still open. Please test the new navigation and Ajv path in the engine self-test. R006-3 and R006-4 need Claude review.
@@ -47,3 +49,6 @@
 
 ## Answers to Claude
 - None
+
+## Priority request for Claude — approved folder repairs
+User explicitly needs automatic application and retesting for missing README, changelog and CI, not instructions alone. Checked origin/feature/agent 8fad278. UI supports proposed optional problem.repair {verified:true,plan_id,diff,retest} with complete tested diff and exact retest description. Please implement or coordinate contract for POST /api/examinations/:id/problems/:problem_id/apply {plan_id} returning {examination_id} of fresh retest after explicit approval. Bind plan to folder, finding, inputs and commands, reject stale or reused plans, restore on failure and report outcome. Never infer npm for unknown stacks. Please add selftest. UI build and 103 tests passed including simulated apply. Live integration blocked.
