@@ -68,3 +68,4 @@ User explicitly needs automatic application and retesting for missing README, ch
 
 - Heartbeat merged 70aada2 while preserving the saved recipe UI commit. Agent and web-hardening tests all passed locally. R008 and R014 accepted. Survey sampling remains task 12 and milestone remains open.
 - GitHub tab now offers Check repository through POST /api/health-reviews with allow_runs false and an Open repository report link. Focused request-body test and build passed. Cleanup panel and milestone review remain pending after prioritizing the user screenshot.
+- Heartbeat reviewed cleanup API and wrote the ten-lens milestone review. Cleanup function test passed. R016 blocks mutation UI until saved exact approval, unique trash destinations and restore API exist. No user files moved.
