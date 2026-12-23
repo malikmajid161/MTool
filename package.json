@@ -12,7 +12,7 @@
     "check:fixed": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts check fixed",
     "acceptance": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts acceptance",
     "serve": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts serve",
-    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts check",
     "site": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts site",

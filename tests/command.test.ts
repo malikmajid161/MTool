@@ -34,7 +34,7 @@ test("a read command runs in a copy and returns its full output; a write command
   assert.ok(ok.ran && /line one/.test(ok.output), `read ran: ${JSON.stringify(ok)}`);
   const refused = await runReadCommand(dir, classifyCommand("rm hello.txt", "bash"));
   assert.equal(refused.ran, false, "a write command does not run through the read path");
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 test("an approved write runs on the real folder and is written to the audit log; dangerous never runs", async () => {
@@ -49,5 +49,5 @@ test("an approved write runs on the real folder and is written to the audit log;
   assert.ok(/rm junk\.log/.test(log) && /"approved":true/.test(log), "audit log records the approved command");
   const danger = await runReadCommand(dir, classifyCommand("Format-Volume C", "bash"));
   assert.equal(danger.ran, false, "dangerous never runs");
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
