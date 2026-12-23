@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { initProject } from "./init/init.ts";
 import type { Check } from "../contracts/evidence.ts";
 import { applyFix, undoFix } from "./investigate/apply.ts";
 import { createInterface } from "node:readline/promises";
@@ -11,7 +12,8 @@ import { runTeam } from "./team/team.ts";
 import { Store } from "./store.ts";
 import { readFile } from "node:fs/promises";
 import type { Investigation, NewProposal } from "../contracts/investigation.ts";
-import { loadManifest, newCheck, OUTPUT, runCheck } from "./check.ts";
+import { loadManifest, newCheck, runCheck } from "./check.ts";
+import { OUTPUT } from "./project.ts";
 import { terminalReport } from "./report.ts";
 import { startServer } from "./server.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
@@ -89,6 +91,27 @@ async function fix(id: string, proposalId: string, undo: boolean): Promise<numbe
   return p.applied!.status === "applied" ? 0 : 1;
 }
 
+async function init(folder: string): Promise<number> {
+  const target = resolve(process.env.INIT_CWD ?? process.cwd(), folder);
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  // Lines are read as they come, so that prepared answers can also be piped in.
+  const lines = terminal[Symbol.asyncIterator]();
+  try {
+    const path = await initProject(target, {
+      say: (t) => console.log(t),
+      ask: async (question, fallback = "") => {
+        process.stdout.write(`${question}${fallback ? ` [${fallback}]` : ""}: `);
+        const { value, done } = await lines.next();
+        if (done) throw new Error("Setup was stopped before the last question. Nothing was written");
+        return value.trim() || fallback;
+      },
+    });
+    if (!path) { console.log("Nothing was written."); return 1; }
+    console.log(`\nSaved ${path}\nFind the bug:    npm run investigate -- current --project "${target}"\nOpen Mtool:      npm start -- --project "${target}"`);
+    return 0;
+  } finally { terminal.close(); }
+}
+
 async function team(id: string): Promise<number> {
   const inv = await new Store<Investigation>(CASES, "investigation.json").load(id);
   if (!inv || inv.status !== "finished") throw new Error(`No finished investigation ${id}`);
@@ -142,6 +165,7 @@ try {
   } else if (command === "acceptance") process.exitCode = await acceptance();
   else if (command === "investigate" && argument) process.exitCode = (await investigate(argument))?.status === "finished" ? 0 : 2;
   else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
+  else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
   else if ((command === "fix" || command === "undo") && argument && process.argv[4]) process.exitCode = await fix(argument, process.argv[4], command === "undo");
   else if (command === "recipe") process.exitCode = await recipe(argument, process.argv.slice(4));
@@ -150,7 +174,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | acceptance | serve");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

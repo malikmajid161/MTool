@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Express shop</title></head>
+  <body>
+    <h1>Express shop</h1>
+    <form id="newsletter"><h2>Newsletter</h2><input type="email" name="email" placeholder="Email" /><button>Subscribe</button></form>
+    <form id="order">
+      <h2>Order</h2>
+      <p><label>Product <select name="productId"><option value="1">Tea set</option><option value="2">Desk lamp</option></select></label></p>
+      <p><input name="customer" placeholder="Your name" /></p>
+      <p><label for="qty">Quantity</label> <input id="qty" name="qty" type="number" value="1" min="1" /></p>
+      <p><label><input type="checkbox" name="expressDelivery" /> Express delivery, Rs 300</label></p>
+      <button type="submit">Buy now</button>
+    </form>
+    <section class="summary"><p>Cart total: <span>Rs 0.00</span></p><p class="message"></p></section>
+    <script src="app.js"></script>
+  </body>
+</html>

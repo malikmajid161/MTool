@@ -3,11 +3,11 @@ import { join } from "node:path";
 import type { Browser } from "playwright-core";
 import type { Investigation, InvestigationEvent, NewProposal, Proposal, RecipeCase, VerificationPhase } from "../../contracts/investigation.ts";
 import { openBrowser } from "../capture.ts";
-import { ROOT } from "../check.ts";
+import { PROJECT } from "../project.ts";
 import { startEnvironment } from "../environment.ts";
 import { RequestError } from "../errors.ts";
 import type { Manifest } from "../manifest.ts";
-import { describeCase, outcomeOfAll, runCase, sameInputs, type Inputs } from "./cases.ts";
+import { describeCase, nearby, outcomeOfAll, runCase, sameInputs, type Inputs } from "./cases.ts";
 import { applyChange, copyProject, lineDiff } from "./code.ts";
 import { makePlan } from "./apply.ts";
 import { save, screenshotUrl } from "./investigate.ts";
@@ -18,8 +18,8 @@ export async function addProposal(inv: Investigation, manifest: Manifest, change
     if (typeof change[key] !== "string" || change[key].length > 50_000) throw new RequestError(400, "invalid_change", `"${key}" must be text`);
   }
   let changed: string;
-  try { changed = await applyChange(ROOT, manifest.source, change); } catch (e) { throw new RequestError(400, "invalid_change", (e as Error).message); }
-  const original = await readFile(join(ROOT, change.file), "utf8");
+  try { changed = await applyChange(PROJECT, manifest.source, change); } catch (e) { throw new RequestError(400, "invalid_change", (e as Error).message); }
+  const original = await readFile(join(PROJECT, change.file), "utf8");
   const proposal: Proposal = {
     id: `p${inv.proposals.length + 1}`, author, file: change.file, before: change.before, after: change.after, explanation: change.explanation,
     diff: lineDiff(change.file, original, changed), status: "waiting", verification: null, plan: null, applied: null,
@@ -47,7 +47,8 @@ export async function verifyProposal(inv: Investigation, proposal: Proposal, man
   const cases = casesOf(inv, manifest);
   // The role of an extra input is unknown until the baseline shows it.
   const unknown = new Set<RecipeCase>();
-  for (const inputs of extra) {
+  const failing = cases.find((c) => c.role === "failing");
+  for (const inputs of [...extra, ...(manifest.known_cases.length || !failing ? [] : nearby(failing.inputs))]) {
     if (cases.some((c) => sameInputs(c.inputs, inputs))) continue;
     const c: RecipeCase = { ...describeCase(manifest, inputs), role: "control", inputs };
     cases.push(c);
@@ -61,9 +62,9 @@ export async function verifyProposal(inv: Investigation, proposal: Proposal, man
   let browser: Browser | undefined;
   let copy: Awaited<ReturnType<typeof copyProject>> | undefined;
   try {
-    const changed = await applyChange(ROOT, manifest.source, proposal);
+    const changed = await applyChange(PROJECT, manifest.source, proposal);
     browser = await openBrowser();
-    copy = await copyProject(ROOT, manifest.source);
+    copy = await copyProject(PROJECT, manifest.source);
     const file = join(copy.root, proposal.file);
     const original = await readFile(file, "utf8");
     for (const [phase, text, expected] of [["baseline", original, "violated"], ["changed", changed, "held"], ["restored", original, "violated"]] as const) {

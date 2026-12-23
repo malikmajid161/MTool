@@ -196,5 +196,5 @@ export interface ProgressEvent {
 
 export interface ApiError {
   /** check_id is present when code is "check_running": the check that is still running. */
-  error: { code: string; message: string; check_id?: string };
+  error: { code: string; message: string; job?: { kind: string; id: string }; check_id?: string };
 }

@@ -1,0 +1,7 @@
+{
+  "name": "express-shop",
+  "private": true,
+  "description": "A normal Express project for testing Mtool. It has a bug and knows nothing about Mtool.",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^5.0.0", "pg": "^8.0.0" }
+}

@@ -37,6 +37,25 @@ Nateeja `mtool-output/<check_id>/` mein hota hai: `report.md`, `evidence.json` a
 
 Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE ya Mtool ka apna error.
 
+## Apna project test karna
+
+```sh
+npm run init -- "C:\raasta\mera-project"
+```
+
+Mtool aap ka project temporary database ke saath chalata hai, form aap ke diye hue values se bharta hai, aur dekhta hai ke API ne kya jawab diya, database mein kya likha gaya aur page par kya dikha. Phir har rule aap se confirm karwata hai aur `mtool.manifest.json` likhta hai. Us ke baad:
+
+```sh
+npm run investigate -- current --project "C:\raasta\mera-project"
+npm start -- --project "C:\raasta\mera-project"
+```
+
+Chahiye: Node.js project, PostgreSQL, aur aisa form jis ka API JSON mein nayi row ki ID wapas kare.
+
+- Aap ke asli database se connection nahi hota. Code mein database ka pata pakka likha ho to Mtool chalane se inkaar karta hai.
+- `.env` ke secrets (Stripe, email waghera) test mein `mtool-disabled` ban jate hain. Kisi aur naam se rakha hua secret pakra na jaye, is liye setting file dekh lein.
+- Abhi support nahi: React ya Vite alag server par, login ke peeche wala form, MySQL, MongoDB, aur Node ke ilawa zabanein.
+
 ## Hadein
 
 - Check batata hai ke farq **kahan nazar aaya**. Wajah `investigate` aur `verify` se sabit hoti hai.
@@ -44,7 +63,7 @@ Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE
 - Ek fix ek file mein ek jagah badalta hai.
 - AI agents abhi kisi asli model ke saath test nahi hue.
 - Sahi total manifest mein developer likhta hai. Woh ghalat ho to verdict bhi ghalat hoga.
-- Abhi sirf demo shop par test hua hai. Doosri app ke liye `mtool.manifest.json` haath se likhna hoga.
+- Demo shop aur ek aam Express project (`samples/express-shop`) par test hua hai.
 - PostgreSQL har check ke liye naya banta aur mit jata hai. Asli database se connection ka raasta nahi hai.
 
 ## Kaam ki taqseem

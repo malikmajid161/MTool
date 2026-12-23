@@ -22,7 +22,8 @@ before(async () => {
   await writeFile(join(root, "app", "node_modules", "copy.js"), SOURCE);
   await writeFile(join(root, "app", ".env"), "KEY=secret");
   await writeFile(join(root, "outside.js"), "secret");
-  await symlink(join(root, "outside.js"), join(root, "app", "link.js"));
+  // Windows allows links only to some accounts. The other checks must run everywhere.
+  await symlink(join(root, "outside.js"), join(root, "app", "link.js")).catch((e: NodeJS.ErrnoException) => { if (e.code !== "EPERM") throw e; });
 });
 after(() => rm(root, { recursive: true }));
 

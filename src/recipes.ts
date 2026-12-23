@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Investigation, Recipe, RecipeRun } from "../contracts/investigation.ts";
 import { openBrowser } from "./capture.ts";
-import { OUTPUT, ROOT } from "./check.ts";
+import { OUTPUT, PROJECT } from "./project.ts";
 import { startEnvironment } from "./environment.ts";
 import { RequestError } from "./errors.ts";
 import { outcomeOfAll, runCase } from "./investigate/cases.ts";
@@ -10,7 +10,7 @@ import { casesOf } from "./investigate/verify.ts";
 import type { Manifest } from "./manifest.ts";
 
 /** Recipes belong to the project and are meant to be committed. */
-export const RECIPES = join(ROOT, "mtool-recipes");
+export const RECIPES = join(PROJECT, "mtool-recipes");
 const RECIPE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export async function loadRecipe(id: string, folder = RECIPES): Promise<Recipe | null> {
@@ -51,7 +51,7 @@ export async function runRecipe(recipe: Recipe, build: string, manifest: Manifes
     await mkdir(folder, { recursive: true });
     const browser = await openBrowser();
     try {
-      const env = await startEnvironment(manifest, build, ROOT);
+      const env = await startEnvironment(manifest, build, PROJECT);
       try {
         const main = manifest.stage_rules.find((r) => r.statement === recipe.rule_statement);
         if (!main) throw new Error(`The manifest no longer has the rule "${recipe.rule_statement}"`);

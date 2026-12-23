@@ -5,7 +5,8 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../contracts/evidence.ts";
 import type { Investigation, InvestigationEvent, InvestigationListItem, NewProposal } from "../contracts/investigation.ts";
 import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
-import { loadManifest, newCheck, OUTPUT, ROOT, runCheck } from "./check.ts";
+import { loadManifest, newCheck, runCheck } from "./check.ts";
+import { HOME, OUTPUT } from "./project.ts";
 import { RequestError } from "./errors.ts";
 import { askAi } from "./investigate/ai.ts";
 import { aiState } from "./team/client.ts";
@@ -20,7 +21,7 @@ import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
 import { ID, Store } from "./store.ts";
 
-const UI = join(ROOT, "ui", "dist");
+const UI = join(HOME, "ui", "dist");
 const LOCAL = new Set(["127.0.0.1", "localhost"]);
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json" };
 const PAGE_HEADERS = {
@@ -298,7 +299,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     route(req, res).catch((error: unknown) => {
       const e = error instanceof RequestError ? error : new RequestError(500, "internal", (error as Error).message);
       if (res.headersSent) return res.destroy();
-      json(res, e.status, { error: { code: e.code, message: e.message, ...(e.checkId && { check_id: e.checkId }) } } satisfies ApiError);
+      json(res, e.status, { error: { code: e.code, message: e.message, ...(e.checkId && { check_id: e.checkId }), ...(e.job && { job: e.job }) } } satisfies ApiError);
     });
   });
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));

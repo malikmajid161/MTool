@@ -21,7 +21,8 @@
     "recipe": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts recipe",
     "team": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts team",
     "fix": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts fix",
-    "undo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts undo"
+    "undo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts undo",
+    "init": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts init"
   },
   "dependencies": {
     "axe-core": "4.14.1",
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
+    "express": "^5.3.0",
     "typescript": "7.1.2"
   }
 }
