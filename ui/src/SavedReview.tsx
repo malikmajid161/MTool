@@ -1,3 +1,4 @@
+import { RunRepositoryReview } from './RunRepositoryReview';
 import { useState, useEffect } from 'react';
 import type { HealthReview } from '../../contracts/health';
 import { request } from './api';
@@ -92,6 +93,7 @@ export function SavedReview({ id }: { id: string }) {
               <Findings problems={data.problems} />
               {!data.problems.length && <p>{data.summary}</p>}
               <h2 id="coverage">Coverage and limitations</h2>
+              {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked') && <RunRepositoryReview key={id} project={data.project} />}
               {data.areas.map((area) => (
                 <div key={area.area} className="step-row">
                   <b className={area.status}>
@@ -162,5 +164,6 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
 
 

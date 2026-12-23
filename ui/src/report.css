@@ -504,3 +504,4 @@
 .fix-target {padding:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
 .fix-guide button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 @media(max-width:640px){.fix-steps{grid-template-columns:1fr}}
+dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:24px}dialog::backdrop{background:rgb(0 0 0 / .45)}.runtime-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:24px}dialog code{overflow-wrap:anywhere}
