@@ -1,0 +1,116 @@
+.workbench .topbar .primary-nav a {
+  gap: 7px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.workbench .topbar .primary-nav a[aria-current] {
+  color: var(--accent);
+  font-weight: 550;
+}
+.primary-nav .compact-label {
+  display: none;
+}
+@media (min-width: 961px) and (max-width: 1180px) {
+  .workbench .topbar,
+  .workbench.desk .topbar {
+    gap: 20px;
+    padding-inline: 3%;
+  }
+  .workbench .topbar .primary-nav {
+    gap: 16px;
+  }
+}
+@media screen and (max-width: 960px) {
+  :root {
+    --dock-height: calc(70px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(var(--dock-height) + 12px);
+  }
+  .workbench {
+    padding-bottom: var(--dock-height);
+  }
+  .workbench .topbar,
+  .workbench.desk .topbar {
+    min-height: 60px;
+    padding: 8px 5%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+  .workbench .topbar nav.primary-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 8;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    width: 100%;
+    height: var(--dock-height);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 18px #10224408;
+    padding: 4px max(2px, env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom, 0px))
+      max(2px, env(safe-area-inset-left));
+    overflow: visible;
+  }
+  .workbench .topbar nav.primary-nav a {
+    position: relative;
+    min-width: 0;
+    min-height: 56px;
+    line-height: 1.3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border: none;
+    padding: 0;
+    gap: 6px;
+    letter-spacing: -0.015em;
+    font-size: clamp(10px, 2.85vw, 12px);
+  }
+  .primary-nav a svg {
+    width: 21px;
+    height: 21px;
+    position: relative;
+  }
+  .primary-nav a::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    height: 30px;
+    width: min(50px, 90%);
+    border-radius: 18px;
+    opacity: 0;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+  .primary-nav a[aria-current]::before {
+    opacity: 1;
+  }
+  .primary-nav .wide-label {
+    display: none;
+  }
+  .primary-nav .compact-label {
+    display: inline;
+  }
+  .workbench .topbar .primary-nav a:focus-visible {
+    outline-offset: -2px;
+    border-radius: 8px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary-nav a::before {
+      transition: opacity 0.16s ease;
+    }
+    .primary-nav a:active svg {
+      transform: scale(0.91);
+    }
+    .primary-nav a svg {
+      transition: transform 0.16s ease;
+    }
+  }
+}
+@media print {
+  .workbench .topbar nav.primary-nav {
+    display: none;
+  }
+}
