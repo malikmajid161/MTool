@@ -202,7 +202,7 @@ export function ChooseProject() {
   return (
     <div className="project-hub">
       <header>
-        <h1>Projects</h1>
+        <h1>Projects</h1><a className="tools-link" href="?tools">Open toolbox →</a>
       </header>
       <div className="hub-layout">
         <section className="hub-main">
