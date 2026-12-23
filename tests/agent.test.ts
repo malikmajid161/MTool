@@ -203,3 +203,18 @@ test("a failing project check is caught at runtime and proven; a passing one is 
   assert.ok(!e2.problems.some((p) => /Make tests fail/.test(p.title)), "a passing check reports no failure");
   await rm(good, { recursive: true, force: true });
 });
+
+test("the companion names real frameworks and libraries from each language's manifest", async () => {
+  const { survey } = await import("../src/agent/survey.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-dep-"));
+  const w = async (p: string, t: string) => { await mkdir(join(dir, p, ".."), { recursive: true }); await writeFile(join(dir, p), t); };
+  await w("go.mod", "module x\ngo 1.22\nrequire github.com/gin-gonic/gin v1.9.1\n");
+  await w("svc/Cargo.toml", "[dependencies]\naxum = \"0.7\"\nsqlx = \"0.7\"\n");
+  await w("php/composer.json", JSON.stringify({ require: { "laravel/framework": "^11" } }));
+  await w("rb/Gemfile", "gem 'rails'\n");
+  await w("net/app.csproj", "<Project><ItemGroup><PackageReference Include=\"Microsoft.AspNetCore.App\"/></ItemGroup></Project>");
+  await w("jv/pom.xml", "<project><dependencies><dependency><groupId>org.springframework.boot</groupId></dependency></dependencies></project>");
+  const names = (await survey(dir)).frameworks.map((f) => f.name);
+  for (const want of ["Gin", "Axum", "SQLx", "Laravel", "Ruby on Rails", "ASP.NET Core", "Spring Boot"]) assert.ok(names.includes(want), `expected ${want} in ${names.join(",")}`);
+  await rm(dir, { recursive: true, force: true });
+});
