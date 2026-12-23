@@ -56,6 +56,26 @@ Values marked `secret` are never returned. Clear them from the form after sendin
 - Types: `contracts/health.ts`. A repository that cannot be copied ends as `status: "error"` with the reason in `error`.
 - `allow_runs` for a repository installs its packages and runs its tests on this computer. Say so and leave it off by default.
 
+## Project agent
+
+Types: `contracts/examination.ts`. Status: the routes arrive with the next commits of Claude. The form is fixed, so the screen can be built now.
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `POST /api/examinations` | `{"folder":"C:\\shop","allow_runs":false,"fresh":false}` | `202 {"examination_id":"..."}` | `400 invalid_folder`, `409 busy` |
+| `GET /api/examinations` | none | `200 ExaminationListItem[]` | |
+| `GET /api/examinations/:id` | none | `200 Examination`, also while it runs | `404 not_found` |
+| `GET /api/examinations/:id/events` | none | event stream of `ExaminationEvent`. Reload the examination at each event | `404 not_found` |
+| `POST /api/examinations/:id/stop` | `{}` | `200 {}`. The step that runs now is finished first | `409 not_running` |
+
+- Any folder works. It does not have to be the active project, and it needs no manifest and no PostgreSQL.
+- Without `allow_runs` the code is only read, and steps that need to run are `skipped`. Show one clear button: "Run the project's tests and page as well". Everything then runs in a copy without `.env` files, keys and databases.
+- Show the steps as a list that fills up. `why` says why the agent chose a step. `reused` is good news: nothing changed, so it cost no time. `blocked` is not a failure of the project. Show `message`, it says what is missing.
+- `problems` is sorted. Show the first one large. `proof` `ran` and `read` must look different, because only the first was seen happening. `state` `returned` deserves the strongest mark.
+- `fixed` is the reward for the user. Show it at the top when it is not empty.
+- `risks` shows files where several signs meet.
+- Never write that a project is free of mistakes. Show `limits`.
+
 ## Toolbox
 
 Types: `contracts/toolbox.ts`. All 30 tools have the same form, so one form component and one result component serve all of them.
