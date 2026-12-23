@@ -1,3 +1,4 @@
+import { ProjectSetup, broadFolder } from './ProjectSetup';
 import { FolderFixes } from './FolderFixes';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
@@ -168,10 +169,14 @@ export function ExaminationReport({
     const panel = log.current;
     if (panel && follow) panel.scrollTop = panel.scrollHeight;
   }, [updates, follow]);
+  const [choosing, choose] = useState(false);
+  const [target, setTarget] = useState('');
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
+    choose(false);
+    setTarget('');
     setUpdates([]);
     setPolling(false);
     setFollow(true);
@@ -179,6 +184,17 @@ export function ExaminationReport({
     setStopping(false);
     setIssue('');
   }, [id]);
+  useEffect(() => {
+    if (
+      !target ||
+      !data ||
+      data.examination_id !== id ||
+      data.status === 'running'
+    )
+      return;
+    setTarget('');
+    void action(async () => open(await examine(target)));
+  }, [target, data, id]);
   const path = exams + '/' + encodeURIComponent(id);
   useEffect(() => {
     const controller = new AbortController();
@@ -316,6 +332,62 @@ export function ExaminationReport({
           ))}
         </div>
       </div>
+      {(running ||
+        broadFolder(data.folder) ||
+        choosing ||
+        data.parts.length > 1) && (
+        <div className="scope-warning">
+          {broadFolder(data.folder) && (
+            <>
+              <strong>This review covers the whole folder</strong>
+              <p>
+                Findings may belong to different projects. Choose one project
+                for a separate report.
+              </p>
+            </>
+          )}
+          <button aria-expanded={choosing} onClick={() => choose(!choosing)}>
+            {choosing ? 'Close folder picker' : 'Choose a subfolder'}
+          </button>
+          {choosing && (
+            <div className="hub-content">
+              {running && (
+                <p>
+                  Browse without interrupting this review. Selecting Analyze
+                  will stop it after the current step and start a source review
+                  of your selection.
+                </p>
+              )}
+              {target ? (
+                <p role="status">
+                  Waiting for the current step to finish before reviewing{' '}
+                  {target}{' '}
+                  <button onClick={() => setTarget('')}>
+                    Cancel next review
+                  </button>
+                </p>
+              ) : (
+                <ProjectSetup
+                  initialFolder={data.folder}
+                  onFolder={async (folder) => {
+                    if (!running) return open(await examine(folder));
+                    if (!stopping) {
+                      await request(path + '/stop', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: '{}',
+                      });
+                      setStopping(true);
+                      setRetry((n) => n + 1);
+                    }
+                    setTarget(folder);
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {running && (
         <section className="live-steps" aria-label="Analysis progress">
           <div className="live-heading">

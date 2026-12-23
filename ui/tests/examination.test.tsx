@@ -315,3 +315,96 @@ it('reports a real rollback response without navigating to a success report', as
   );
   expect(open).not.toHaveBeenCalled();
 });
+it('opens Desktop as a chooser before any scan and lets the user pick a child', async () => {
+  const api = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, o) =>
+    Response.json(
+      o?.method === 'POST'
+        ? { examination_id: 'scan1' }
+        : url === '/api/examinations/scan1'
+          ? report
+          : String(url).startsWith('/api/folders')
+            ? String(url).includes('one')
+              ? { path: '/Desktop/one', folders: [] }
+              : {
+                  path: '/Desktop',
+                  folders: [{ name: 'one', path: '/Desktop/one' }],
+                }
+            : [],
+    ),
+  );
+  render(<Home />);
+  fireEvent.change(await screen.findByPlaceholderText('Paste a folder path'), {
+    target: { value: '/Desktop' },
+  });
+  fireEvent.click(screen.getByText('Analyze folder'));
+  expect(
+    await screen.findByText('Choose a project inside this folder'),
+  ).toBeVisible();
+  expect(api.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze one' }));
+  await screen.findByText('Read source');
+  expect(
+    JSON.parse(
+      String(api.mock.calls.find(([, o]) => o?.method === 'POST')?.[1]?.body),
+    ).folder,
+  ).toBe('/Desktop/one');
+});
+it('lets a running Desktop review browse inside without starting another scan', async () => {
+  const api = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    Response.json(
+      String(url).startsWith('/api/folders')
+        ? {
+            path: '/Desktop',
+            folders: [{ name: 'one', path: '/Desktop/one' }],
+          }
+        : url === '/api/projects'
+          ? []
+          : {
+              ...report,
+              status: 'running',
+              folder: '/Desktop',
+              project: 'Desktop',
+            },
+    ),
+  );
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  fireEvent.click(await screen.findByText('Choose a subfolder'));
+  expect(await screen.findByText('one')).toBeVisible();
+  expect(api.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+});
+it('stops the parent before submitting a child source review', async () => {
+  let stopped = false;
+  const posts: string[] = [];
+  const open = vi.fn();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+    if (options?.method === 'POST') {
+      posts.push(String(url));
+      if (String(url).endsWith('/stop')) {
+        stopped = true;
+        return Response.json({});
+      }
+      return Response.json({ examination_id: 'scan2' });
+    }
+    if (String(url).startsWith('/api/folders'))
+      return Response.json(
+        String(url).includes('one')
+          ? { path: '/Desktop/one', folders: [] }
+          : {
+              path: '/Desktop',
+              folders: [{ name: 'one', path: '/Desktop/one' }],
+            },
+      );
+    if (url === '/api/projects') return Response.json([]);
+    return Response.json({
+      ...report,
+      status: stopped ? 'stopped' : 'running',
+      folder: '/Desktop',
+      project: 'Desktop',
+    });
+  });
+  render(<ExaminationReport id="scan1" open={open} />);
+  fireEvent.click(await screen.findByText('Choose a subfolder'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Analyze one' }));
+  await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
+  expect(posts).toEqual(['/api/examinations/scan1/stop', '/api/examinations']);
+});
