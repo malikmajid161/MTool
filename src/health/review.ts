@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -77,6 +77,8 @@ export async function runReview(review: HealthReview, root: string, output: stri
   const result: Partial<HealthReview> = {};
   try {
     say("Reading the source files");
+    // Windows can name one folder in two ways. Tools answer with the long name.
+    root = await realpath(root);
     const files = await readSource(root), all = await parts(root);
     if (!files.length) throw new Error(`No source files were found in ${root}`);
     const reports: AreaReport[] = [];
