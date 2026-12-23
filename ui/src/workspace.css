@@ -901,3 +901,19 @@
     font-size: 14px;
   }
 }
+.trace-loading {
+  min-height: 55vh;
+}
+@media (min-width: 801px) {
+  .trace .result .compared-values > div {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .trace .result .compared-values > div:first-child {
+    text-align: right;
+  }
+  .trace .compared-values .joint {
+    align-self: center;
+  }
+}
+.trace footer[hidden],.trace .history[hidden]{display:none}

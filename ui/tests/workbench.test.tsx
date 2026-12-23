@@ -44,7 +44,8 @@ it('2.3 expands all fields without marking identity values as unstable', async (
     mockApi();
     const user = userEvent.setup();
     render(<App />);
-    const cell = await screen.findByRole('button', { name: 'Open evidence: failing, Database' });
+    const cell = await screen.findByRole('button', { name: /Open evidence: failing, Database/ });
+    expect(cell).toHaveAccessibleName(/950.00.*Open evidence/);
     await user.click(cell);
     const drawer = screen.getByRole('dialog');
     expect(within(drawer).getByText(check.runs[2].database.sql)).toBeVisible();
@@ -126,7 +127,7 @@ it('2.3 expands all fields without marking identity values as unstable', async (
     const values = screen.getByTestId('compared-values');
     expect(within(values).getByText(example.violation.left_label)).toBeVisible();
     expect(within(values).getByText(example.violation.right_label)).toBeVisible();
-    const cell = screen.getByRole('button', { name: `Open evidence: failing, ${example.violation.observed_at === 'api' ? 'API' : example.violation.observed_at === 'browser' ? 'Browser' : 'Database'}` });
+    const cell = screen.getByRole('button', { name: new RegExp(`Open evidence: failing, ${example.violation.observed_at === 'api' ? 'API' : example.violation.observed_at === 'browser' ? 'Browser' : 'Database'}`) });
     expect(within(cell).getByText(/First broken stage/)).toBeVisible();
     const stages = screen.getByRole('region', { name: 'Stage rules' });
     expect(within(stages).getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(example.runs[2].stage_results.map(result => result.statement));
@@ -178,4 +179,28 @@ it('opens changed-input evidence directly from the failure path',async()=>{
  const path=await screen.findByRole('group',{name:'Changed input path'});
  await userEvent.click(within(path).getByRole('button',{name:/Database/}));
  expect(within(screen.getByRole('dialog')).getByText(check.runs[2].database.sql)).toBeVisible();
+});
+it('uses the recorded stage rules to show UI, API and database health',()=>{
+ render(<CheckResult check={check} onEvidence={vi.fn()}/>);
+ const path=screen.getByRole('group',{name:'Changed input path'});
+ expect(within(path).getByRole('button',{name:/Browser.*900.00.*Rule held/})).toBeVisible();
+ expect(within(path).getByRole('button',{name:/API.*900.*Rule held/})).toBeVisible();
+ expect(within(path).getByRole('button',{name:/Database.*950.00.*Rule broken/})).toBeVisible();
+});
+
+it('accepts a GitHub repository and keeps setup separate from the active project',async()=>{
+ mockApi();window.history.replaceState(null,'','/?trace');render(<App/>);
+ await userEvent.click(await screen.findByRole('button',{name:'GitHub'}));
+ const field=screen.getByLabelText('GitHub repository');
+ const submit=screen.getByRole('button',{name:'Show setup'});
+ for(const invalid of ['https://github.com.evil.test/a/b','https://user@github.com/a/b','https://github.com/a/b?token=test','https://github.com/owner/..','https://github.com/owner/a&b']){
+   await userEvent.clear(field);await userEvent.paste(invalid);await userEvent.click(submit);
+   expect(screen.getByRole('alert')).toHaveTextContent(/github.com\/owner\/repo/);
+   expect(screen.queryByText(/git clone/)).toBeNull();
+ }
+ await userEvent.clear(field);await userEvent.paste('https://github.com/example/my-shop.git');await userEvent.click(submit);
+ expect(screen.getByRole('link',{name:'example/my-shop'})).toHaveAttribute('href','https://github.com/example/my-shop');
+ expect(screen.getByText(/git clone/)).toHaveTextContent('https://github.com/example/my-shop.git');
+ expect(screen.getByRole('button',{name:'Run check'})).toBeDisabled();
+ expect(vi.mocked(fetch).mock.calls.every(([url])=>String(url).startsWith('/api/'))).toBe(true);
 });

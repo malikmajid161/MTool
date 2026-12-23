@@ -42,7 +42,7 @@ export function App() {
         {runningId && runningId !== selectedCheckId && !conflictId && <p className="running-check-link">
           <a href={`?check=${encodeURIComponent(runningId)}`} onClick={event => { event.preventDefault(); void openCheck(runningId); }}>Open running check</a>{streamIssue && <button onClick={() => retryProgress()}>Retry progress</button>}</p>}
         <div className="sr-only" aria-live="polite" aria-atomic="true">{loading ? 'Loading check' : check?.status === 'running' ? activeStep ?? check.summary : check?.summary}</div>
-        {loading ? <section className="empty">
+        {loading ? <section className="empty trace-loading">
           <h1>Loading check…</h1>
         </section> : check ? <>
           <CheckResult key={check.check_id} buildLabel={project?.builds.find(item => item.id === check.build)?.label} check={check} investigation={check.status==='finished' && check.violation && <FindTrigger id={check.check_id}/>} onEvidence={(run, stage, trigger) => setSelection({ run, stage, trigger })} />
@@ -56,7 +56,7 @@ export function App() {
             </li>)}</ol>}{streamIssue && <p role="status">Progress connection interrupted. Reconnecting… <button onClick={() => { retryProgress(); }}>Retry progress</button>
             </p>}</section>}
         </> : !issue && project && <TraceStart project={project} onPreview={setPreview}/>}
-        <section id="history" className="history" aria-labelledby="history-title">
+        <section hidden={loading} id="history" className="history" aria-labelledby="history-title">
           <div className="section-heading">
             <h2 id="history-title">Check history</h2>
             <button onClick={() => { reloadHistory(); }}>Refresh history</button>
@@ -71,7 +71,7 @@ export function App() {
             </a>
           </li>)}</ul> : <p className="muted">No checks yet.</p>}</section>
       </main>
-      <footer>Mtool <span>Observed evidence. One rule. Three runs.</span>
+      <footer hidden={loading}>Mtool <span>Observed evidence. One rule. Three runs.</span>
       </footer>
     </div>
     {selection && <EvidenceDrawer build={check?.build} selection={selection} onClose={closeDrawer} />}

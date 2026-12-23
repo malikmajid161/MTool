@@ -367,3 +367,70 @@
 .lab .source {
   overflow-wrap: anywhere;
 }
+.trace .health-heading {
+  margin: 22px 0 6px;
+  font-size: 21px;
+  font-weight: 600;
+}
+.trace .trace-path small {
+  display: block;
+  margin-top: 6px;
+}
+.trace .trace-path .held {
+  color: var(--pass);
+}
+.trace .trace-path .not_evaluated {
+  color: var(--muted);
+}
+.lab .findings {
+  margin-top: 16px;
+}
+.finding-grid,
+.fix-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.findings h2 {
+  margin: 0;
+}
+.findings a {
+  font-weight: 600;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.fix-row,
+.review-scope {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+.fix-row {
+  grid-template-columns: minmax(116px, 20%) 1fr;
+}
+.fix-row p {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+.findings summary {
+  font-weight: 500;
+}
+@media (max-width: 680px) {
+  .finding-grid,
+  .fix-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+.column-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 10px;
+}
+.column-names code {
+  padding: 4px 8px;
+  background: var(--chip);
+  color: var(--ink);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
