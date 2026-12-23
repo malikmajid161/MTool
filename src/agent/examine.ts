@@ -22,6 +22,7 @@ import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.t
 import { probe, readRoutes } from "./probe.ts";
 import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
 import { blameLine } from "./blame.ts";
+import { checkHardening } from "./web-hardening.ts";
 import { findChecks } from "./check-command.ts";
 import { execute } from "../health/tools.ts";
 import { findProgram } from "../toolbox/install.ts";
@@ -128,7 +129,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       const c = await copy(), app = await startService(s, join(c, name), python.python).catch((e: Error) => e);
       if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
       try { const routes = readRoutes(files, name === "." ? "" : `${name}/`); if (!routes.length) return { problems: [], area: { area: "security", status: "good", message: "No routes with visitor input were found" }, message: "No routes found" };
-        const r = await probe(app.url, routes, files, join(c, name), say); return { problems: r.problems.map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })), area: { area: "security", status: r.problems.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${r.problems.length} proven weaknesses` }, message: `${routes.length} routes, ${r.problems.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
+        const r = await probe(app.url, routes, files, join(c, name), say); const hard = await checkHardening(app.url); const probs = [...r.problems, ...hard.problems].map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })); return { problems: probs, area: { area: "security", status: probs.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${probs.length} proven weaknesses` }, message: `${routes.length} routes, ${probs.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
     } });
     if (s.kind === "FastAPI") add({ id: `api:${name}`, name: `Strange requests to ${name}`, why: "The service describes its own API, so requests can be invented", tools: ["Schemathesis"], looks: inside, extra: s.requirements ?? "", runs: true, work: async () => {
       if (s.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: `${s.fixed} always connects to one fixed database. The service was not started, because it could change real data` };
@@ -224,7 +225,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       const c = await copy(), app = await startNodeService(join(c, name === "." ? "" : name), n.start).catch((e: Error) => e);
       if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
       try { const routes = readRoutes(files, name === "." ? "" : `${name}/`); if (!routes.length) return { problems: [], area: { area: "security", status: "good", message: "No routes with visitor input were found" }, message: "No routes found" };
-        const r = await probe(app.url, routes, files, join(c, name === "." ? "" : name), say); return { problems: r.problems.map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })), area: { area: "security", status: r.problems.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${r.problems.length} proven weaknesses` }, message: `${routes.length} routes, ${r.problems.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
+        const r = await probe(app.url, routes, files, join(c, name === "." ? "" : name), say); const hard = await checkHardening(app.url); const probs = [...r.problems, ...hard.problems].map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })); return { problems: probs, area: { area: "security", status: probs.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${probs.length} proven weaknesses` }, message: `${routes.length} routes, ${probs.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
     } });
   }
   for (const page of u.pages) add({ id: `page:${page.name || "."}`, name: `The page ${page.name || basename(root)} in a real browser`, why: "The project has a page. It is opened with its own packages", tools: ["Playwright", "axe", "React inspector"], looks: (f) => !f.endsWith(".py") && !f.endsWith(".md") && !isTest(f), runs: true, work: async () => {
