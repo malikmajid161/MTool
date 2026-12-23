@@ -408,3 +408,25 @@ it('stops the parent before submitting a child source review', async () => {
   await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
   expect(posts).toEqual(['/api/examinations/scan1/stop', '/api/examinations']);
 });
+it('renders project command failures as runtime evidence and keeps output inert', async () => {
+  const output = 'Make failed <img src=x onerror=alert(1)>';
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({
+      ...report,
+      runs: true,
+      problems: [
+        {
+          ...report.problems[0],
+          proof: 'ran',
+          title: 'Make tests fail',
+          evidence: [output],
+        },
+      ],
+    }),
+  );
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  expect(await screen.findByText('Observed during execution')).toBeVisible();
+  fireEvent.click(screen.getByText('Supporting evidence'));
+  expect(screen.getByText(output)).toBeVisible();
+  expect(screen.getByText(output).querySelector('img')).toBeNull();
+});

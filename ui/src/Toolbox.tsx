@@ -8,7 +8,7 @@ import type {
 } from '../../contracts/toolbox';
 import type { Project } from '../../contracts/evidence';
 import { Header } from './Header';
-import { Findings } from './ExaminationReport';
+import { Findings } from './ReportDetails';
 import { request } from './api';
 import './toolbox.css';
 

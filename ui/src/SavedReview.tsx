@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { HealthReview } from '../../contracts/health';
 import { request } from './api';
-import { Findings } from './ExaminationReport';
+import { Findings } from './ReportDetails';
 
 export function SavedReview({ id }: { id: string }) {
   const [data, setData] = useState<HealthReview>();

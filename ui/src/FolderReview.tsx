@@ -1,4 +1,4 @@
-import { Findings } from './ExaminationReport';
+import { Findings } from './ReportDetails';
 import { useEffect, useState } from 'react';
 import type { HealthListItem, HealthReview } from '../../contracts/health';
 import { request } from './api';
