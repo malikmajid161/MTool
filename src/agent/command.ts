@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { execute } from "../health/tools.ts";
+import { redact } from "./redact.ts";
 import { workingCopy } from "./run-parts.ts";
 
 export type CommandRisk = "read" | "write" | "dangerous";
@@ -69,7 +70,7 @@ export async function runReadCommand(root: string, plan: CommandPlan, seconds = 
   try {
     const command = plan.shell === "powershell" ? ["pwsh", "-NoProfile", "-NonInteractive", "-Command", plan.text] : ["bash", "-c", plan.text];
     const r = await execute(command, copy.root, seconds);
-    return { ran: true, code: r.code, output: r.output, blocked: r.late ? "The command did not finish in time" : null };
+    return { ran: true, code: r.code, output: redact(r.output), blocked: r.late ? "The command did not finish in time" : null };
   } finally { await copy.remove(); }
 }
 
@@ -85,6 +86,6 @@ export async function runApprovedWrite(root: string, plan: CommandPlan, output: 
   await mkdir(output, { recursive: true }).catch(() => {});
   const command = plan.shell === "powershell" ? ["pwsh", "-NoProfile", "-NonInteractive", "-Command", plan.text] : ["bash", "-c", plan.text];
   const r = await execute(command, root, seconds);
-  await appendFile(log, JSON.stringify({ at: new Date().toISOString(), plan_id: plan.plan_id, folder: root, command: plan.text, risk: plan.risk, code: r.code, approved: true }) + "\n").catch(() => {});
-  return { ran: true, code: r.code, output: r.output, blocked: r.late ? "The command did not finish in time" : null };
+  await appendFile(log, JSON.stringify({ at: new Date().toISOString(), plan_id: plan.plan_id, folder: root, command: redact(plan.text), risk: plan.risk, code: r.code, approved: true }) + "\n").catch(() => {});
+  return { ran: true, code: r.code, output: redact(r.output), blocked: r.late ? "The command did not finish in time" : null };
 }

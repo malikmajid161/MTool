@@ -345,6 +345,8 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     // Tie each placed finding to the commit that last changed its line (top findings only; no-op outside a git repo).
     for (const a of e.problems.slice(0, 40)) if (a.place) { const who = blameLine(root, a.place.file, a.place.line); if (who) a.introduced = who; }
     e.risks = findRisks(e.problems, files, await changes(root));
+    // Deterministic create-only fixes (README, changelog, CI) — no AI key needed, so the user can approve them anytime.
+    if (!options.signal?.aborted) { const { deterministicRepairs } = await import("./repair.ts"); await deterministicRepairs(e, output).catch((err: Error) => e.limits.push(`Starter files skipped: ${err.message}`)); }
     if (options.ai && e.runs && !options.signal?.aborted) {
       const { aiState } = await import("../team/client.ts");
       if (aiState().status === "ready") { e.hadAi = true; const { generateRepairs } = await import("./repair.ts"); await generateRepairs(e, output, { calls: 0, max_calls: 18, tokens: 0, max_tokens: 300_000 }, options.signal ?? new AbortController().signal, say).catch((err: Error) => e.limits.push(`Fix suggestions stopped: ${err.message}`)); }

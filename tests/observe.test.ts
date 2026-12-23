@@ -29,3 +29,15 @@ test("live watch streams console errors, script errors and bad responses from a 
 test("live watch refuses a non-local URL", async () => {
   await assert.rejects(() => watchPage("https://example.com", () => {}, new AbortController().signal), /local address/);
 });
+
+test("live watch redacts a secret that appears in a console message", async () => {
+  const token = "ghp_" + "b".repeat(40);
+  const server = http.createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(`<!doctype html><script>console.error("leaked ${token} here");</script>`); });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}/`;
+  const events: WatchEvent[] = []; const stop = new AbortController();
+  await watchPage(url, (e) => { events.push(e); if (e.kind === "console") setTimeout(() => stop.abort(), 200); }, stop.signal);
+  server.close();
+  assert.ok(!JSON.stringify(events).includes(token), "the token never reaches the stream");
+  assert.ok(events.some((e) => e.kind === "console" && /redacted/.test(e.message)), "the console line is redacted");
+});
