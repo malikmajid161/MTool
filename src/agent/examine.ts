@@ -3,11 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix as p, resolve } from "node:path";
-import type { ExaminationEvent, Examination, ExaminationStep, ExaminedProblem, RiskFile } from "../../contracts/examination.ts";
+import type { ExaminationEvent, Examination, ExaminationStep, ExaminedProblem, RiskFile, StepReason } from "../../contracts/examination.ts";
 import type { AreaResult } from "../../contracts/health.ts";
 import { interfaceReport } from "../health/interface.ts";
 import { database, delivery, documents, reliability, structure } from "../health/signals.ts";
-import { isTest, readSource, type SourceFile } from "../health/source.ts";
+import { isTest, placeAt, readSource, type SourceFile } from "../health/source.ts";
 import { lint, packages, security, tests, types, type AreaReport, type Found } from "../health/tools.ts";
 import { startPage } from "../page-server.ts";
 import { realFolder } from "../project.ts";
@@ -19,12 +19,13 @@ import { findTool } from "../toolbox/registry.ts";
 import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
 import { joinCauses } from "./causes.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
-import { pythonFor, startService, workingCopy } from "./run-parts.ts";
+import { probe, readRoutes } from "./probe.ts";
+import { pythonFor, serveFolder, startService, workingCopy } from "./run-parts.ts";
 import { understand, type Understanding } from "./understand.ts";
 
 const RAN = new Set(["types", "lint", "tests", "packages", "interface"]), RANK = { problem: 0, warning: 1, note: 2 };
 const AREAS = ["tests", "security", "interface", "types", "database", "reliability", "packages", "lint", "delivery", "documents", "structure", "opinion"];
-interface Result { problems: Found[]; area: AreaResult | null; message: string; blocked?: string }
+interface Result { problems: Found[]; area: AreaResult | null; message: string; blocked?: string; reason?: StepReason }
 interface Plan { id: string; name: string; why: string; tools: string[]; /** Files that can change the result. */ looks: (file: string) => boolean; extra?: string; runs: boolean; work: () => Promise<Result> }
 
 export const newExamination = (folder: string, runs: boolean): Examination => ({ schema_version: 1, examination_id: newId(), folder: resolve(folder), project: basename(resolve(folder)), status: "running", started_at: new Date().toISOString(), finished_at: null, runs, parts: [], steps: [], areas: [], problems: [], fixed: [], risks: [], verdict: null, summary: "Looking at the project", saved_ms: 0, limits: [], error: null });
@@ -88,19 +89,50 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
   }
   for (const s of u.services) {
     const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", inside = (f: string) => name === "." || f.startsWith(`${name}/`), area = (status: AreaResult["status"], message: string): AreaResult => ({ area: "tests", status, message });
-    if (s.tests) add({ id: `pytest:${name}`, name: `Python tests of ${name}`, why: "The service has tests", tools: ["pytest"], looks: inside, extra: s.requirements, runs: true, work: async () => {
-      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked };
+    if (s.tests) add({ id: `pytest:${name}`, name: `Python tests of ${name}`, why: "The service has tests", tools: ["pytest"], looks: inside, extra: s.requirements ?? "", runs: true, work: async () => {
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
       const c = await copy(), check = await useToolWith("pytest", { path: name }, c, python.python, say);
       return { problems: (check.problems ?? []), area: area(check.outcome === "failed" ? "problems" : "good", check.summary), message: check.summary };
     } });
-    if (s.kind === "FastAPI") add({ id: `api:${name}`, name: `Strange requests to ${name}`, why: "The service describes its own API, so requests can be invented", tools: ["Schemathesis"], looks: inside, extra: s.requirements, runs: true, work: async () => {
-      if (s.fixed) return { problems: [], area: null, message: "", blocked: `${s.fixed} always connects to one fixed database. The service was not started, because it could change real data` };
-      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked };
+    add({ id: `probe:${name}`, name: `Attacks on ${name === "." ? "the service" : name}, each one proven`, why: "The service takes input from visitors. Mtool proves a weakness with two answers before it reports it", tools: ["Mtool prober"], looks: inside, extra: s.requirements ?? "", runs: true, work: async () => {
+      if (s.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: `${s.fixed} always connects to one fixed database. The service was not started` };
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
+      const c = await copy(), app = await startService(s, join(c, name), python.python).catch((e: Error) => e);
+      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
+      try { const routes = readRoutes(files, name === "." ? "" : `${name}/`); if (!routes.length) return { problems: [], area: { area: "security", status: "good", message: "No routes with visitor input were found" }, message: "No routes found" };
+        const r = await probe(app.url, routes, files, join(c, name), say); return { problems: r.problems.map((x) => ({ ...x, title: `${name === "." ? "" : `${name}: `}${x.title}` })), area: { area: "security", status: r.problems.length ? "problems" : "good", message: `${r.answered} of ${routes.length} routes answered, ${r.problems.length} proven weaknesses` }, message: `${routes.length} routes, ${r.problems.length} proven weaknesses${r.silent.length ? `, ${r.silent.length} did not answer` : ""}` }; } finally { await app.stop(); }
+    } });
+    if (s.kind === "FastAPI") add({ id: `api:${name}`, name: `Strange requests to ${name}`, why: "The service describes its own API, so requests can be invented", tools: ["Schemathesis"], looks: inside, extra: s.requirements ?? "", runs: true, work: async () => {
+      if (s.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: `${s.fixed} always connects to one fixed database. The service was not started, because it could change real data` };
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
       const app = await startService(s, join(await copy(), name), python.python).catch((e: Error) => e);
-      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message };
+      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
       try { const r = await useTool("schemathesis", { schema: `${app.url}/openapi.json`, url: app.url, examples: "15" }, root, say); return { problems: (r.problems ?? []).map((x) => ({ ...x, area: "reliability", title: `${name}: ${x.title}` })), area: { area: "reliability", status: r.outcome === "failed" ? "problems" : "good", message: r.summary }, message: r.summary }; } finally { await app.stop(); }
     } });
   }
+  for (const s of u.services.filter((x) => x.kind !== "FastAPI")) {
+    const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", label = name === "." ? "the service" : name;
+    add({ id: `start:${name}`, name: `Does ${label} start and answer?`, why: `The project has a ${s.kind} service${s.database ? ` with ${s.database}` : ""}`, tools: ["Mtool"], looks: (f) => name === "." || f.startsWith(`${name}/`), extra: s.requirements ?? "", runs: true, work: async () => {
+      if (s.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: `${s.fixed} always connects to one fixed database. The service was not started, because it could change real data` };
+      const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
+      const app = await startService(s, join(await copy(), name), python.python).catch((e: Error) => e);
+      if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
+      try { const r = await fetch(app.url, { signal: AbortSignal.timeout(15_000), redirect: "manual" }), bad = r.status >= 500; return { problems: bad ? [{ area: "reliability", severity: "problem", title: `The first page of ${label} answers with ${r.status}`, why: "A visitor sees an error first.", fix: s.database ? `It was started without your ${s.database}. If the page needs it, show a clear message when the database is away.` : "Read the log of the service for this request.", place: null, evidence: [(await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300)], more_places: [] }] : [], area: { area: "reliability", status: bad ? "problems" : "good", message: `It starts and answers with ${r.status}` }, message: `It starts and answers with ${r.status}` }; } finally { await app.stop(); }
+    } });
+  }
+  for (const s of u.services.filter((x) => !x.requirements)) {
+    const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", file = `${name === "." ? "" : `${name}/`}${s.app.split(":")[0]!.replaceAll(".", "/")}.py`;
+    add({ id: `needs:${name}`, name: "Does the project say what it needs?", why: "A Python service without requirements.txt", tools: ["Mtool"], looks: (f) => f.endsWith(".py"), extra: s.imports.join(), runs: false, work: async () => ({ message: "requirements.txt is missing", area: { area: "delivery", status: "problems", message: "requirements.txt is missing" }, problems: [{ area: "delivery", severity: "problem", title: "Nobody can install this service, because requirements.txt is missing", why: "It works only on a computer where the packages happen to be there.", fix: `Write requirements.txt with these lines, taken from the imports: ${s.imports.join(", ")}`, place: placeAt(files, file, 1), evidence: [`Imported packages: ${s.imports.join(", ")}`], more_places: [] }] }) });
+  }
+  for (const site of u.sites) add({ id: `site:${site.name}`, name: `The pages in ${site.name === "." ? "the project" : site.name} in a real browser`, why: "The project has HTML pages without a build", tools: ["Playwright", "axe"], looks: (f) => /\.(html|css|js)$/.test(f), runs: true, work: async () => {
+    const app = await serveFolder(join(await copy(), site.name));
+    try {
+      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); }), all = check.findings.length;
+      check.findings = check.findings.filter((f) => f.category !== "failed_request");
+      if (check.findings.length < all) limits.push(`${site.name}: ${plural(all - check.findings.length, "failed request")} not counted, because the pages were opened without their server`);
+      return fromArea(interfaceReport(check, "", files, root));
+    } finally { await app.stop(); }
+  } });
   for (const page of u.pages) add({ id: `page:${page.name || "."}`, name: `The page ${page.name || basename(root)} in a real browser`, why: "The project has a page. It is opened with its own packages", tools: ["Playwright", "axe", "React inspector"], looks: (f) => !f.endsWith(".py") && !f.endsWith(".md") && !isTest(f), runs: true, work: async () => {
     if (!existsSync(join(page.folder, "node_modules")) && !existsSync(join(root, "node_modules"))) return { problems: [], area: null, message: "", blocked: 'The packages are not installed. Run "npm install" in the project first' };
     const c = await copy();
@@ -119,7 +151,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       const report = await fromArea(interfaceReport(check, "", files, c));
       const inside = await useTool("react", { url: app.url }, root, say).catch(() => null);
       return { ...report, problems: [...report.problems, ...(inside?.problems ?? [])] };
-    } catch (e) { return { problems: [], area: null, message: "", blocked: (e as Error).message }; } finally { await app?.stop(); await service?.stop(); }
+    } catch (e) { return { problems: [], area: null, message: "", blocked: (e as Error).message, reason: "failed_to_start" }; } finally { await app?.stop(); await service?.stop(); }
   } });
   return plan;
 }
@@ -154,23 +186,24 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     e.parts = u.parts;
     const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
     const plan = makePlan(u, files, root, copy, say, e.limits), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
-    e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", tools: x.tools, found: 0, duration_ms: 0 }));
+    e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));
     // One after the other: a test, a browser and a compiler at once make a laptop unusable and results unreliable.
     for (const [i, step] of plan.entries()) {
       const shown = e.steps[i]!, key = keyOf(step.id, files.filter((f) => step.looks(f.file)), step.extra ?? ""), old = memory.steps[step.id];
-      if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; continue; }
-      if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; e.limits.push(`${step.name}: not run`); continue; }
+      if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; shown.reason = "stopped"; continue; }
+      if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; shown.reason = "needs_permission"; e.limits.push(`${step.name}: not run`); continue; }
       let result: Result;
       if (old && old.key === key && !options.fresh) { Object.assign(shown, { status: "reused", message: old.message, duration_ms: 0 }); e.saved_ms += old.duration_ms; result = old; }
       else {
         shown.status = "running"; say(step.name);
         const started = performance.now();
-        try { result = await step.work(); } catch (error) { result = { problems: [], area: null, message: "", blocked: (error as Error).message }; }
+        try { result = await step.work(); } catch (error) { result = { problems: [], area: null, message: "", blocked: (error as Error).message, reason: "failed" }; }
         shown.duration_ms = Math.round(performance.now() - started);
         shown.status = result.blocked || result.area?.status === "not_checked" ? "blocked" : "done"; shown.message = result.blocked ?? result.message;
         // Something that was missing can be there next time, so only a real result is kept.
         if (shown.status === "done") memory.steps[step.id] = { key, problems: result.problems, area: result.area, message: result.message, tools: step.tools, duration_ms: shown.duration_ms };
       }
+      if (shown.status === "blocked") shown.reason = result.reason ?? "missing_packages";
       if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
       else finished.add(step.id);
       shown.found = result.problems.length;
@@ -185,7 +218,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const groups = new Map<string, { problem: Found; names: string[] }>();
     for (const { problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
     const weight = { returned: 0, new: 1, known: 1 };
-    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page):/.test(f.step)) ? "ran" : "read" }; })
+    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|start|site):/.test(f.step)) ? "ran" : "read" }; })
       .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
     e.problems = all.map((x, i) => ({ ...x, id: `p${i + 1}`, related: [] }));
     for (const a of e.problems) if (a.place) a.related = e.problems.filter((b) => b !== a && b.area !== a.area && b.place?.file === a.place!.file && Math.abs(b.place.line - a.place!.line) <= 5).map((b) => b.id);
@@ -194,7 +227,10 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
 
     const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;
     e.verdict = e.problems.some((x) => x.severity === "problem" && x.proof === "ran") ? "broken" : count("problem") || count("warning") ? "needs_work" : "healthy";
-    e.summary = `${plural(count("problem"), "problem")} and ${plural(count("warning"), "warning")}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} fixed since the last look` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
+    e.summary = `${plural(count("problem"), "problem")}, ${plural(count("warning"), "warning")}${count("note") ? `, ${plural(count("note"), "note")}` : ""}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} fixed since the last look` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
+    const skipped = e.steps.filter((x) => x.status === "blocked" || x.status === "skipped").length;
+    // A short look must not sound like a clean result.
+    if (skipped) { e.summary += `. ${skipped} of ${plural(e.steps.length, "step")} did not run`; if (e.verdict === "healthy") e.verdict = null; }
     e.status = options.signal?.aborted ? "stopped" : "finished";
     e.limits.push("Nothing found means that these steps found nothing. It does not prove that the project has no mistakes");
   } catch (error) { Object.assign(e, { status: "error", summary: "The project could not be examined", error: (error as Error).message }); }

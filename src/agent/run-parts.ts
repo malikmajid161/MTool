@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, mkdtemp, readdir, realpath, rm, stat, symlink } from "node:fs/promises";
+import http from "node:http";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, extname, join, relative } from "node:path";
 import { freePort, kill, launch } from "../environment.ts";
 import { isPrivate } from "../init/detect.ts";
 import { execute } from "../health/tools.ts";
@@ -32,8 +33,10 @@ export async function workingCopy(root: string): Promise<{ root: string; remove:
 /** A few packages are larger than a gigabyte. The agent never downloads them by itself. */
 const HUGE = /^\s*(torch|tensorflow|jax|paddlepaddle|vllm|bitsandbytes|xformers)\b/im;
 export async function pythonFor(service: Service, extra: string[] = []): Promise<{ python: string } | { blocked: string }> {
+  if (service.kind === "Django") return { blocked: "Mtool cannot start Django projects yet" };
   const own = projectPython(service.folder);
-  if (own && (await execute([own, "-c", `import ${service.kind.toLowerCase()}`], service.folder, 60)).code === 0) return { python: own };
+  if (own && (await execute([own, "-c", "import sys, importlib.util as u; sys.exit(any(u.find_spec(m) is None for m in sys.argv[1:]))", ...service.modules], service.folder, 60)).code === 0) return { python: own };
+  if (!service.requirements) return { blocked: `The project does not say which Python packages it needs. Write requirements.txt with: ${service.imports.join(", ")}` };
   if (HUGE.test(service.requirements)) return { blocked: `Its Python packages are not installed, and ${HUGE.exec(service.requirements)![1]} is too large to download without asking. Make a .venv folder with them in ${basename(service.folder)}` };
   const base = findProgram(["python3", "python"]);
   if (!base) return { blocked: "Python is not installed on this computer" };
@@ -70,4 +73,15 @@ export async function startService(service: Service, folder: string, python: str
     if (Date.now() > end) { await stop(); throw new Error("It did not answer within 60 seconds"); }
     await new Promise((r) => setTimeout(r, 200));
   }
+}
+
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2" };
+/** Shows plain HTML files. Works on the copy only. */
+export async function serveFolder(folder: string): Promise<{ url: string; stop: () => Promise<void> }> {
+  const server = http.createServer(async (req, res) => {
+    const path = join(folder, decodeURIComponent(new URL(req.url!, "http://x").pathname)), file = (await stat(path).catch(() => null))?.isDirectory() ? join(path, "index.html") : path, data = file.startsWith(folder) ? await readFile(file).catch(() => null) : null;
+    res.writeHead(data ? 200 : 404, { "Content-Type": data ? TYPES[extname(file).toLowerCase()] ?? "application/octet-stream" : "text/plain" }); res.end(data ?? "Not found");
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, stop: async () => { server.closeAllConnections(); await new Promise<void>((done) => server.close(() => done())); } };
 }

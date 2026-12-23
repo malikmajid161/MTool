@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -79,4 +80,14 @@ test("the API examines any folder, shows its progress and can stop", { timeout: 
     const e = (await (await fetch(`${s.url}/api/examinations/${id}`)).json()) as Examination; assert.equal(e.status, "finished"); assert.ok(e.steps.length > 4);
     assert.equal(((await (await fetch(`${s.url}/api/examinations`)).json()) as unknown[]).length, 1); assert.equal((await post(`examinations/${id}/stop`, {})).status, 409); assert.equal((await fetch(`${s.url}/api/examinations/none`)).status, 404);
   } finally { await s.close(); }
+});
+
+test("a Flask project without requirements.txt is recognised, and every omission is explained", { timeout: 60_000 }, async () => {
+  const w = join(root, "water"); await mkdir(join(w, "web"), { recursive: true });
+  await writeFile(join(w, "app.py"), 'import os\nfrom flask import Flask, jsonify\nimport pymysql\nfrom waitress import serve\nfrom rules import x\n\napp = Flask(__name__)\n'); await writeFile(join(w, "rules.py"), "x = 1\n"); await writeFile(join(w, "web", "index.html"), "<!doctype html><title>Water</title><button></button>");
+  const read = await examine(newExamination(w, false), out, () => {}, { memory: join(root, "m3.json") });
+  assert.deepEqual(read.parts.map((p) => [p.folder, p.kind, p.what, p.missing]), [[".", "service", "Flask service, MySQL", ["requirements.txt"]], ["web", "page", "plain HTML pages", []]]);
+  assert.match(read.problems[0]!.fix, /flask, pymysql, waitress$/); assert.equal(step(read, "site:web").reason, "needs_permission"); assert.match(read.summary, /did not run/); assert.notEqual(read.verdict, "healthy");
+  const ran = await examine(newExamination(w, true), out, () => {}, { memory: join(root, "m3.json") });
+  assert.equal(step(ran, "start:.").reason, "missing_packages"); assert.match(step(ran, "start:.").message, /does not say which Python packages/); assert.equal(step(ran, "site:web").status, "done"); assert.ok(ran.problems.some((p) => p.area === "interface" && p.place?.file === "web/index.html"));
 });

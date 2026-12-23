@@ -12,6 +12,11 @@ Everything you need is in this repository. Do not ask the user to relay anything
 The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
 
 ## Now
+- Next: a fast static security pass (Bandit/Semgrep-style) so code outside HTTP routes is covered
+
+## Done recently
+- Project agent: prover (SQLi, XSS, path traversal, crashes, each proven on a running copy with a repro); R006 answered
+
 - Project agent is ready for its screen (`contracts/examination.ts`)
 - Next for Codex's requests: start without the demo shop when no project is chosen
 

@@ -2,6 +2,8 @@ import type { AreaResult, HealthProblem, HealthSeverity } from "./health.ts";
 
 /** One look at a whole project of any kind. It chooses its own steps, connects their results and remembers them. */
 export type StepStatus = "waiting" | "running" | "done" | "reused" | "blocked" | "skipped";
+/** needs_permission: allow_runs is off. missing_packages: something has to be installed. unsafe: it could reach real data. unsupported: Mtool has no step for this kind yet. */
+export type StepReason = "needs_permission" | "missing_packages" | "unsafe" | "failed_to_start" | "unsupported" | "stopped" | "failed";
 export interface ExaminationStep {
   id: string;
   name: string;
@@ -10,6 +12,8 @@ export interface ExaminationStep {
   /** reused: nothing that this step looks at has changed, so the last result counts. blocked: something is missing, see message. */
   status: StepStatus;
   message: string;
+  /** Set when the step is blocked or skipped. */
+  reason: StepReason | null;
   /** The tools of the toolbox that did the work. */
   tools: string[];
   found: number;
@@ -29,7 +33,7 @@ export interface FixedProblem { title: string; file: string | null; severity: He
 
 /** A file where several signs meet. No single tool sees this. */
 export interface RiskFile { file: string; problems: number; areas: string[]; changes: number | null; tested: boolean; reason: string }
-export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string }
+export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
 export interface Examination {
   schema_version: 1;
