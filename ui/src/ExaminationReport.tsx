@@ -1,3 +1,4 @@
+import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
@@ -413,6 +414,7 @@ export function ExaminationReport({
           )}
         </div>
       )}
+      {!running && <SecuritySummary problems={data.problems} />}
       {!data.parts.length && !running && (
         <p>
           No application components identified. Runtime coverage may be limited.
@@ -493,3 +495,4 @@ export function ExaminationReport({
     </section>
   );
 }
+
