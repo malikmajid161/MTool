@@ -1,3 +1,4 @@
+import { Companion } from './Companion';
 import { FolderReview } from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -212,6 +213,11 @@ export function ProjectSetup({
                 {list ? 'Close browser' : 'Browse'}
               </button>
             </form>
+            {onFolder &&
+              !initialFolder &&
+              path.trim() &&
+              !broadFolder(path.trim()) &&
+              !guard && <Companion key={path.trim()} folder={path.trim()} />}
             {recent.length > 0 && (
               <details>
                 <summary>Recent projects</summary>

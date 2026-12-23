@@ -1,3 +1,4 @@
+import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
 import { FolderFixes } from './FolderFixes';
 import { useEffect, useState, useRef } from 'react';
@@ -442,6 +443,7 @@ export function ExaminationReport({
       )}
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
+        {(!running || data.survey) && <a href="#companion">Companion</a>}
         <a href="#steps">Analysis steps</a>
         {data.risks.length > 0 && <a href="#risks">Risk files</a>}
         <a href="#limits">Coverage</a>
@@ -510,7 +512,24 @@ export function ExaminationReport({
                 download="project-report.json"
                 href={
                   'data:application/json;charset=utf-8,' +
-                  encodeURIComponent(JSON.stringify(data, null, 2))
+                  encodeURIComponent(
+                    JSON.stringify(
+                      data,
+                      (key, value) =>
+                        key === 'git' && value
+                          ? {
+                              ...value,
+                              remote: null,
+                              host: null,
+                              last_commit:
+                                value.last_commit?.match?.(
+                                  /^[a-f\d]{7,40}\b/i,
+                                )?.[0] ?? null,
+                            }
+                          : value,
+                      2,
+                    ),
+                  )
                 }
               >
                 Export JSON
@@ -553,6 +572,9 @@ export function ExaminationReport({
             </p>
           ))}
         </>
+      )}
+      {(!running || data.survey) && (
+        <Companion key={id} folder={data.folder} survey={data.survey} />
       )}
       <h2 id="steps">Analysis steps</h2>
       {data.saved_ms > 0 && (
