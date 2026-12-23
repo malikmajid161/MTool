@@ -22,7 +22,8 @@
     "team": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts team",
     "fix": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts fix",
     "undo": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts undo",
-    "init": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts init"
+    "init": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts init",
+    "selftest": "node --disable-warning=ExperimentalWarning src/selftest.ts"
   },
   "dependencies": {
     "axe-core": "4.14.1",

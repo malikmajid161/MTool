@@ -8,7 +8,7 @@ export type SiteSeverity = "problem" | "warning" | "note";
 
 export interface SiteStep {
   action: "goto" | "fill" | "click" | "expect_text";
-  /** goto: path or address on the same site. fill: field label. click: button or link name. expect_text: text that must appear. */
+  /** goto: path or address on the same site. fill: field label. A list takes the text of its option. click: name of a button, link, checkbox or radio button. expect_text: text that must appear. After a click it must be new on the page. */
   target: string;
   /** fill only. */
   value?: string;

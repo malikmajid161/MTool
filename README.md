@@ -30,6 +30,7 @@ Yeh ek command packages install karti hai, interface banati hai, Mtool chalati h
 | `npm run recipe -- save <investigation> "Naam"` | Bug ko hamesha ke test mein badalta hai |
 | `npm run recipe -- run fixed` | Saare saved tests chalata hai |
 | `npm run serve` | UI ke liye local API, `http://127.0.0.1:4317` |
+| `npm run selftest` | Mtool apna hi UI khud istemal karke test karta hai |
 | `npm test` | Unit aur server tests |
 | `npm run typecheck` | TypeScript check |
 

@@ -49,10 +49,12 @@ test("a full check finds each planted problem and stays polite", async () => {
   const r = request({ flows: [
     { name: "Sign in", steps: [{ action: "goto", target: "/login" }, { action: "fill", target: "Password", value: "hunter2", secret: true }, { action: "click", target: "Sign in" }, { action: "expect_text", target: "Welcome back" }] },
     { name: "Fails", steps: [{ action: "goto", target: "/login" }, { action: "expect_text", target: "Never shown" }, { action: "click", target: "Sign in" }] },
+    { name: "Old text", steps: [{ action: "goto", target: "/login" }, { action: "click", target: "Sign in" }, { action: "expect_text", target: "Password" }] },
   ] });
   const events: SiteEvent[] = [];
   const c = await runSiteCheck(newSiteCheck(r), r, output, (e) => events.push(e), { stepTimeoutMs: 1500 });
   assert.equal(c.status, "finished", c.error ?? "");
+  assert.match(c.flows[2]!.steps[2]!.message, /already on the page/, "an old text proves nothing");
   assert.equal(c.pages.length, 5);
   const broken = finding(c, "broken_link", /\/broken/);
   assert.equal(broken?.severity, "problem");
