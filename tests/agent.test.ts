@@ -89,7 +89,11 @@ test("a Flask project without requirements.txt is recognised, and every omission
   assert.deepEqual(read.parts.map((p) => [p.folder, p.kind, p.what, p.missing]), [[".", "service", "Flask service, MySQL", ["requirements.txt"]], ["web", "page", "plain HTML pages", []]]);
   assert.match(read.problems[0]!.fix, /flask, pymysql, waitress$/); assert.equal(step(read, "site:web").reason, "needs_permission"); assert.match(read.summary, /did not run/); assert.notEqual(read.verdict, "healthy");
   const ran = await examine(newExamination(w, true), out, () => {}, { memory: join(root, "m3.json") });
-  assert.equal(step(ran, "start:.").reason, "missing_packages"); assert.match(step(ran, "start:.").message, /does not say which Python packages/); assert.equal(step(ran, "site:web").status, "done"); assert.ok(ran.problems.some((p) => p.area === "interface" && p.place?.file === "web/index.html"));
+  assert.equal(step(ran, "start:.").reason, "missing_packages"); assert.match(step(ran, "start:.").message, /has no requirements\.txt/); assert.match(step(ran, "start:.").message, /flask, pymysql, waitress/); assert.equal(step(ran, "site:web").status, "done"); assert.ok(ran.problems.some((p) => p.area === "interface" && p.place?.file === "web/index.html"));
+  // R008-1: when the project ships its own installer, the message names it instead of implying nothing can be done.
+  await writeFile(join(w, "run_windows.bat"), "python -m venv .venv\n.venv\\Scripts\\pip install flask pymysql waitress\n");
+  const ran2 = await examine(newExamination(w, true), out, () => {}, { memory: join(root, "m3b.json") });
+  assert.match(step(ran2, "start:.").message, /run_windows\.bat/, "the message points to the project's own installer");
 });
 
 test("a proven fix is applied safely to the folder and retested, and undo restores it", { timeout: 90_000 }, async () => {
@@ -186,22 +190,34 @@ test("the project's own tests in any language: run when the toolchain is present
 });
 
 test("a failing project check is caught at runtime and proven; a passing one is not a problem", async () => {
-  // Make is present here, so this exercises the real run path, not just the blocked path.
+  const { findProgram } = await import("../src/toolbox/install.ts");
+  const hasMake = !!findProgram(["make"]);
   const bad = await mkdtemp(join(tmpdir(), "mtool-make-bad-"));
   await writeFile(join(bad, "main.c"), "int main(){return 0;}\n");
   await writeFile(join(bad, "Makefile"), "test:\n\texit 1\n");
   const e1 = await examine(newExamination(bad, true), join(bad, "out"), () => {}, { memory: join(bad, "m.json") });
   const s1 = e1.steps.find((s) => s.id === "check:make-test");
-  assert.ok(s1 && s1.status === "done", `make step ran: ${s1?.status}`);
-  assert.ok(e1.problems.some((p) => /Make tests fail/.test(p.title) && p.proof === "ran"), "a failing check is a proven runtime problem");
+  assert.ok(s1, "a make check step was planned");
+  if (hasMake) {
+    // Make is installed here, so this exercises the real run path.
+    assert.equal(s1!.status, "done", `make step ran: ${s1!.status}`);
+    assert.ok(e1.problems.some((p) => /Make tests fail/.test(p.title) && p.proof === "ran"), "a failing check is a proven runtime problem");
+  } else {
+    // No make (e.g. Windows CI): the step must block honestly, never a guessed pass.
+    assert.equal(s1!.status, "blocked", `make step blocked without make: ${s1!.status}`);
+    assert.equal(s1!.reason, "missing_packages", "blocked because make is not installed");
+    assert.ok(!e1.problems.some((p) => /Make tests fail/.test(p.title)), "no runtime verdict when make is absent");
+  }
   await rm(bad, { recursive: true, force: true });
 
-  const good = await mkdtemp(join(tmpdir(), "mtool-make-good-"));
-  await writeFile(join(good, "main.c"), "int main(){return 0;}\n");
-  await writeFile(join(good, "Makefile"), "test:\n\ttrue\n");
-  const e2 = await examine(newExamination(good, true), join(good, "out"), () => {}, { memory: join(good, "m.json") });
-  assert.ok(!e2.problems.some((p) => /Make tests fail/.test(p.title)), "a passing check reports no failure");
-  await rm(good, { recursive: true, force: true });
+  if (hasMake) {
+    const good = await mkdtemp(join(tmpdir(), "mtool-make-good-"));
+    await writeFile(join(good, "main.c"), "int main(){return 0;}\n");
+    await writeFile(join(good, "Makefile"), "test:\n\ttrue\n");
+    const e2 = await examine(newExamination(good, true), join(good, "out"), () => {}, { memory: join(good, "m.json") });
+    assert.ok(!e2.problems.some((p) => /Make tests fail/.test(p.title)), "a passing check reports no failure");
+    await rm(good, { recursive: true, force: true });
+  }
 });
 
 test("the companion names real frameworks and libraries from each language's manifest", async () => {
@@ -217,4 +233,18 @@ test("the companion names real frameworks and libraries from each language's man
   const names = (await survey(dir)).frameworks.map((f) => f.name);
   for (const want of ["Gin", "Axum", "SQLx", "Laravel", "Ruby on Rails", "ASP.NET Core", "Spring Boot"]) assert.ok(names.includes(want), `expected ${want} in ${names.join(",")}`);
   await rm(dir, { recursive: true, force: true });
+});
+
+test("a folder of several projects suppresses misleading root-level README/changelog/CI findings and names the projects", async () => {
+  const col = await mkdtemp(join(tmpdir(), "mtool-coll-"));
+  const w = async (p: string, t: string) => { await mkdir(join(col, p, ".."), { recursive: true }); await writeFile(join(col, p), t); };
+  // Two independent projects under one folder; the folder itself has no manifest.
+  await w("alpha/package.json", JSON.stringify({ name: "alpha", type: "module" }));
+  await w("alpha/index.js", "console.log(1)\n");
+  await w("beta/go.mod", "module beta\ngo 1.22\n");
+  await w("beta/main.go", "package main\nfunc main(){}\n");
+  const e = await examine(newExamination(col, false), join(col, "out"), () => {}, { memory: join(col, "m.json") });
+  assert.ok(!e.problems.some((p) => /no README|no list of changes|No tests run when code is pushed/.test(p.title)), `root delivery findings suppressed: ${e.problems.map((p) => p.title).join("|")}`);
+  assert.ok(e.limits.some((l) => /holds 2 separate projects/.test(l) && /alpha/.test(l) && /beta/.test(l)), `names the projects: ${e.limits.join(" / ")}`);
+  await rm(col, { recursive: true, force: true });
 });
