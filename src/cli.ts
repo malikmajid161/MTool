@@ -139,6 +139,22 @@ function printSurvey(s: import("../contracts/examination.ts").Survey): void {
   console.log("");
 }
 
+/** Finds the commit where the project's own check started failing. */
+async function bisectCmd(options: string[]): Promise<number> {
+  const folder = options.find((o) => !o.startsWith("--"));
+  const root = realFolder(resolve(process.env.INIT_CWD ?? process.cwd(), folder ?? "."));
+  const max = Number(options.find((o) => o.startsWith("--max="))?.slice(6)) || 12;
+  const { bestCheck } = await import("./agent/check-command.ts");
+  const check = bestCheck(root);
+  if (!check) { console.error("This project ships no test/build command to trace."); return 2; }
+  console.error(`Tracing with: ${check.command.join(" ")}\n`);
+  const { findBreakingCommit } = await import("./agent/bisect.ts");
+  const { result, note } = await findBreakingCommit(root, check.command, check.cwd, max, (s) => console.error(`  ${s}`));
+  console.log(`\n${note}`);
+  if (result) console.log(`\nThe check started failing at ${result.commit} — ${result.summary}\n  by ${result.author} on ${result.date}${result.last_good ? `\n  last passed at ${result.last_good}` : ""}\n  (looked at ${result.looked} commits)`);
+  return 0;
+}
+
 /** Reads what a project is made of, without running it. */
 async function surveyCmd(options: string[]): Promise<number> {
   const folder = options.find((o) => !o.startsWith("--"));
@@ -244,6 +260,7 @@ try {
   else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
   else if (command === "examine") process.exitCode = await look(process.argv.slice(3));
   else if (command === "survey") process.exitCode = await surveyCmd(process.argv.slice(3));
+  else if (command === "bisect") process.exitCode = await bisectCmd(process.argv.slice(3));
   else if (command === "health") process.exitCode = await health(process.argv.slice(3));
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
@@ -257,7 +274,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | bisect [<folder>] [--max=12] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

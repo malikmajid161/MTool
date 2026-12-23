@@ -38,6 +38,20 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         const { survey } = await import("./survey.ts");
         json(res, 200, await survey(path));
       },
+      // Trace a check failure back to the commit where it started failing (opt-in; it runs the check across recent commits).
+      "POST bisect": async (req, res) => {
+        const { folder, max_commits } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { bestCheck } = await import("./check-command.ts");
+        const check = bestCheck(path);
+        if (!check) throw new RequestError(400, "no_check", "This project ships no test or build command to trace");
+        jobs.assertFree();
+        const { findBreakingCommit } = await import("./bisect.ts");
+        const max = typeof max_commits === "number" && max_commits > 0 && max_commits <= 40 ? max_commits : 12;
+        const out = await jobs.run("bisect" as never, path, () => findBreakingCommit(path, check.command, check.cwd, max));
+        json(res, 200, { check: check.command, ...out });
+      },
       // Live watch: open a running local page and stream what happens (console errors, failed requests...) as Server-Sent Events.
       "GET observe": async (req, res) => {
         const url = new URL(req.url ?? "", "http://x").searchParams.get("url") ?? "";
