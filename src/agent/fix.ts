@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Examination } from "../../contracts/examination.ts";
 import { applyChange } from "../investigate/code.ts";
@@ -109,15 +109,18 @@ export async function applyRepair(e: Examination, problemId: string, planId: str
   if (!repair) throw new RequestError(404, "no_fix", "No proven fix for that problem");
   if (planId !== repair.plan_id) throw new RequestError(400, "not_approved", "The approval does not match this plan");
   const problem = e.problems.find((p) => p.id === problemId);
+  const creating = repair.before === "" && repair.sha_before === sha("");
   const now = await readFile(join(root, repair.file), "utf8").catch(() => null);
-  if (now === null || sha(now) !== repair.sha_before) throw new RequestError(409, "file_changed", `${repair.file} changed since the fix was prepared. Examine the folder again.`);
+  if (creating) { if (now !== null) throw new RequestError(409, "file_exists", `${repair.file} now exists. Examine the folder again.`); }
+  else if (now === null || sha(now) !== repair.sha_before) throw new RequestError(409, "file_changed", `${repair.file} changed since the fix was prepared. Examine the folder again.`);
   await mkdir(join(output, e.examination_id), { recursive: true });
-  await writeFile(join(output, e.examination_id, `repair-${problemId}.original`), now);
+  if (!creating) await writeFile(join(output, e.examination_id, `repair-${problemId}.original`), now!);
+  if (creating) await mkdir(join(root, repair.file, ".."), { recursive: true });
   await writeFile(join(root, repair.file), repair.changed);
   const after = await runOneStep(root, repair.step_id, true);
   const finished_at = new Date().toISOString();
-  if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) return { status: "applied", file: repair.file, message: `The fix is in ${repair.file}. The step ran again and the problem is gone.`, finished_at };
+  if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) return { status: "applied", file: repair.file, message: `${creating ? `Created ${repair.file}` : `The fix is in ${repair.file}`}. The step ran again and the problem is gone.`, finished_at };
   const back = await readFile(join(root, repair.file), "utf8").catch(() => null);
-  if (back === repair.changed) { await writeFile(join(root, repair.file), now); return { status: "rolled_back", file: repair.file, message: after.blocked ? `The step could not run, so the original ${repair.file} is back: ${after.blocked}` : `The problem was still there, so the original ${repair.file} is back.`, finished_at }; }
+  if (back === repair.changed) { if (creating) await rm(join(root, repair.file), { force: true }); else await writeFile(join(root, repair.file), now!); return { status: "rolled_back", file: repair.file, message: after.blocked ? `The step could not run, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}: ${after.blocked}` : `The problem was still there, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}.`, finished_at }; }
   return { status: "failed", file: repair.file, message: `${repair.file} was edited by something else, so Mtool left it alone.`, finished_at };
 }

@@ -7,6 +7,7 @@
  */
 import { openBrowser } from "../capture.ts";
 import { isLocalHost } from "../site/visit.ts";
+import { redact } from "./redact.ts";
 
 export interface WatchEvent {
   at: string;
@@ -27,7 +28,8 @@ export async function watchPage(url: string, onEvent: (e: WatchEvent) => void, s
   try { host = new URL(url).hostname; } catch { throw new Error("That is not a valid URL"); }
   if (!isLocalHost(host)) throw new Error("Live watch only opens a local address (localhost or a dev server), so it cannot reach another person's site");
   const counts = { consoleErrors: 0, scriptErrors: 0, failedRequests: 0, badResponses: 0 };
-  const emit = (kind: WatchEvent["kind"], message: string, where?: string) => onEvent({ at: new Date().toISOString(), kind, message, ...(where ? { where } : {}) });
+  // Redact secrets and URL passwords before anything is streamed — a page's console or a request URL can carry them.
+  const emit = (kind: WatchEvent["kind"], message: string, where?: string) => onEvent({ at: new Date().toISOString(), kind, message: redact(message), ...(where ? { where: redact(where) } : {}) });
   const browser = await openBrowser();
   const onAbort = () => browser.close().catch(() => {});
   signal.addEventListener("abort", onAbort, { once: true });

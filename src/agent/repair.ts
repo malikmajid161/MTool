@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Examination, ExaminedProblem } from "../../contracts/examination.ts";
 import { askJson, type Budget } from "../team/client.ts";
 import { applyChange, lineDiff } from "../investigate/code.ts";
@@ -68,6 +69,42 @@ export async function generateRepairs(e: Examination, output: string, budget: Bu
     } finally { await copy.remove(); }
   }
 }
+/**
+ * Deterministic create-only repairs — no model, no key. For a missing README, changelog or CI workflow,
+ * Mtool writes a sensible starter file, proves in a copy that the finding goes away, and attaches it as a
+ * repair the user approves. These are the user's own examples: the tool does the work, the user just reviews.
+ */
+const STARTERS: { title: string; file: string; needs?: (root: string) => boolean; content: (name: string) => string }[] = [
+  { title: "The project has no README", file: "README.md", content: (name) => `# ${name}\n\nWhat this project does, who it is for, and what it does not do.\n\n## Getting started\n\n\`\`\`\n# install and run\n\`\`\`\n\n## Development\n\nHow to run the tests and build.\n` },
+  { title: "There is no list of changes", file: "CHANGELOG.md", content: () => `# Changelog\n\nAll notable changes to this project are recorded here. The format follows Keep a Changelog.\n\n## [Unreleased]\n\n### Added\n- First entry.\n` },
+  // CI is created only for a known stack — never guess a build command for an unknown one.
+  { title: "No tests run when code is pushed", file: ".github/workflows/ci.yml", needs: (root) => existsSync(join(root, "package.json")), content: () => `name: CI\non:\n  push:\n  pull_request:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n      - run: npm ci\n      - run: npm test --if-present\n      - run: npm run build --if-present\n` },
+];
+
+export async function deterministicRepairs(e: Examination, output: string): Promise<void> {
+  const root = realFolder(e.folder), name = basename(root);
+  for (const problem of e.problems) {
+    const starter = STARTERS.find((s) => s.title === problem.title && problem.repair === undefined);
+    if (!starter || (starter.needs && !starter.needs(root)) || existsSync(join(root, starter.file))) continue;
+    const stepId = e.steps.find((s) => s.id === "delivery" && s.status !== "skipped" && s.status !== "blocked")?.id;
+    if (!stepId) continue;
+    const content = starter.content(name);
+    const copy = await workingCopy(root);
+    try {
+      const target = join(copy.root, starter.file);
+      await mkdir(join(target, ".."), { recursive: true });
+      await writeFile(target, content);
+      const after = await runOneStep(copy.root, stepId, false, copy.root);
+      if (after.blocked || after.problems.some((p) => p.title === problem.title)) continue; // only attach if it really removes the finding
+      const plan_id = sha(`create|${starter.file}|${content}`);
+      const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id: stepId, file: starter.file, before: "", after: content, changed: content, sha_before: sha("") };
+      await mkdir(join(output, e.examination_id), { recursive: true });
+      await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
+      problem.repair = { verified: true, plan_id, diff: `+ create ${starter.file} (${content.split("\n").length} lines)`, retest: `Mtool will create ${starter.file}, run the delivery check again and confirm the problem is gone.` };
+    } finally { await copy.remove(); }
+  }
+}
+
 /** A problem belongs to the step whose id prefix matches how it was found. */
 function problemBelongs(problem: ExaminedProblem, stepId: string): boolean {
   if (problem.area === "tests") return stepId === "tests" || stepId.startsWith("pytest:");

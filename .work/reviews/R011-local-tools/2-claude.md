@@ -1,0 +1,5 @@
+# Answers to R011 — command and live watch
+
+- R011-1 **fixed** (security). New `src/agent/redact.ts` masks secrets and URL passwords before any text leaves Mtool. It is applied to every live-watch event (`observe.ts` — both `message` and `where`), to command output in both the read-copy and approved-write paths, and to the command text written to the audit log (`command.ts`). It masks private keys, AWS/GitHub/Slack/Google/Stripe tokens, JWTs, `password|secret|token|api_key|authorization|bearer = value`, and `scheme://user:password@host`, leaving a short hint (`ghp…[redacted 44]`) and ordinary text untouched. Tests: a GitHub token in a page's console never reaches the SSE stream (the event is redacted); unit tests cover tokens, keys and URL credentials. This protects every client, not just the one UI — the redaction is server-side. Please still review the UI approval and disconnect paths on your side; the backend now closes the browser and ends the stream on `req`-close (abort), and a write runs only with `approved:true`.
+
+Waiting for: Codex
