@@ -82,13 +82,18 @@ it('keeps running checks visible beyond the first three and filters by status', 
   expect(screen.queryByText('https://shop.test/0')).toBeNull();
   expect(screen.getByText('https://shop.test/3')).toBeVisible();
 });
-it('explains the two entry points and shows the demo evidence before approval', async () => {
+it('explains the two entry points and shows the latest completed website check', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([]));
   render(<Home />);
   expect(screen.getByRole('link', { name: 'Recent activity' })).toHaveAttribute('href', '#activity');
   expect(screen.getByRole('heading', { name: 'What can you check?' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Database.*950/ }));
-  expect(screen.getByText(/The database saved 950/)).toBeVisible();
+  expect(screen.queryByText(/Demo shop/)).toBeNull();
   expect(screen.getByText(/only after you approve/i)).toBeVisible();
   await screen.findByText(/Your first website report/);
+});
+it('links the homepage summary to the saved report with its real counts',async()=>{
+ vi.spyOn(globalThis,'fetch').mockResolvedValue(Response.json([{site_check_id:'r2',url:'https://example.test',status:'finished',started_at:'2026-12-21T12:00:00Z',summary:'Inspected the shop',counts:{pages:12,problems:3,warnings:4,notes:0}}]));
+ render(<Home/>);
+ expect(await screen.findByRole('link',{name:'Open full report →'})).toHaveAttribute('href','?site=r2');
+ expect(screen.getByText('12')).toBeVisible();
 });

@@ -52,7 +52,7 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    heading.current?.closest('.result')?.scrollIntoView?.({ block: 'nearest' });
+    if (window.scrollY > 0) heading.current?.closest('.result')?.scrollIntoView?.({ block: 'start' });
   }, [check.check_id]);
   if (check.status === 'error') return <section className="result error-result"><p className="eyebrow">Check error</p><h1 ref={heading} tabIndex={-1}>{check.summary}</h1><p role="alert">{check.error}</p><p>Review the error, then run the check again.</p></section>;
 
@@ -79,13 +79,25 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
         <div><h2>Browser result</h2><p>{display(changed.browser.outcome)}</p></div>
       </div>}
       <p className="rule"><span>Expected behavior</span> {violation?.statement ?? check.rule.statement}</p>
-      {changed && <div className="trace-path" role="group" aria-label="Changed input path">
-        {(['browser','api','database'] as const).map(stage=><button key={stage} data-observed={violation?.observed_at===stage} onClick={e=>{setSelectedRun(changed.run_id);onEvidence(changed,stage,e.currentTarget)}}>
-          <b>{stageNames[stage]}</b>
-          <span>{stage==='browser'?display(changed.browser.outcome):display(changed[stage].fields[stage==='api'?check.rule.left.field:check.rule.right.field])}</span>
-          {violation?.observed_at===stage&&<small>First seen here</small>}
-        </button>)}
-      </div>}
+      {changed && <>
+        <h2 className="health-heading">Health review</h2>
+        <p className="muted">Changed input · {changed.label}. Select a stage for the captured evidence.</p>
+        <div className="trace-path" role="group" aria-label="Changed input path">
+          {(['browser','api','database'] as const).map(stage=>{
+            const rules=changed.stage_results.filter(result=>check.stage_rules.some(rule=>rule.id===result.rule_id&&rule.right.source===stage));
+            return <button key={stage} data-observed={violation?.observed_at===stage} onClick={e=>{setSelectedRun(changed.run_id);onEvidence(changed,stage,e.currentTarget)}}>
+              <b>{stageNames[stage]}{stage==='browser'?' · UI':''}</b>
+              {stage==='api'&&changed.api.captured&&<span>{changed.api.method} {changed.api.path} · HTTP {display(changed.api.status)}</span>}
+              {stage==='browser'&&<span>{display(changed.browser.outcome)}</span>}
+              {rules.map(result=><span key={result.rule_id}>{result.right_label} <strong>{display(result.right)}</strong>
+                <small className={result.outcome}>{{held:'Rule held',violated:'Rule broken',not_evaluated:'Not evaluated'}[result.outcome]}</small>
+              </span>)}
+              {!rules.length&&<span>No stage rule recorded</span>}
+              {violation?.observed_at===stage&&<small>First seen here</small>}
+            </button>
+          })}
+        </div>
+      </>}
       {violation && <div className="compared-values" data-testid="compared-values">
         <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
         <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
@@ -114,7 +126,7 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
 function StageCell({ check, run, stage, onEvidence, expanded }: { expanded: boolean; check: Check; run: Run; stage: StageId; onEvidence: OpenEvidence }) {
   const primary = stage === 'browser' ? run.browser.outcome : run[stage].fields[stage === 'api' ? check.rule.left.field : check.rule.right.field];
   const fields = check.comparison.filter(field => field.stage === stage && field.field !== 'outcome' && (expanded || (field.differs_in_failing_case && field.kind !== 'identity' && !field.varies_between_working_runs && field.field !== (stage === 'api' ? check.rule.left.field : stage === 'database' ? check.rule.right.field : null))));
-  return <button className={`stage-cell ${stage}`} aria-label={`Open evidence: ${run.run_id}, ${stageNames[stage]}`} onClick={event => onEvidence(run, stage, event.currentTarget)}>
+  return <button className={`stage-cell ${stage}`} onClick={event => onEvidence(run, stage, event.currentTarget)}>
     <span className="mobile-stage">{stageNames[stage]}</span>
     <span className={`stage-primary ${stage === 'browser' ? '' : 'mono'}`}>{display(primary)}</span>
     {check.violation?.run_id === run.run_id && check.violation.observed_at === stage && <span className="first-broken">First broken stage · first seen at {stageNames[stage]}</span>}
@@ -124,7 +136,7 @@ function StageCell({ check, run, stage, onEvidence, expanded }: { expanded: bool
       <dd>{display(field.values[run.run_id])}</dd>
     </div>)}</dl>
     {!run[stage].captured && <span className="muted">Evidence not captured</span>}
-    <span className="evidence-link">Open evidence <span aria-hidden="true">↗</span></span>
+    <span className="evidence-link">Open evidence<span className="sr-only">: {run.run_id}, {stageNames[stage]}</span> <span aria-hidden="true">↗</span></span>
   </button>;
 }
 

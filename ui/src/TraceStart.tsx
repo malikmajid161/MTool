@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RepositorySetup } from './RepositorySetup';
 import type { Project } from '../../contracts/evidence';
 import './trace-start.css';
 
@@ -74,6 +75,7 @@ export function TraceStart({
   onPreview: (active: boolean) => void;
 }) {
   const [folder, setFolder] = useState<ReturnType<typeof readPaths>>();
+  const [github, setGithub] = useState(false);
   return (
     <div className="trace-start">
       <section>
@@ -101,47 +103,78 @@ export function TraceStart({
       </section>
       <section>
         <h2>Project files</h2>
-        <p>
-          Preview a folder on this device. Only file names are used. The server runs the project configured in
-          its own <code>mtool.manifest.json</code>.
-        </p>
-        <input
-          id="project-directory"
-          className="sr-only"
-          type="file"
-          multiple
-          {...{ webkitdirectory: '' }}
-          onChange={(e) => {
-            const files = e.currentTarget.files;
-            if (files?.length) {
-              setFolder(readPaths(files));
+        <div className="project-source" role="group" aria-label="Project source">
+          <button
+            aria-pressed={!github}
+            onClick={() => {
+              setGithub(false);
+              onPreview(!!folder);
+            }}
+          >
+            Local folder
+          </button>
+          <button
+            aria-pressed={github}
+            onClick={() => {
+              setGithub(true);
               onPreview(true);
-            }
-            e.currentTarget.value = '';
-          }}
-        />
-        <label htmlFor="project-directory">Choose project folder</label>
-        {folder && (
+            }}
+          >
+            GitHub
+          </button>
+        </div>
+        {github ? (
+          <RepositorySetup />
+        ) : (
           <>
-            <h3>{folder.root}</h3>
-            <p role="status">
-              {folder.tree.has('mtool.manifest.json')
-                ? 'Manifest found.'
-                : 'No mtool.manifest.json at the folder root.'}{' '}
-              Preview only. Close to run {project.name}.
+            <p>
+              Preview a folder on this device. Only file names are used. The server runs the project
+              configured in its own <code>mtool.manifest.json</code>.
             </p>
-            <div className="folder-tree">
-              {folder.tree.size ? <Branch tree={folder.tree} /> : <p>No visible files.</p>}
-            </div>
-            <small>Hidden files, dependencies and build output are excluded.</small>
-            <button
-              onClick={() => {
-                setFolder(undefined);
-                onPreview(false);
+            <input
+              id="project-directory"
+              className="sr-only"
+              type="file"
+              multiple
+              {...{ webkitdirectory: '' }}
+              onChange={(e) => {
+                const files = e.currentTarget.files;
+                if (files?.length) {
+                  setFolder(readPaths(files));
+                  onPreview(true);
+                }
+                e.currentTarget.value = '';
               }}
-            >
-              Close preview
-            </button>
+            />
+            <label htmlFor="project-directory">Choose project folder</label>
+            {folder && (
+              <>
+                <h3>{folder.root}</h3>
+                <p role="status">
+                  {folder.tree.has('mtool.manifest.json')
+                    ? 'Manifest found.'
+                    : 'No mtool.manifest.json at the folder root.'}{' '}
+                  Preview only. Close to run {project.name}.
+                </p>
+                <div className="folder-tree">
+                  {folder.tree.size ? <Branch tree={folder.tree} /> : <p>No visible files.</p>}
+                </div>
+                <small>Hidden files, dependencies and build output are excluded.</small>
+                <p>
+                  From Mtool, run <code>npm run init -- "&lt;folder&gt;"</code> if the folder needs a
+                  manifest. Only initialize trusted projects. Restart with{' '}
+                  <code>npm start -- --project "&lt;folder&gt;"</code>.
+                </p>
+                <button
+                  onClick={() => {
+                    setFolder(undefined);
+                    onPreview(false);
+                  }}
+                >
+                  Close preview
+                </button>
+              </>
+            )}
           </>
         )}
       </section>

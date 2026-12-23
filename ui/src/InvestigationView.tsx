@@ -129,6 +129,129 @@ export function InvestigationList() {
     </Frame>
   );
 }
+function Findings({ data: d }: { data: Investigation }) {
+  return (
+    <section className="pane findings" aria-label="Investigation findings">
+      <h2>Investigation findings</h2>
+      <div className="finding-grid">
+        <div>
+          <h3>Source location</h3>
+          {!d.code.length && <p>No source location recorded.</p>}
+          {d.code.map((c) => (
+            <div key={c.id}>
+              <a href={view(c.id)}>
+                {c.file}:{c.start_line}
+                {c.end_line !== c.start_line && '–' + c.end_line}
+              </a>
+              <p>
+                {c.match === 'statement'
+                  ? 'Recorded SQL matches this statement.'
+                  : 'Name match only. Inspect this reference before proposing a change.'}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div>
+          <h3>Database writes</h3>
+          {!d.writes.length && <p>No database write recorded.</p>}
+          {d.writes.map((w) => (
+            <div key={w.id}>
+              <a href={view(w.id)}>
+                {w.operation} {w.table}
+              </a>
+              {w.wrote_wrong_value && <p className="wrong">This write stored the wrong value.</p>}
+              <div className="column-names">
+                {w.changes.map((c) => (
+                  <code key={c.field}>
+                    {w.table}.{c.field}
+                  </code>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {d.proposals.length > 0 && (
+        <>
+          <h3>Proposed fixes</h3>
+          {d.proposals.map((p) => (
+            <div className="fix-row" key={p.id}>
+              <a href={view(p.id)}>
+                {p.id} · {p.status}
+              </a>
+              <div>
+                {p.explanation}
+                <p>
+                  {p.applied?.message ?? p.verification?.conclusion ?? 'No verification result recorded.'}
+                </p>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+      <details className="review-scope">
+        <summary>Review scope and next checks</summary>
+        <h3>Reproduce the failure</h3>
+        <p>{d.trigger?.statement ?? 'No trigger isolated. Inspect the experiments and their inputs.'}</p>
+        <h3>Data integrity</h3>
+        <p>
+          {d.rule_statement} Check the expected values against the project requirements before relying on this
+          rule.
+        </p>
+        <h3>Release evidence</h3>
+        <p>
+          The failing cases should break the rule before the change and after restoration. Controls should
+          hold throughout.
+        </p>
+        {d.proposals.map((p) => (
+          <div key={p.id}>
+            <b>
+              {p.id} · {p.file}
+            </b>
+            {p.verification && (
+              <div className="matrix" role="region" aria-label={'Test outcomes for ' + p.id} tabIndex={0}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Phase</th>
+                      <th>Case</th>
+                      <th>Role</th>
+                      <th>Rule outcome</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {p.verification.phases.flatMap((phase) =>
+                      phase.cases.map((item, index) => (
+                        <tr key={phase.phase + index}>
+                          <th scope="row">{phase.phase}</th>
+                          <td>{item.label}</td>
+                          <td>{item.role}</td>
+                          <td>{item.outcome.replaceAll('_', ' ')}</td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {p.plan?.not_tested.map((text, i) => (
+              <p key={i}>Outside the test scope · {text}</p>
+            ))}
+            <p>{p.applied?.message ?? 'No result from applying this change to the project.'}</p>
+          </div>
+        ))}
+        {!d.proposals.length && (
+          <p>Test a proposed change in a temporary copy before considering approval.</p>
+        )}
+        <p>
+          These checks cover the recorded cases. Production traffic, security, accessibility and broader
+          regressions require separate tests.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 function valid(data: Investigation, id: string) {
   return (
     data?.schema_version === 1 &&
@@ -140,6 +263,22 @@ function valid(data: Investigation, id: string) {
     data.limits.every((s) => typeof s === 'string') &&
     [data.suspects, data.experiments, data.writes, data.code, data.proposals].every(
       (list) => Array.isArray(list) && list.every((row) => safe(row.id)),
+    ) &&
+    data.code.every(
+      (c) =>
+        typeof c.file === 'string' &&
+        Number.isInteger(c.start_line) &&
+        c.start_line > 0 &&
+        Number.isInteger(c.end_line) &&
+        c.end_line >= c.start_line &&
+        Array.isArray(c.lines) &&
+        c.lines.every((line) => typeof line === 'string'),
+    ) &&
+    data.writes.every(
+      (w) =>
+        typeof w.table === 'string' &&
+        Array.isArray(w.changes) &&
+        w.changes.every((c) => typeof c.field === 'string'),
     ) &&
     data.proposals.every(
       (p) =>
@@ -294,21 +433,25 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
         </div>
         {traceId ? <h2>{d.summary}</h2> : <h1>{d.summary}</h1>}
         {d.trigger && !d.summary.includes(d.trigger.statement) && <p>{d.trigger.statement}</p>}
-        {!waiting && latest?.plan && !latest.applied && (
-          <button
-            type="button"
-            className="next-action"
-            onClick={() => {
-              if (current !== latest.id) location.hash = view(latest.id);
-              else {
-                focus.current?.focus();
-                focus.current?.scrollIntoView?.({ block: 'start' });
-              }
-            }}
-          >
-            Review verified plan
-          </button>
-        )}
+        {!waiting &&
+          latest?.plan &&
+          latest.status === 'verified' &&
+          latest.verification?.verified === true &&
+          !latest.applied && (
+            <button
+              type="button"
+              className="next-action"
+              onClick={() => {
+                if (current !== latest.id) location.hash = view(latest.id);
+                else {
+                  focus.current?.focus();
+                  focus.current?.scrollIntoView?.({ block: 'start' });
+                }
+              }}
+            >
+              Review verified plan
+            </button>
+          )}
         {!waiting && !proposal && !code && !latest?.plan && d.code.length > 0 && (
           <a className="next-action" href={view(d.code[0].id)}>
             Propose a fix
@@ -332,6 +475,7 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
           </ol>
         </details>
       )}
+      {!active && <Findings data={d} />}
       <nav className="lab-tabs" aria-label="Investigation evidence">
         {[
           ['experiments', 'Experiments'],

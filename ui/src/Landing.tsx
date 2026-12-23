@@ -4,13 +4,14 @@ import './landing.css';
 type Report = {
   status: 'running' | 'finished' | 'error';
   label: string;
+  counts?: {pages:number;problems:number;warnings:number};
   verdict?: string;
   href: string;
   summary: string;
   started_at: string;
 };
 
-function Recent({ local }: { local: boolean }) {
+function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undefined)=>void }) {
   const [items, setItems] = useState<Report[]>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
@@ -43,6 +44,7 @@ function Recent({ local }: { local: boolean }) {
             throw Error();
           return {
             status: item.status,
+            counts: !local && ['pages','problems','warnings'].every(k=>Number.isSafeInteger(item.counts?.[k]) && item.counts[k]>=0)?item.counts:undefined,
             verdict:
               local && typeof item.verdict === 'string' && Object.hasOwn(verdictNames, item.verdict)
                 ? verdictNames[item.verdict as keyof typeof verdictNames]
@@ -53,6 +55,7 @@ function Recent({ local }: { local: boolean }) {
             started_at: item.started_at,
           };
         });
+        if (!controller.signal.aborted && !local) onLatest(reports.find(r=>r.status==='finished'&&r.counts));
         if (!controller.signal.aborted)
           setItems(reports.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running')));
       })
@@ -60,7 +63,7 @@ function Recent({ local }: { local: boolean }) {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [attempt, local]);
+  }, [attempt, local,onLatest]);
   return (
     <div className="recent">
       <div>
@@ -133,14 +136,7 @@ function Recent({ local }: { local: boolean }) {
   );
 }
 
-const stages = [
-  ['Browser', '900.00', 'The customer saw a total of 900.00 at checkout.'],
-  ['API', '900', 'The server confirmed 900 for the order.'],
-  ['Database', '950.00', 'The database saved 950.00. This is where the totals first disagree.'],
-];
-
-function Guide() {
-  const [stage, select] = useState(2);
+function Guide({latest}:{latest?:Report}) {
   return (
     <section className="guide" aria-labelledby="guide-title">
       <div>
@@ -160,23 +156,30 @@ function Guide() {
           triggers the failure.
         </p>
       </div>
-      <div className="sample">
-        <span className="eyebrow">Demo shop · Example trace</span>
-        <h3>Where did the totals diverge?</h3>
-        <div className="sample-path" role="group" aria-label="Inspect example values">
-          {stages.map(([name, value], i) => (
-            <button key={name} aria-pressed={i === stage} onClick={() => select(i)}>
-              {name}
-              <b>{value}</b>
-            </button>
-          ))}
-        </div>
-        <p aria-live="polite">{stages[stage][2]}</p>
+      <div className="report-preview">
+        {latest?.counts ? <>
+          <span className="eyebrow">Last completed website check</span>
+          <h3>{latest.label}</h3>
+          <time dateTime={latest.started_at}>{new Date(latest.started_at).toLocaleString()}</time>
+          <dl>
+           <div><dt>Pages</dt><dd>{latest.counts.pages}</dd></div>
+           <div><dt>Problems</dt><dd>{latest.counts.problems}</dd></div>
+           <div><dt>Warnings</dt><dd>{latest.counts.warnings}</dd></div>
+          </dl>
+          <p>{latest.summary}</p>
+          <a href={latest.href}>Open full report →</a>
+        </> : <>
+          <span className="eyebrow">Your first website check</span>
+          <h3>Start with a page you own</h3>
+          <p>Enter the address, confirm permission and choose how many pages to check. You can also record a flow to test a specific task.</p>
+          <a href="?site">Set up a website check →</a>
+        </>}
       </div>
     </section>
   );
 }
 export function Landing() {
+  const [latest,setLatest]=useState<Report>();
   const [local, setLocal] = useState(false);
   return (
     <>
@@ -220,7 +223,7 @@ export function Landing() {
           </a>
         </div>
       </section>
-      <Guide />
+      <Guide latest={latest} />
       <section className="fix-steps">
         <div>
           <h2>From a failed check to a tested fix</h2>
@@ -256,7 +259,7 @@ export function Landing() {
             Local traces
           </button>
         </div>
-        <Recent local={local} key={String(local)} />
+        <Recent onLatest={setLatest} local={local} key={String(local)} />
       </section>
     </>
   );

@@ -22,7 +22,7 @@ it('shows the exact plan and sends one explicit approval, never retries on stale
   const p = plan.proposals.at(-1)!;
   const button = await screen.findByRole('button', { name: 'Approve and fix' });
   for (const text of [...p.plan!.steps, ...p.plan!.tested, ...p.plan!.not_tested])
-    expect(screen.getAllByText(text)[0]).toBeVisible();
+    expect(within(button.closest('section')!).getAllByText(text)[0]).toBeVisible();
   expect(fetcher).toHaveBeenCalledTimes(1);
   fireEvent.click(button);
   expect(await screen.findByText('Source changed')).toBeVisible();
@@ -72,7 +72,7 @@ it('opens a saved trace and resumes only its own plan directly in results', asyn
   });
   render(<App />);
   fireEvent.click(
-    await within(screen.getByRole('region', { name: 'Check history' })).findByRole('link', {
+    await within(await screen.findByRole('region', { name: 'Check history' })).findByRole('link', {
       name: /previous/,
     }),
   );
@@ -107,4 +107,26 @@ it('starts a new investigation for the selected trace and offers code review', a
   const posts = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
   expect(posts).toHaveLength(1);
   expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ check_id: localized.check_id });
+});
+it('links the write, source range and every proposed fix to their evidence', async () => {
+  setup(plan);
+  const report = await screen.findByRole('region', { name: 'Investigation findings' });
+  expect(within(report).getByRole('link', { name: /save-order.js:3–4/ })).toHaveAttribute(
+    'href',
+    '#view=' + plan.code[0].id,
+  );
+  expect(within(report).getByRole('link', { name: 'INSERT orders' })).toHaveAttribute(
+    'href',
+    '#view=' + plan.writes[0].id,
+  );
+  expect(within(report).getByText('orders.total')).toBeVisible();
+  fireEvent.click(within(report).getByText('Review scope and next checks'));
+  const latest=plan.proposals.at(-1)!;
+  const table=within(report).getByRole('region',{name:'Test outcomes for '+latest.id});
+  expect(within(table).getAllByRole('row')).toHaveLength(1+latest.verification!.phases.flatMap(phase=>phase.cases).length);
+  for (const p of plan.proposals)
+    expect(within(report).getByRole('link', { name: p.id + ' · ' + p.status })).toHaveAttribute(
+      'href',
+      '#view=' + p.id,
+    );
 });
