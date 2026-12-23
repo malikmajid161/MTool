@@ -80,32 +80,42 @@ async function loadPlan(output: string, planId: string): Promise<SetupPlan | nul
 }
 
 export interface SetupResult { status: "done" | "rolled_back" | "refused"; message: string; created: string[]; check_output?: string }
+export interface SetupLimits { installSeconds?: number; checkSeconds?: number }
 
 /**
  * Applies an approved setup plan to the real folder: creates the config, merges the dev deps and script into
  * package.json, installs, and runs the check. If the check fails, it removes the created files and restores
  * package.json. Refuses an unknown/expired plan, a changed package.json, or an existing config file.
  */
-export async function applySetupPlan(folder: string, planId: string, output: string): Promise<SetupResult> {
+export async function applySetupPlan(folder: string, planId: string, output: string, limits: SetupLimits = {}): Promise<SetupResult> {
   const plan = await loadPlan(output, planId);
   if (!plan || plan.folder !== folder) return { status: "refused", message: "Unknown or expired setup plan — run the review again.", created: [] };
   if (await fingerprint(folder) !== plan.package_fingerprint) return { status: "refused", message: "package.json changed since the plan was prepared. Review again.", created: [] };
   for (const f of plan.files) if (existsSync(join(folder, f.path))) return { status: "refused", message: `${f.path} now exists; Mtool will not overwrite it.`, created: [] };
 
-  const pkgPath = join(folder, "package.json");
+  const pkgPath = join(folder, "package.json"), lockPath = join(folder, "package-lock.json");
   const original = await readFile(pkgPath, "utf8");
+  // Back up the lockfile too — npm install rewrites it, so a rollback must restore (or remove) it.
+  const lockBefore = existsSync(lockPath) ? await readFile(lockPath, "utf8") : null;
   const created: string[] = [];
-  const undo = async () => { for (const p of created) await rm(join(folder, p), { force: true }).catch(() => {}); await writeFile(pkgPath, original).catch(() => {}); };
+  const undo = async () => {
+    for (const p of created) await rm(join(folder, p), { force: true }).catch(() => {});
+    await writeFile(pkgPath, original).catch(() => {});
+    if (lockBefore === null) await rm(lockPath, { force: true }).catch(() => {}); else await writeFile(lockPath, lockBefore).catch(() => {});
+  };
   try {
     for (const f of plan.files) { await writeFile(join(folder, f.path), f.content); created.push(f.path); }
     const pkg = JSON.parse(original);
     pkg.devDependencies = { ...pkg.devDependencies, ...plan.dev_dependencies };
     pkg.scripts = { ...plan.scripts, ...pkg.scripts }; // never clobber an existing script of the same name
     await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-    const install = await execute(plan.install, folder, 300);
+    const install = await execute(plan.install, folder, limits.installSeconds ?? 300);
+    if (install.late) { await undo(); return { status: "rolled_back", message: "The install did not finish in time, so the setup was undone.", created: [] }; }
     if (install.code !== 0) { await undo(); return { status: "rolled_back", message: `The install failed, so everything was undone: ${install.output.trim().split("\n").slice(-1)[0]?.slice(0, 200) ?? "npm error"}`, created: [] }; }
-    const check = await execute(plan.check, folder, 300);
-    if (check.code !== 0 && !check.late) { await undo(); return { status: "rolled_back", message: `${plan.area === "types" ? "Type-checking" : "Linting"} did not pass, so the setup was undone.`, created: [], check_output: check.output.slice(-2000) }; }
-    return { status: "done", message: `Set up ${plan.area}: created ${plan.files.map((f) => f.path).join(", ")}, added ${Object.keys(plan.dev_dependencies).join(", ")}, and the check ran.`, created, check_output: check.output.slice(-2000) };
+    const check = await execute(plan.check, folder, limits.checkSeconds ?? 300);
+    // A timed-out check never counts as success — we could not confirm it, so undo (R018-1).
+    if (check.late) { await undo(); return { status: "rolled_back", message: `The ${plan.area === "types" ? "type check" : "lint"} did not finish in time, so the setup was undone — it was not confirmed.`, created: [], check_output: check.output.slice(-2000) }; }
+    if (check.code !== 0) { await undo(); return { status: "rolled_back", message: `${plan.area === "types" ? "Type-checking" : "Linting"} did not pass, so the setup was undone.`, created: [], check_output: check.output.slice(-2000) }; }
+    return { status: "done", message: `Set up ${plan.area}: created ${plan.files.map((f) => f.path).join(", ")}, added ${Object.keys(plan.dev_dependencies).join(", ")}, and the check passed.`, created, check_output: check.output.slice(-2000) };
   } catch (e) { await undo(); return { status: "rolled_back", message: `Setup failed and was undone: ${(e as Error).message}`, created: [] }; }
 }

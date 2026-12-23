@@ -59,3 +59,31 @@ test("apply creates tsconfig, installs typescript, and the check passes end-to-e
   assert.equal(pkg.scripts?.typecheck, "tsc --noEmit", "typecheck script added");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("a timed-out install rolls back fully, including the lockfile (R018-1, R018-2)", { timeout: 60_000 }, async () => {
+  const { applySetupPlan } = await import("../src/agent/setup-plan.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-setup4-")), out = join(dir, "_out");
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x", private: true }));
+  const plan = (await setupPlan(dir, "types", out) as { plan: import("../src/agent/setup-plan.ts").SetupPlan }).plan;
+  // force the install to time out immediately
+  const r = await applySetupPlan(dir, plan.plan_id, out, { installSeconds: 0.01 });
+  assert.equal(r.status, "rolled_back", `timed-out install rolls back: ${r.message}`);
+  assert.match(r.message, /did not finish in time/);
+  assert.ok(!existsSync(join(dir, "tsconfig.json")), "the config was removed on rollback");
+  assert.ok(!existsSync(join(dir, "package-lock.json")), "a lockfile created by the partial install was removed (it did not exist before)");
+  const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+  assert.ok(!pkg.devDependencies, "package.json was restored (no typescript dev dep left)");
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("an existing lockfile is restored to its original content after a rolled-back apply (R018-2)", { timeout: 60_000 }, async () => {
+  const { applySetupPlan } = await import("../src/agent/setup-plan.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-setup5-")), out = join(dir, "_out");
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x", private: true }));
+  await writeFile(join(dir, "package-lock.json"), '{"name":"x","lockfileVersion":3,"original":true}\n');
+  const plan = (await setupPlan(dir, "types", out) as { plan: import("../src/agent/setup-plan.ts").SetupPlan }).plan;
+  await applySetupPlan(dir, plan.plan_id, out, { installSeconds: 0.01 });
+  const lock = await readFile(join(dir, "package-lock.json"), "utf8");
+  assert.match(lock, /"original":true/, "the original lockfile content is restored, not left modified");
+  await rm(dir, { recursive: true, force: true });
+});
