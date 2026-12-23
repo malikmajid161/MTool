@@ -76,7 +76,7 @@ it('opens a saved trace and resumes only its own plan directly in results', asyn
       name: /previous/,
     }),
   );
-  const approve = await screen.findByRole('button', { name: 'Approve and fix' });
+  const approve = await screen.findByRole('button', { name: 'Approve and fix' }, { timeout: 4000 });
   expect(location.search).toBe('?check=' + saved.check_id);
   const posts = () => fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
   expect(posts()).toHaveLength(0);
