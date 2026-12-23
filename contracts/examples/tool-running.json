@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082031-7bc0f5",
+  "tool_id": "lighthouse",
+  "tool_name": "Speed and quality (Lighthouse)",
+  "title": "Speed and quality (Lighthouse)",
+  "status": "running",
+  "outcome": null,
+  "summary": "Working",
+  "started_at": "2026-12-23T08:20:31.852Z",
+  "finished_at": null,
+  "duration_ms": 0,
+  "inputs": {
+    "url": "http://localhost:3999",
+    "device": "mobile",
+    "minimum": "80"
+  },
+  "problems": [],
+  "metrics": [],
+  "tables": [],
+  "text": "",
+  "values": {},
+  "files": [],
+  "session": null,
+  "steps": [],
+  "error": null
+}

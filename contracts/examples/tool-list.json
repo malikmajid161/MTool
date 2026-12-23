@@ -1,0 +1,1500 @@
+[
+  {
+    "id": "playwright",
+    "number": 1,
+    "name": "Use a page like a visitor (Playwright)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Opens pages, fills forms, presses buttons and expects texts in a real browser",
+    "docs": "https://playwright.dev",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "steps",
+        "label": "Steps",
+        "type": "textarea",
+        "required": true,
+        "default": "open /\nexpect Welcome",
+        "options": [],
+        "help": "One per line: open /path, fill Name = value, click Button, expect Text. Write *= for a secret value"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "playwright-record",
+    "number": 1,
+    "name": "Record steps (Playwright)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Opens a browser window, and writes a Playwright test while you click",
+    "docs": "https://playwright.dev/docs/codegen",
+    "serves": true,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "vitest",
+    "number": 2,
+    "name": "Component and function tests (Vitest and Testing Library)",
+    "group": "browser",
+    "kind": "project",
+    "what": "Runs the tests of your project and shows the line that fails",
+    "docs": "https://vitest.dev",
+    "serves": false,
+    "state": "missing",
+    "message": "The project does not use Vitest. Install it with: npm i -D vitest @testing-library/react jsdom",
+    "fields": [
+      {
+        "name": "filter",
+        "label": "Only files that contain",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty for all tests"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "testing-library",
+    "number": 3,
+    "name": "What a visitor can find (Testing Library)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Shows the best query for each button, link and field of a page, and those that nobody can find by name",
+    "docs": "https://testing-library.com/docs/queries/about/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": {
+      "packages": [
+        "@testing-library/dom 10.4.2"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "storybook",
+    "number": 4,
+    "name": "Components on their own (Storybook)",
+    "group": "browser",
+    "kind": "project",
+    "what": "Starts your Storybook and lists its stories",
+    "docs": "https://storybook.js.org/docs",
+    "serves": true,
+    "state": "missing",
+    "message": "The project does not use Storybook. Add it with: npm create storybook@latest",
+    "fields": [],
+    "install": null
+  },
+  {
+    "id": "axe",
+    "number": 5,
+    "name": "Usable for everyone (axe)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Finds missing names, weak contrast and other barriers, with the line in your code",
+    "docs": "https://github.com/dequelabs/axe-core",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "part",
+        "label": "Only this part",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "CSS selector, such as #checkout. Leave empty for the whole page"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "lighthouse",
+    "number": 6,
+    "name": "Speed and quality (Lighthouse)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Measures speed, accessibility, good practice and search readiness, and compares them with the last run",
+    "docs": "https://developer.chrome.com/docs/lighthouse",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "select",
+        "required": false,
+        "default": "mobile",
+        "options": [
+          "mobile",
+          "desktop"
+        ],
+        "help": ""
+      },
+      {
+        "name": "minimum",
+        "label": "Speed must reach",
+        "type": "number",
+        "required": false,
+        "default": "80",
+        "options": [],
+        "help": "0 to 100"
+      }
+    ],
+    "install": {
+      "packages": [
+        "lighthouse 13.9.1"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "pytest",
+    "number": 7,
+    "name": "Python tests (pytest)",
+    "group": "browser",
+    "kind": "inside",
+    "what": "Runs Python tests with your project's own Python packages and shows the line that fails",
+    "docs": "https://docs.pytest.org",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "path",
+        "label": "Folder or file",
+        "type": "text",
+        "required": false,
+        "default": ".",
+        "options": [],
+        "help": "Inside the project"
+      },
+      {
+        "name": "filter",
+        "label": "Only tests whose name contains",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": {
+      "packages": [
+        "pytest 9.2.0"
+      ],
+      "from": "PyPI"
+    }
+  },
+  {
+    "id": "bruno",
+    "number": 8,
+    "name": "Bruno API requests",
+    "group": "api",
+    "kind": "inside",
+    "what": "Sends a request, shows the answer, checks its status, and saves it in a Bruno collection",
+    "docs": "https://docs.usebruno.com",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "method",
+        "label": "Method",
+        "type": "select",
+        "required": false,
+        "default": "GET",
+        "options": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE",
+          "HEAD",
+          "OPTIONS"
+        ],
+        "help": ""
+      },
+      {
+        "name": "url",
+        "label": "Address",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "For example http://localhost:3000/api/orders"
+      },
+      {
+        "name": "headers",
+        "label": "Headers",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "One per line, such as Accept: application/json"
+      },
+      {
+        "name": "body",
+        "label": "Body",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "expect_status",
+        "label": "Expected status",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to only look"
+      },
+      {
+        "name": "schema",
+        "label": "Expected form (JSON Schema)",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "A schema, or the path of a schema file"
+      },
+      {
+        "name": "save_as",
+        "label": "Save as",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Name in the folder api-collection of your project"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "bruno-collection",
+    "number": 8,
+    "name": "Bruno collection",
+    "group": "api",
+    "kind": "inside",
+    "what": "Runs all requests, assertions and tests of a saved Bruno collection",
+    "docs": "https://docs.usebruno.com/bru-cli/overview",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "folder",
+        "label": "Collection folder",
+        "type": "text",
+        "required": true,
+        "default": "api-collection",
+        "options": [],
+        "help": "The folder that contains bruno.json"
+      },
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": {
+      "packages": [
+        "@usebruno/cli 4.4.0"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "ajv",
+    "number": 9,
+    "name": "JSON form check (Ajv)",
+    "group": "api",
+    "kind": "inside",
+    "what": "Checks that JSON has the agreed fields and types",
+    "docs": "https://ajv.js.org",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "data",
+        "label": "JSON or address",
+        "type": "textarea",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Paste JSON, or give an address that answers with JSON"
+      },
+      {
+        "name": "schema",
+        "label": "JSON Schema",
+        "type": "textarea",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "A schema, or the path of a schema file in the project"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "prism",
+    "number": 10,
+    "name": "API from a description (Prism)",
+    "group": "api",
+    "kind": "inside",
+    "what": "Starts a pretend API from an OpenAPI file, so the page can be built before the server exists",
+    "docs": "https://docs.stoplight.io/docs/prism",
+    "serves": true,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "file",
+        "label": "OpenAPI file",
+        "type": "text",
+        "required": true,
+        "default": "openapi.json",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "dynamic",
+        "label": "Invent new values for each answer",
+        "type": "checkbox",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": {
+      "packages": [
+        "@stoplight/prism-cli 5.16.0"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "msw",
+    "number": 11,
+    "name": "Difficult answers for page tests (MSW)",
+    "group": "api",
+    "kind": "inside",
+    "what": "Writes a handler that lets your page tests meet an error, an empty list or a slow answer, and proves that it works",
+    "docs": "https://mswjs.io/docs",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "scenario",
+        "label": "Situation",
+        "type": "select",
+        "required": false,
+        "default": "Server error",
+        "options": [
+          "Empty list",
+          "Server error",
+          "Slow answer",
+          "No connection",
+          "Not signed in"
+        ],
+        "help": ""
+      },
+      {
+        "name": "method",
+        "label": "Method",
+        "type": "select",
+        "required": false,
+        "default": "GET",
+        "options": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "help": ""
+      },
+      {
+        "name": "url",
+        "label": "Address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000/api/orders",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "file",
+        "label": "Save as",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "New file in the project, such as tests/mocks/orders-error.js. Leave empty to only see it"
+      }
+    ],
+    "install": {
+      "packages": [
+        "msw 3.0.13"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "wiremock",
+    "number": 12,
+    "name": "Pretend service with faults (WireMock)",
+    "group": "api",
+    "kind": "inside",
+    "what": "Stands in for another company's service and answers late, wrongly or not at all",
+    "docs": "https://wiremock.org/docs/",
+    "serves": true,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "method",
+        "label": "Method",
+        "type": "select",
+        "required": false,
+        "default": "POST",
+        "options": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE",
+          "HEAD",
+          "OPTIONS",
+          "ANY"
+        ],
+        "help": ""
+      },
+      {
+        "name": "path",
+        "label": "Path",
+        "type": "text",
+        "required": true,
+        "default": "/payments",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "status",
+        "label": "Status",
+        "type": "number",
+        "required": false,
+        "default": "200",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "body",
+        "label": "Answer",
+        "type": "textarea",
+        "required": false,
+        "default": "{\"ok\":true}",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "delay",
+        "label": "Delay in ms",
+        "type": "number",
+        "required": false,
+        "default": "0",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "fault",
+        "label": "Fault",
+        "type": "select",
+        "required": false,
+        "default": "none",
+        "options": [
+          "none",
+          "CONNECTION_RESET_BY_PEER",
+          "EMPTY_RESPONSE",
+          "MALFORMED_RESPONSE_CHUNK"
+        ],
+        "help": ""
+      }
+    ],
+    "install": {
+      "packages": [
+        "wiremock 3.13.3"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "microcks",
+    "number": 13,
+    "name": "Contract test (Microcks)",
+    "group": "api",
+    "kind": "service",
+    "what": "Lets your team's Microcks server check that an API keeps its contract",
+    "docs": "https://microcks.io/documentation/references/apis/open-api/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Microcks address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:8585",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "service",
+        "label": "API and version",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Such as Orders API:1.0.0"
+      },
+      {
+        "name": "endpoint",
+        "label": "Address of the API to test",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "As the Microcks server sees it"
+      },
+      {
+        "name": "runner",
+        "label": "Kind of test",
+        "type": "select",
+        "required": false,
+        "default": "OPEN_API_SCHEMA",
+        "options": [
+          "OPEN_API_SCHEMA",
+          "POSTMAN",
+          "SOAP_HTTP",
+          "GRPC_PROTOBUF",
+          "GRAPHQL_SCHEMA",
+          "ASYNC_API_SCHEMA"
+        ],
+        "help": ""
+      },
+      {
+        "name": "token",
+        "label": "Token",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "schemathesis",
+    "number": 14,
+    "name": "Unexpected requests (Schemathesis)",
+    "group": "api",
+    "kind": "inside",
+    "what": "Invents many valid and strange requests from your OpenAPI file and looks for crashes and broken promises",
+    "docs": "https://schemathesis.readthedocs.io",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "schema",
+        "label": "OpenAPI file or address",
+        "type": "text",
+        "required": true,
+        "default": "openapi.json",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "url",
+        "label": "Address of the API",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "examples",
+        "label": "Requests for each operation",
+        "type": "number",
+        "required": false,
+        "default": "20",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "own",
+        "label": "I own this site or may test it",
+        "type": "checkbox",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Needed for addresses that are not on this computer"
+      }
+    ],
+    "install": {
+      "packages": [
+        "schemathesis 4.36.5"
+      ],
+      "from": "PyPI"
+    }
+  },
+  {
+    "id": "k6",
+    "number": 15,
+    "name": "Many visitors at once (k6)",
+    "group": "api",
+    "kind": "program",
+    "what": "Lets many pretend visitors use an address and measures time and errors",
+    "docs": "https://grafana.com/docs/k6/",
+    "serves": false,
+    "state": "missing",
+    "message": "Install k6 from grafana.com/docs/k6 (Windows: winget install k6 --source winget), then restart Mtool",
+    "fields": [
+      {
+        "name": "method",
+        "label": "Method",
+        "type": "select",
+        "required": false,
+        "default": "GET",
+        "options": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "help": ""
+      },
+      {
+        "name": "url",
+        "label": "Address",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "For example http://localhost:3000/api/orders"
+      },
+      {
+        "name": "body",
+        "label": "Body (JSON)",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "visitors",
+        "label": "Visitors at once",
+        "type": "number",
+        "required": false,
+        "default": "10",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "seconds",
+        "label": "Seconds",
+        "type": "number",
+        "required": false,
+        "default": "10",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "limit",
+        "label": "95 % must answer within (ms)",
+        "type": "number",
+        "required": false,
+        "default": "500",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "own",
+        "label": "I own this site or may test it",
+        "type": "checkbox",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Needed for addresses that are not on this computer"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "sqlite",
+    "number": 16,
+    "name": "Look into SQLite",
+    "group": "database",
+    "kind": "inside",
+    "what": "Shows the tables of a SQLite file and answers SQL questions without changing it",
+    "docs": "https://www.sqlite.org/lang_select.html",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "file",
+        "label": "Database file",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Inside the project, such as data/app.db"
+      },
+      {
+        "name": "query",
+        "label": "Question in SQL",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to see the tables. Changes are refused"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "duckdb",
+    "number": 17,
+    "name": "Ask a CSV, JSON or Parquet file (DuckDB)",
+    "group": "database",
+    "kind": "inside",
+    "what": "Treats a data file as a table, so that you can count, group and compare with SQL",
+    "docs": "https://duckdb.org/docs/sql/introduction",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "file",
+        "label": "Data file",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Inside the project: .csv, .tsv, .json, .jsonl or .parquet"
+      },
+      {
+        "name": "query",
+        "label": "Question in SQL",
+        "type": "textarea",
+        "required": false,
+        "default": "SELECT * FROM data LIMIT 20",
+        "options": [],
+        "help": "The table is named data"
+      }
+    ],
+    "install": {
+      "packages": [
+        "@duckdb/node-api 2.0.1-r.2"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "database",
+    "number": 18,
+    "name": "Look into PostgreSQL or MySQL",
+    "group": "database",
+    "kind": "inside",
+    "what": "Shows tables, columns and rows, and answers SQL questions without changing anything",
+    "docs": "https://www.postgresql.org/docs/current/sql-select.html",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "connection",
+        "label": "Connection",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Such as postgres://user:password@localhost:5432/shop. Leave empty to use DATABASE_URL from the project's .env"
+      },
+      {
+        "name": "query",
+        "label": "Question in SQL",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to see the tables. Changes are refused"
+      },
+      {
+        "name": "expect_rows",
+        "label": "Expected number of rows",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to only look"
+      }
+    ],
+    "install": {
+      "packages": [
+        "mysql2 3.27.0"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "flyway",
+    "number": 19,
+    "name": "Database changes (Flyway migrations)",
+    "group": "database",
+    "kind": "inside",
+    "what": "Runs all migrations on an empty test database, finds dangerous ones, and compares them with the history of your database",
+    "docs": "https://documentation.red-gate.com/fd/migrations-271585107.html",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "folder",
+        "label": "Migration folder",
+        "type": "text",
+        "required": true,
+        "default": "db/migration",
+        "options": [],
+        "help": "Files such as V1__create_orders.sql"
+      },
+      {
+        "name": "try",
+        "label": "Run them on an empty PostgreSQL",
+        "type": "checkbox",
+        "required": false,
+        "default": "true",
+        "options": [],
+        "help": "A temporary database that is deleted afterwards"
+      },
+      {
+        "name": "connection",
+        "label": "Compare with this database",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "PostgreSQL. Optional. It is only read"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "prisma-studio",
+    "number": 20,
+    "name": "Edit rows (Prisma Studio)",
+    "group": "database",
+    "kind": "project",
+    "what": "Opens your project's data in Prisma Studio, where you can also change it",
+    "docs": "https://www.prisma.io/docs/orm/tools/prisma-studio",
+    "serves": true,
+    "state": "missing",
+    "message": "The project does not use Prisma",
+    "fields": [
+      {
+        "name": "connection",
+        "label": "Connection",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Such as postgres://user:password@localhost:5432/shop. Leave empty to use DATABASE_URL from the project's .env"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "react",
+    "number": 21,
+    "name": "Look inside a React page",
+    "group": "logs",
+    "kind": "inside",
+    "what": "Shows the components of a page with their values, and those that draw again without a reason",
+    "docs": "https://react.dev/learn/react-developer-tools",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "url",
+        "label": "Page address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3000",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "steps",
+        "label": "First do this",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "One step per line: fill Name = value, click Button, expect Text"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "sentry",
+    "number": 22,
+    "name": "Errors of real visitors (Sentry)",
+    "group": "logs",
+    "kind": "service",
+    "what": "Reads the open errors of your Sentry project and finds the line in your code",
+    "docs": "https://docs.sentry.io/api/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Sentry address",
+        "type": "text",
+        "required": true,
+        "default": "https://sentry.io",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "organization",
+        "label": "Organization",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "project",
+        "label": "Project",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "token",
+        "label": "Token",
+        "type": "secret",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Made in Sentry with the right event:read"
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "text",
+        "required": false,
+        "default": "is:unresolved",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "opentelemetry",
+    "number": 23,
+    "name": "Follow a request (OpenTelemetry)",
+    "group": "logs",
+    "kind": "inside",
+    "what": "Receives what your app reports about each request, and shows the time of every part. Uses the OpenTelemetry Collector when it is installed",
+    "docs": "https://opentelemetry.io/docs/languages/js/getting-started/nodejs/",
+    "serves": true,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "port",
+        "label": "Port",
+        "type": "number",
+        "required": false,
+        "default": "4318",
+        "options": [],
+        "help": "4318 is the usual port. Your app needs no other setting then"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "opentelemetry-requests",
+    "number": 23,
+    "name": "Received requests (OpenTelemetry)",
+    "group": "logs",
+    "kind": "inside",
+    "what": "Shows failed and slow parts of the requests that the receiver has got",
+    "docs": "https://opentelemetry.io/docs/concepts/signals/traces/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "slow",
+        "label": "Slow from (ms)",
+        "type": "number",
+        "required": false,
+        "default": "500",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "loki",
+    "number": 24,
+    "name": "Search messages (Loki)",
+    "group": "logs",
+    "kind": "service",
+    "what": "Searches the log messages of all your programs in one place",
+    "docs": "https://grafana.com/docs/loki/latest/reference/loki-http-api/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Loki address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:3100",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "query",
+        "label": "Search (LogQL)",
+        "type": "text",
+        "required": true,
+        "default": "{job=~\".+\"} |= \"error\"",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "minutes",
+        "label": "Last minutes",
+        "type": "number",
+        "required": false,
+        "default": "60",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "token",
+        "label": "Token",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "tenant",
+        "label": "Tenant",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Only for a Loki with several customers"
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "jaeger",
+    "number": 25,
+    "name": "Slow and failed requests (Jaeger)",
+    "group": "logs",
+    "kind": "service",
+    "what": "Shows which part of a request takes the time",
+    "docs": "https://www.jaegertracing.io/docs/latest/architecture/apis/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Jaeger address",
+        "type": "text",
+        "required": true,
+        "default": "http://localhost:16686",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "service",
+        "label": "Program",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to see the names"
+      },
+      {
+        "name": "minutes",
+        "label": "Last minutes",
+        "type": "number",
+        "required": false,
+        "default": "60",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "slow",
+        "label": "Slow from (ms)",
+        "type": "number",
+        "required": false,
+        "default": "500",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "promptfoo",
+    "number": 26,
+    "name": "Test the answers of an AI (Promptfoo)",
+    "group": "ai",
+    "kind": "inside",
+    "what": "Asks a model your questions and checks that each answer contains what it must",
+    "docs": "https://www.promptfoo.dev/docs/intro/",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "config",
+        "label": "Existing file",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Such as promptfooconfig.yaml. The fields below are ignored then"
+      },
+      {
+        "name": "prompt",
+        "label": "Instruction",
+        "type": "textarea",
+        "required": false,
+        "default": "Answer in one sentence: {{question}}",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "tests",
+        "label": "Questions and expected words",
+        "type": "textarea",
+        "required": false,
+        "default": "What is the capital of Pakistan? => Islamabad",
+        "options": [],
+        "help": "One per line: question => text that the answer must contain"
+      },
+      {
+        "name": "provider",
+        "label": "Model",
+        "type": "text",
+        "required": false,
+        "default": "ollama:chat:llama3.2",
+        "options": [],
+        "help": "Such as groq:openai/gpt-oss-120b, openai:gpt-5-mini or ollama:chat:llama3.2"
+      },
+      {
+        "name": "key",
+        "label": "Key of the model",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Not needed for Ollama. Leave empty to use Mtool's own key with groq"
+      }
+    ],
+    "install": {
+      "packages": [
+        "promptfoo 0.128.0"
+      ],
+      "from": "npm"
+    }
+  },
+  {
+    "id": "langfuse",
+    "number": 27,
+    "name": "What the AI of your app did (Langfuse)",
+    "group": "ai",
+    "kind": "service",
+    "what": "Shows calls, cost, waiting time and errors of the AI in your app",
+    "docs": "https://langfuse.com/docs/api-and-data-platform/features/observations-api",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Langfuse address",
+        "type": "text",
+        "required": true,
+        "default": "https://cloud.langfuse.com",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "public_key",
+        "label": "Public key",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "secret_key",
+        "label": "Secret key",
+        "type": "secret",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "hours",
+        "label": "Last hours",
+        "type": "number",
+        "required": false,
+        "default": "24",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "slow",
+        "label": "Slow from (seconds)",
+        "type": "number",
+        "required": false,
+        "default": "10",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "ollama",
+    "number": 28,
+    "name": "AI on your own computer (Ollama)",
+    "group": "ai",
+    "kind": "program",
+    "what": "Shows the models on this computer and asks them. Nothing leaves the computer",
+    "docs": "https://github.com/ollama/ollama/blob/main/docs/api.md",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "Ollama address",
+        "type": "text",
+        "required": true,
+        "default": "http://127.0.0.1:11434",
+        "options": [],
+        "help": ""
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to see the installed models"
+      },
+      {
+        "name": "question",
+        "label": "Question",
+        "type": "textarea",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  },
+  {
+    "id": "netron",
+    "number": 29,
+    "name": "See the layers of a model (Netron)",
+    "group": "ai",
+    "kind": "inside",
+    "what": "Draws the layers of an AI model file",
+    "docs": "https://github.com/lutzroeder/netron",
+    "serves": true,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "file",
+        "label": "Model file",
+        "type": "text",
+        "required": true,
+        "default": "",
+        "options": [],
+        "help": "Inside the project: .onnx, .pt, .pth, .h5, .keras, .tflite, .pb, .safetensors"
+      }
+    ],
+    "install": {
+      "packages": [
+        "netron 9.4.1"
+      ],
+      "from": "PyPI"
+    }
+  },
+  {
+    "id": "mlflow",
+    "number": 30,
+    "name": "Compare trainings (MLflow)",
+    "group": "ai",
+    "kind": "service",
+    "what": "Compares the results and settings of your model trainings, and names the best one",
+    "docs": "https://mlflow.org/docs/latest/rest-api.html",
+    "serves": false,
+    "state": "ready",
+    "message": "",
+    "fields": [
+      {
+        "name": "server",
+        "label": "MLflow address",
+        "type": "text",
+        "required": true,
+        "default": "http://127.0.0.1:5000",
+        "options": [],
+        "help": "Start it with: mlflow server"
+      },
+      {
+        "name": "experiment",
+        "label": "Experiment",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Leave empty to see all"
+      },
+      {
+        "name": "metric",
+        "label": "Compare by",
+        "type": "text",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": "Such as accuracy"
+      },
+      {
+        "name": "better",
+        "label": "Better is",
+        "type": "select",
+        "required": false,
+        "default": "higher",
+        "options": [
+          "higher",
+          "lower"
+        ],
+        "help": ""
+      },
+      {
+        "name": "token",
+        "label": "Token",
+        "type": "secret",
+        "required": false,
+        "default": "",
+        "options": [],
+        "help": ""
+      }
+    ],
+    "install": null
+  }
+]

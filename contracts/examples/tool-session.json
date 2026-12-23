@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082031-83db4d",
+  "tool_id": "prism",
+  "tool_name": "API from a description (Prism)",
+  "title": "API from a description (Prism)",
+  "status": "finished",
+  "outcome": "info",
+  "summary": "The pretend API answers at http://127.0.0.1:42111",
+  "started_at": "2026-12-23T08:20:31.027Z",
+  "finished_at": "2026-12-23T08:20:31.851Z",
+  "duration_ms": 824,
+  "inputs": {
+    "file": "openapi.json",
+    "dynamic": ""
+  },
+  "problems": [],
+  "metrics": [],
+  "tables": [],
+  "text": "",
+  "values": {
+    "url": "http://127.0.0.1:42111"
+  },
+  "files": [],
+  "session": {
+    "session_id": "20261223082031-137910",
+    "tool_id": "prism",
+    "title": "API from a description (Prism)",
+    "url": "http://127.0.0.1:42111",
+    "started_at": "2026-12-23T08:20:31.851Z"
+  },
+  "steps": [],
+  "error": null
+}

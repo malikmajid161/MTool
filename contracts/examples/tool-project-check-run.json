@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082031-f7cba9",
+  "tool_id": "project-check",
+  "tool_name": "Project check",
+  "title": "Order is saved with the right total",
+  "status": "finished",
+  "outcome": "failed",
+  "summary": "Step 3 stops the check: 1 difference from the agreed form",
+  "started_at": "2026-12-23T08:20:31.854Z",
+  "finished_at": "2026-12-23T08:20:31.942Z",
+  "duration_ms": 88,
+  "inputs": {},
+  "problems": [
+    {
+      "id": "t1",
+      "area": "tests",
+      "severity": "problem",
+      "place": null,
+      "evidence": [
+        "#/properties/saved/const at saved: 950"
+      ],
+      "more_places": [],
+      "title": "The data: saved must be equal to constant",
+      "why": "Code that reads this answer expects the agreed form and can fail.",
+      "fix": "Correct the value, or the schema if the agreement changed."
+    }
+  ],
+  "metrics": [],
+  "tables": [],
+  "text": "",
+  "values": {},
+  "files": [],
+  "session": null,
+  "steps": [
+    {
+      "schema_version": 1,
+      "run_id": "20261223082031-8d71f8",
+      "tool_id": "bruno",
+      "tool_name": "Bruno API requests",
+      "title": "Place an order",
+      "status": "finished",
+      "outcome": "passed",
+      "summary": "POST /api/orders answered 201 in 3 ms",
+      "started_at": "2026-12-23T08:20:31.855Z",
+      "finished_at": "2026-12-23T08:20:31.860Z",
+      "duration_ms": 4,
+      "inputs": {
+        "method": "POST",
+        "url": "http://localhost:3999/api/orders",
+        "headers": "",
+        "body": "{\"quantity\":2}",
+        "expect_status": "201",
+        "schema": "",
+        "save_as": ""
+      },
+      "problems": [],
+      "metrics": [
+        {
+          "name": "Time",
+          "value": 3,
+          "unit": "ms",
+          "limit": null,
+          "ok": null
+        },
+        {
+          "name": "Size",
+          "value": 30,
+          "unit": "bytes",
+          "limit": null,
+          "ok": null
+        }
+      ],
+      "tables": [
+        {
+          "title": "Headers",
+          "columns": [
+            "Name",
+            "Value"
+          ],
+          "rows": [
+            [
+              "connection",
+              "keep-alive"
+            ],
+            [
+              "content-type",
+              "application/json"
+            ],
+            [
+              "date",
+              "Wed, 23 Dec 2026 08:20:31 GMT"
+            ],
+            [
+              "keep-alive",
+              "timeout=5"
+            ],
+            [
+              "transfer-encoding",
+              "chunked"
+            ]
+          ],
+          "more": 0
+        }
+      ],
+      "text": "{\n  \"order\": {\n    \"id\": 7,\n    \"total\": 900\n  }\n}",
+      "values": {
+        "status": 201,
+        "order.id": 7,
+        "order.total": 900
+      },
+      "files": [],
+      "session": null,
+      "steps": [],
+      "error": null
+    },
+    {
+      "schema_version": 1,
+      "run_id": "20261223082031-106106",
+      "tool_id": "sqlite",
+      "tool_name": "Look into SQLite",
+      "title": "Read the saved order",
+      "status": "finished",
+      "outcome": "info",
+      "summary": "1 row",
+      "started_at": "2026-12-23T08:20:31.867Z",
+      "finished_at": "2026-12-23T08:20:31.868Z",
+      "duration_ms": 2,
+      "inputs": {
+        "file": "shop.db",
+        "query": "SELECT id, total FROM orders WHERE id = 7"
+      },
+      "problems": [],
+      "metrics": [],
+      "tables": [
+        {
+          "title": "Answer",
+          "columns": [
+            "id",
+            "total"
+          ],
+          "rows": [
+            [
+              7,
+              950
+            ]
+          ],
+          "more": 0
+        }
+      ],
+      "text": "",
+      "values": {
+        "id": 7,
+        "total": 950
+      },
+      "files": [],
+      "session": null,
+      "steps": [],
+      "error": null
+    },
+    {
+      "schema_version": 1,
+      "run_id": "20261223082031-9b8a42",
+      "tool_id": "ajv",
+      "tool_name": "JSON form check (Ajv)",
+      "title": "Both totals agree",
+      "status": "finished",
+      "outcome": "failed",
+      "summary": "1 difference from the agreed form",
+      "started_at": "2026-12-23T08:20:31.869Z",
+      "finished_at": "2026-12-23T08:20:31.937Z",
+      "duration_ms": 68,
+      "inputs": {
+        "data": "{\"saved\":950}",
+        "schema": "{\"properties\":{\"saved\":{\"const\":900}}}"
+      },
+      "problems": [
+        {
+          "id": "t1",
+          "area": "tests",
+          "severity": "problem",
+          "place": null,
+          "evidence": [
+            "#/properties/saved/const at saved: 950"
+          ],
+          "more_places": [],
+          "title": "The data: saved must be equal to constant",
+          "why": "Code that reads this answer expects the agreed form and can fail.",
+          "fix": "Correct the value, or the schema if the agreement changed."
+        }
+      ],
+      "metrics": [],
+      "tables": [],
+      "text": "",
+      "values": {
+        "saved": 950
+      },
+      "files": [],
+      "session": null,
+      "steps": [],
+      "error": null
+    }
+  ],
+  "error": null
+}

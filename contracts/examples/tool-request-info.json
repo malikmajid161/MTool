@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082030-123f2c",
+  "tool_id": "bruno",
+  "tool_name": "Bruno API requests",
+  "title": "Bruno API requests",
+  "status": "finished",
+  "outcome": "info",
+  "summary": "POST /api/orders answered 201 in 18 ms",
+  "started_at": "2026-12-23T08:20:30.999Z",
+  "finished_at": "2026-12-23T08:20:31.019Z",
+  "duration_ms": 20,
+  "inputs": {
+    "method": "POST",
+    "url": "http://localhost:3999/api/orders",
+    "headers": "",
+    "body": "{\"quantity\":2}",
+    "expect_status": "",
+    "schema": "",
+    "save_as": ""
+  },
+  "problems": [],
+  "metrics": [
+    {
+      "name": "Time",
+      "value": 18,
+      "unit": "ms",
+      "limit": null,
+      "ok": null
+    },
+    {
+      "name": "Size",
+      "value": 30,
+      "unit": "bytes",
+      "limit": null,
+      "ok": null
+    }
+  ],
+  "tables": [
+    {
+      "title": "Headers",
+      "columns": [
+        "Name",
+        "Value"
+      ],
+      "rows": [
+        [
+          "connection",
+          "keep-alive"
+        ],
+        [
+          "content-type",
+          "application/json"
+        ],
+        [
+          "date",
+          "Wed, 23 Dec 2026 08:20:31 GMT"
+        ],
+        [
+          "keep-alive",
+          "timeout=5"
+        ],
+        [
+          "transfer-encoding",
+          "chunked"
+        ]
+      ],
+      "more": 0
+    }
+  ],
+  "text": "{\n  \"order\": {\n    \"id\": 7,\n    \"total\": 900\n  }\n}",
+  "values": {
+    "status": 201,
+    "order.id": 7,
+    "order.total": 900
+  },
+  "files": [],
+  "session": null,
+  "steps": [],
+  "error": null
+}

@@ -66,6 +66,24 @@ Chahiye: Node.js project, PostgreSQL, aur aisa form jis ka API JSON mein nayi ro
 - `.env` ke secrets (Stripe, email waghera) test mein `mtool-disabled` ban jate hain. Kisi aur naam se rakha hua secret pakra na jaye, is liye setting file dekh lein.
 - Abhi support nahi: React ya Vite alag server par, login ke peeche wala form, MySQL, MongoDB, aur Node ke ilawa zabanein.
 
+## Toolbox: 30 tools, ek hi jagah
+
+Browser, API, database, logs aur AI ke tools. Har tool ka form aur natija ek jaisa hai: masla, file aur line, kyun, aur kaise theek karein.
+
+```bash
+npm run tools                                                     # sab tools aur un ki haalat
+npm run tool -- axe url=http://localhost:3000                     # ek tool chalana
+npm run tool -- lighthouse --install url=http://localhost:3000    # pehli dafa install ke saath
+npm run tool -- database query="SELECT * FROM orders" --project "C:\\mera\\project"
+npm run tool -- check mera-check                                  # kai tools ek timeline mein
+```
+
+- Tool tabhi install hota hai jab aap use karein, aur Mtool ke apne folder mein, aap ke project mein nahi.
+- k6, Ollama, Java aur Python khud install karne hote hain. Mtool batata hai kya kam hai.
+- Sentry, Loki, Jaeger, Langfuse, Microcks aur MLflow ko aap ke server ya account ka pata chahiye. Sentry aur Langfuse abhi asli account ke saath test nahi hue.
+- Database sirf parha jata hai. Prisma Studio mein tabdeeli asli hoti hai.
+- Passwords aur keys kahin save nahi hote.
+
 ## Hadein
 
 - Check batata hai ke farq **kahan nazar aaya**. Wajah `investigate` aur `verify` se sabit hoti hai.

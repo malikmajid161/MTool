@@ -227,3 +227,13 @@ Two findings shape this project:
   2. **A model plays 32 people** - Pros: sounds rich | Cons: invents faults and praise, costs money, cannot be repeated
 - **Decision:** Option 1. A model can be added with a key. Its remarks need a quoted line that exists, are marked "opinion", and never make a project "broken".
 - **Consequences:** No score is given, because no number would have a meaning. Each role asks what only a person can answer. A repository from GitHub is copied and read, and its code runs only with permission.
+
+## ADR-022: Each tool is a small adapter with one common form and result
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user wants 30 tools in one application that are really used, not a list of links.
+- **Options Considered:**
+  1. **One adapter for each tool, with the same fields and the same result, installed on first use** - Pros: one screen and one timeline for all, small start | Cons: shows the main use of a tool, not every option
+  2. **Embed the interfaces of the tools** - Pros: complete | Cons: 30 designs, desktop programs cannot be embedded, results do not meet
+- **Decision:** Option 1. Every adapter is tested with the real program on GitHub.
+- **Consequences:** The first test with the real programs found that Jaeger, Langfuse and Prisma had changed their interfaces, which a test server had hidden. So an adapter counts as finished only after a run with the real program, or the table says that this is missing.

@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { selfFlows, serveSelf } from "./self.ts";
+import { fixPath } from "./selftest-fix.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { siteReport } from "./site/report.ts";
 import { parseSiteRequest } from "./site/request.ts";
@@ -23,3 +24,8 @@ try {
   await close();
   await rm(output, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
+
+console.log("\nThe complete way from a bug to a fix and back, in a copy that is deleted afterwards");
+const path = await fixPath({ before: "$4::numeric * $2::int - $4::numeric * $5::int / 100)", after: "$4::numeric * $2::int * (100 - $5::int) / 100)" });
+for (const r of path) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.ok ? "" : `. ${r.detail}`}`);
+if (path.some((r) => !r.ok)) process.exitCode = 1;

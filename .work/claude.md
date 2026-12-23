@@ -12,12 +12,14 @@ Everything you need is in this repository. Do not ask the user to relay anything
 The user still decides about keys, money, deletions and releases. In the product, only the person at the screen approves a fix. While testing, you may approve fixes on `demo-shop/` only, and undo them afterwards.
 
 ## Now
-- C9, second part: projects whose page runs on its own server, then an API for X5
+- API for X5: set up a project and switch projects from the interface
 
 ## Next
-Watched folder must belong to the tested project (R005), then C19 Toolbox. After that: C10, C12, C13, C14
+C9 second part (page on its own server), C10, C12, C14. C13 needs a real model, so it waits for the user's key.
 
 ## Done
+- C19 to C22 Toolbox with 30 tools and project checks. Every tool ran with its real program on GitHub, except Sentry and Langfuse, which need an account
+- R005-3, -4, -6, -7: project identity, watching by the server, self-test of the complete fix path
 - C1 Paired runs, stage rules, local API
 - C15 Website check engine. Review R001 answered
 - C2 to C7 Investigator, with real examples in `contracts/examples/`

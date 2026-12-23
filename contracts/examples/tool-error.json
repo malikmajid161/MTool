@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082031-2c35f9",
+  "tool_id": "sqlite",
+  "tool_name": "Look into SQLite",
+  "title": "Look into SQLite",
+  "status": "error",
+  "outcome": null,
+  "summary": "Look into SQLite could not finish",
+  "started_at": "2026-12-23T08:20:31.021Z",
+  "finished_at": "2026-12-23T08:20:31.026Z",
+  "duration_ms": 4,
+  "inputs": {
+    "file": "shop.db",
+    "query": "DELETE FROM orders"
+  },
+  "problems": [],
+  "metrics": [],
+  "tables": [],
+  "text": "",
+  "values": {},
+  "files": [],
+  "session": null,
+  "steps": [],
+  "error": "SQLite says: attempt to write a readonly database"
+}

@@ -58,6 +58,3 @@ Each task lists its owner and needs. Current progress is in `.work/claude.md` an
 | C13 | Claude | Benchmark: coding agent alone, with evidence, with experiments | C7 |
 | X6 | Codex | Command menu, keyboard map, compare two checks, final accessibility and visual audit | X1 to X4 |
 | C14 | Claude | Installable Windows application | C11, X6 |
-
-## Later
-k6, Lighthouse, axe-core, Promptfoo and Langfuse adapters. Each one joins only when its output is used by another tool in an investigation.

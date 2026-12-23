@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "order-is-saved-with-the-right-total",
+  "name": "Order is saved with the right total",
+  "steps": [
+    {
+      "tool_id": "bruno",
+      "title": "Place an order",
+      "inputs": {
+        "method": "POST",
+        "url": "http://localhost:3999/api/orders",
+        "body": "{\"quantity\":2}",
+        "expect_status": "201"
+      },
+      "keep": {
+        "order_id": "order.id",
+        "total": "order.total"
+      }
+    },
+    {
+      "tool_id": "sqlite",
+      "title": "Read the saved order",
+      "inputs": {
+        "file": "shop.db",
+        "query": "SELECT id, total FROM orders WHERE id = {{order_id}}"
+      },
+      "keep": {
+        "saved": "total"
+      }
+    },
+    {
+      "tool_id": "ajv",
+      "title": "Both totals agree",
+      "inputs": {
+        "data": "{\"saved\":{{saved}}}",
+        "schema": "{\"properties\":{\"saved\":{\"const\":{{total}}}}}"
+      },
+      "keep": {}
+    }
+  ]
+}

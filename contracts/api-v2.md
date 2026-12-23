@@ -56,7 +56,47 @@ Values marked `secret` are never returned. Clear them from the form after sendin
 - Types: `contracts/health.ts`. A repository that cannot be copied ends as `status: "error"` with the reason in `error`.
 - `allow_runs` for a repository installs its packages and runs its tests on this computer. Say so and leave it off by default.
 
+## Toolbox
+
+Types: `contracts/toolbox.ts`. All 30 tools have the same form, so one form component and one result component serve all of them.
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `GET /api/toolbox` | none | `200 ToolInfo[]`, in the order of the list of 30 | |
+| `POST /api/toolbox/:id/install` | `{}` | `202 {"run_id":"..."}` | `400 not_installable`, `409 busy` |
+| `POST /api/toolbox/:id/runs` | `{"inputs":{"url":"..."},"title":"optional"}` | `202 {"run_id":"..."}` | `400 invalid_inputs`, `404 not_found`, `409 needs_install`, `409 missing`, `409 busy` |
+| `GET /api/tool-runs` | none | `200 ToolRunListItem[]` | |
+| `GET /api/tool-runs/:id` | none | `200 ToolRun` | `404 not_found` |
+| `GET /api/tool-runs/:id/events` | none | event stream of `ToolEvent` | `404 not_found` |
+| `GET /api/tool-runs/:id/files/:name` | none | A file named in `files`. A `.png` can be shown, others are downloads | `404 not_found` |
+| `GET /api/tool-sessions` | none | `200 ToolSession[]`: servers that are open now | |
+| `POST /api/tool-sessions/:id/stop` | `{}` | `200 {}` | `404 not_found` |
+| `GET /api/project-checks` | none | `200 {"checks":ProjectCheck[],"unreadable":[{"file","message"}]}` | |
+| `POST /api/project-checks` | `NewProjectCheck` | `201 ProjectCheck`, saved in `mtool-checks/` of the project | `400 invalid_check`, `409 check_exists` |
+| `PUT /api/project-checks/:id` | `NewProjectCheck` | `200 ProjectCheck` | `400 invalid_check`, `404 not_found` |
+| `POST /api/project-checks/:id/runs` | `{}` | `202 {"run_id":"..."}`, a `ToolRun` with `steps` | `404 not_found`, `409 busy` |
+
+- Build the form from `ToolInfo.fields`. Send every value as text. Clear `secret` fields after sending. They are never stored or returned.
+- `state` `needs_install`: show `message`, `install.packages` and a button. `missing`: show `message`, it says what the user has to do.
+- `serves: true`: the result has `session.url` while the server runs. Offer "Open" and "Stop". `session` is `null` after it was stopped.
+- `outcome` `info` means that nothing was judged. Do not show it as passed.
+- In a project check, `keep` names a value of a step, such as `{"order_id":"order.id"}`. A later step writes `{{order_id}}`. Possible paths are the keys of `values` of an earlier run. A key or password is written as `{{env.NAME}}` and comes from the project's `.env`.
+- `POST` bodies may contain `project_id`. A different project answers `409 other_project`.
+
+## Watching the project
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `GET /api/project` | none | now also `project_id` and `folder` | |
+| `GET /api/watch` | none | `200 WatchState` | |
+| `POST /api/watch` | `{"active":true,"build":"...","project_id":"..."}` or `{"active":false}` | `200 WatchState` | `400 unknown_build`, `409 other_project` |
+
+- The server watches the folder of the tested project itself. It continues when the page is closed. Two folders with the same settings have different `project_id`.
+- `POST /api/checks` accepts `project_id` as well and answers `409 other_project`.
+
 ## Examples
+
+`tool-*.json` are real results of the tools on a small sample project.
 
 `contracts/examples/investigation-*.json` and `recipe-*.json` are real output of the demo shop. In `investigation-team.json` the experiments are real, but the agents' texts came from a test server, not from a real model.
 

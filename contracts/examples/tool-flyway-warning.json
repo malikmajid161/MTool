@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223082030-e44a8d",
+  "tool_id": "flyway",
+  "tool_name": "Database changes (Flyway migrations)",
+  "title": "Database changes (Flyway migrations)",
+  "status": "finished",
+  "outcome": "passed",
+  "summary": "2 migrations, 2 ran on an empty database",
+  "started_at": "2026-12-23T08:20:30.078Z",
+  "finished_at": "2026-12-23T08:20:30.998Z",
+  "duration_ms": 920,
+  "inputs": {
+    "folder": "db/migration",
+    "try": "true",
+    "connection": ""
+  },
+  "problems": [
+    {
+      "id": "t1",
+      "area": "database",
+      "severity": "warning",
+      "place": {
+        "file": "db/migration/V2__drop_total.sql",
+        "line": 2,
+        "first_line": 1,
+        "lines": [
+          "ALTER TABLE orders",
+          "  DROP COLUMN total;",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "title": "This migration deletes a column",
+      "why": "The old version of the app fails while both versions run, and the values are gone.",
+      "fix": "First release code that no longer uses the column. Delete it in a later release."
+    }
+  ],
+  "metrics": [],
+  "tables": [
+    {
+      "title": "Migrations",
+      "columns": [
+        "File",
+        "Version",
+        "On an empty database",
+        "In your database"
+      ],
+      "rows": [
+        [
+          "V1__orders.sql",
+          "1",
+          "works",
+          "not compared"
+        ],
+        [
+          "V2__drop_total.sql",
+          "2",
+          "works",
+          "not compared"
+        ]
+      ],
+      "more": 0
+    },
+    {
+      "title": "Tables that the migrations make",
+      "columns": [
+        "table_name",
+        "columns"
+      ],
+      "rows": [
+        [
+          "orders",
+          "id integer"
+        ]
+      ],
+      "more": 0
+    }
+  ],
+  "text": "",
+  "values": {},
+  "files": [],
+  "session": null,
+  "steps": [],
+  "error": null
+}
