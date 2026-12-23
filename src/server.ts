@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
@@ -6,7 +6,11 @@ import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../
 import type { Investigation, InvestigationEvent, InvestigationListItem, NewProposal } from "../contracts/investigation.ts";
 import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
 import { loadManifest, newCheck, runCheck } from "./check.ts";
-import { HOME, OUTPUT } from "./project.ts";
+import { HOME, OUTPUT, PROJECT } from "./project.ts";
+import type { HealthEvent, HealthListItem, HealthReview } from "../contracts/health.ts";
+import { cloneRepository, parseRepository } from "./health/github.ts";
+import { newReview, runReview, type ReviewOptions } from "./health/review.ts";
+import { selfFlows, serveSelf } from "./self.ts";
 import { RequestError } from "./errors.ts";
 import { askAi } from "./investigate/ai.ts";
 import { aiState } from "./team/client.ts";
@@ -74,6 +78,8 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   const jobs = new Jobs();
   const checks = new Store<Check>(output, "evidence.json");
   const sitesFolder = join(output, "sites");
+  const healthFolder = join(output, "health");
+  const reviews = new Store<HealthReview>(healthFolder, "health.json");
   const sites = new Store<SiteCheck>(sitesFolder, "site.json");
 
   const casesFolder = join(output, "investigations");
@@ -255,6 +261,37 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       json(res, 202, {});
     },
 
+    "GET health-reviews": async (_req, res) => json(res, 200, (await reviews.list()).map(({ review_id, project, status, verdict, summary, started_at }): HealthListItem => ({ review_id, project, status, verdict, summary, started_at }))),
+    "POST health-reviews": async (req, res) => {
+      const { repository, allow_runs, ai } = await readBody(req);
+      const repo = repository === undefined || repository === null || repository === "" ? null : parseRepository(String(repository));
+      if (!repo && allow_runs !== true) throw new RequestError(400, "not_allowed", "Allow Mtool to run the tests and tools of your project");
+      if (ai === true && aiState().status === "off") throw new RequestError(400, "ai_off", aiState().message);
+      const review = newReview(PROJECT);
+      if (repo) review.project = `${repo.owner}/${repo.name}`;
+      background(reviews, review.review_id, review, jobs.run<HealthEvent, void>("health", review.review_id, async (send) => {
+        let copy: Awaited<ReturnType<typeof cloneRepository>> | undefined, flows: ReviewOptions["flows"] = [];
+        try {
+          if (repo) { send({ type: "progress", step: `Copying ${review.project}`, at: new Date().toISOString() }); copy = await cloneRepository(repo); }
+          const self = !repo && resolve(PROJECT) === resolve(HOME);
+          const serve = async () => { const app = await serveSelf(join(healthFolder, "app")); flows = selfFlows(app.url); return app; };
+          await runReview(review, copy?.root ?? PROJECT, healthFolder, send, { ...(self && { serve }), get flows() { return flows; }, ai: ai === true, runs: !repo || allow_runs === true, install: !!repo && allow_runs === true });
+        } catch (e) {
+          Object.assign(review, { status: "error", summary: "The review could not start", error: (e as Error).message, finished_at: new Date().toISOString() });
+          await mkdir(join(healthFolder, review.review_id), { recursive: true });
+          await writeFile(join(healthFolder, review.review_id, "health.json"), JSON.stringify(review, null, 2));
+        } finally { await copy?.remove(); }
+      }));
+      json(res, 202, { review_id: review.review_id });
+    },
+    "GET health-reviews/:id": async (_req, res, [id]) => { const r = await reviews.load(id!); if (!r) throw missing("health review"); json(res, 200, jobs.isRunning("health", id!) ? { ...r, status: "running" } : r); },
+    "GET health-reviews/:id/events": async (req, res, [id]) => { const r = await reviews.load(id!); if (!r) throw missing("health review"); jobs.stream("health", id!, req, res, { type: "done", step: r.summary, at: r.finished_at } as HealthEvent); },
+    "GET health-reviews/:id/report": async (_req, res, [id]) => {
+      if (!(await reviews.load(id!))) throw missing("health review");
+      const text = await readFile(reviews.path(id!, "health.md"), "utf8").catch(() => { throw missing("report"); });
+      res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", "Content-Disposition": 'attachment; filename="health-review.md"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.end(text);
+    },
     "GET recipes": async (_req, res) => json(res, 200, await listRecipes()),
     "POST recipes": async (req, res) => {
       const { investigation_id, name } = await readBody(req);

@@ -46,15 +46,15 @@ export function program(command: string[]): [string, string[]] {
 /** Commands such as "npm start" begin further programs. On Linux and macOS a group of their own lets all of them be stopped. */
 const running = new Set<ChildProcess>();
 const ownGroup = process.platform !== "win32";
-function launch(command: string[], root: string, env: Record<string, string>): ChildProcess {
-  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(MTOOL_|GROQ_API_KEY$|npm_|INIT_CWD$)/i.test(name)));
+export function launch(command: string[], root: string, env: Record<string, string>): ChildProcess {
+  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(MTOOL_|GROQ_API_KEY$|npm_|INIT_CWD$|NODE_TEST_CONTEXT$)/i.test(name)));
   const [file, args] = program(command);
   const child = spawn(file, args, { cwd: root, env: { ...own, ...env }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: ownGroup });
   running.add(child);
   child.once("close", () => running.delete(child));
   return child;
 }
-function kill(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM") {
+export function kill(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM") {
   if (!child.pid) return;
   if (ownGroup) try { process.kill(-child.pid, signal); } catch { /* the group has already ended */ }
   else spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });

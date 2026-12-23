@@ -81,3 +81,15 @@ This is the main path of the product: failure, cause, plan, approval, fix, proof
 - Every example in `contracts/examples/investigation-*.json` and `recipe-*.json` has been viewed in both themes at 360, 1280 and 1920px.
 - A full pass works against the live backend: check, investigate, edit, verify, save recipe, run recipe on two builds.
 - Tests cover 1.1, 2.2, 3.2, 4.2, 5.4, 5.5, 6.1, 6A.1 to 6A.7, 6B.1, 6B.5 and 7.3.
+
+## Health review (X10)
+The user asked for this on 2026-12-23: the exact line, the fix for each finding, a review of the whole project, and GitHub addresses.
+
+10.1. THE Workbench SHALL offer a review of the project and a field for a GitHub address on one screen.
+10.2. BEFORE anything runs, THE Workbench SHALL say that a review of the project runs its tests, and ask. For a repository, running its code SHALL be a separate choice that is off.
+10.3. THE Workbench SHALL show the verdict, the summary and the areas first, then `problems` in the given order.
+10.4. For each problem, THE Workbench SHALL show the file and line, the lines of code with the line marked, "why" and "fix". Nobody should have to open a second page for the fix.
+10.5. WHEN `certainty` is `likely`, THE Workbench SHALL say "most likely place". WHEN the area is `opinion`, it SHALL say that an AI wrote it and nothing tested it.
+10.6. THE Workbench SHALL show `experts` by group, with the verdict, links to the problems, and the questions as open questions for the user.
+10.7. THE Workbench SHALL filter by area and severity, and offer the report as a download.
+10.8. THE Workbench SHALL show "not checked" areas and `limits`. A missing check must not look like a good result.

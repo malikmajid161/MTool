@@ -54,7 +54,9 @@ export function fixedDatabase(text: string): number | null {
   for (const [i, raw] of lines.entries()) {
     const line = raw.replace(/(^|\s)\/\/.*$/, "");
     if (/process\.env|import\.meta\.env/.test(line)) continue;
-    if (/["'`]postgres(ql)?:\/\/[^"'`]+/i.test(line)) return i + 1;
+    // An address with a variable host or port is built while the program runs, so it is not one fixed database.
+    const url = /["'`]postgres(?:ql)?:\/\/([^"'`]+)/i.exec(line)?.[1];
+    if (url && !/\$\{/.test(url.split("@").at(-1)!.split("/")[0]!)) return i + 1;
     if (/\bhost\s*:\s*["'`]/.test(line) && /\b(database|password|user)\s*:/.test(lines.slice(Math.max(0, i - 5), i + 6).join("\n"))) return i + 1;
   }
   return null;

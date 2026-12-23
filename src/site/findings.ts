@@ -14,6 +14,8 @@ export interface NewFinding {
   page_id: string;
   evidence: string[];
   occurrences?: number;
+  /** What the checking tool says about the first element. */
+  advice?: string | undefined;
 }
 
 export const shorten = (text: string, max = 300) => { const t = text.replace(/\s+/g, " ").trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
@@ -25,7 +27,7 @@ export class Findings {
     const key = `${f.category}/${f.key}`;
     let found = this.#map.get(key);
     if (!found) {
-      found = { id: `f${this.#map.size + 1}`, category: f.category, severity: f.severity, title: f.title, impact: f.impact, fix: f.fix, page_ids: [], evidence: [], occurrences: 0 };
+      found = { id: `f${this.#map.size + 1}`, category: f.category, severity: f.severity, title: f.title, impact: f.impact, fix: f.advice ? `${shorten(f.advice)}. ${f.fix}` : f.fix, page_ids: [], evidence: [], occurrences: 0 };
       this.#map.set(key, found);
     }
     if (RANK[f.severity] < RANK[found.severity]) found.severity = f.severity;

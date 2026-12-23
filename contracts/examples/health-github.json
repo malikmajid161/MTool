@@ -1,0 +1,767 @@
+{
+  "schema_version": 1,
+  "review_id": "20261223011209-6b176e",
+  "project": "malikmajid161/MTool",
+  "status": "finished",
+  "verdict": "needs_work",
+  "summary": "0 problems, 7 warnings and 3 notes. Start with: orders.product_id points to another table without an index.",
+  "started_at": "2026-12-23T01:12:09.770Z",
+  "finished_at": "2026-12-23T01:12:11.381Z",
+  "areas": [
+    {
+      "area": "security",
+      "status": "good",
+      "message": "No stored secrets and no fixed database connection"
+    },
+    {
+      "area": "types",
+      "status": "not_checked",
+      "message": "Not run, because this code was only copied for reading. Allow it to run to include this"
+    },
+    {
+      "area": "lint",
+      "status": "not_checked",
+      "message": "Not run, because this code was only copied for reading. Allow it to run to include this"
+    },
+    {
+      "area": "database",
+      "status": "problems",
+      "message": "2 findings"
+    },
+    {
+      "area": "reliability",
+      "status": "problems",
+      "message": "2 findings"
+    },
+    {
+      "area": "delivery",
+      "status": "good",
+      "message": "2 findings"
+    },
+    {
+      "area": "documents",
+      "status": "good",
+      "message": "1 finding"
+    },
+    {
+      "area": "structure",
+      "status": "problems",
+      "message": "3 findings"
+    },
+    {
+      "area": "packages",
+      "status": "good",
+      "message": "No known weaknesses"
+    },
+    {
+      "area": "tests",
+      "status": "not_checked",
+      "message": "Not run, because this code was only copied for reading. Allow it to run to include this"
+    },
+    {
+      "area": "interface",
+      "status": "not_checked",
+      "message": "Not run, because this code was only copied for reading. Allow it to run to include this"
+    }
+  ],
+  "problems": [
+    {
+      "id": "h1",
+      "area": "database",
+      "place": {
+        "file": "demo-shop/schema.sql",
+        "line": 6,
+        "first_line": 4,
+        "lines": [
+          "CREATE TABLE orders (",
+          "  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),",
+          "  product_id text NOT NULL REFERENCES products(id),",
+          "  quantity int NOT NULL CHECK (quantity > 0),",
+          "  coupon text REFERENCES coupons(code),"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "orders.product_id points to another table without an index",
+      "why": "Joins and deletes read the whole table, which gets slow as it grows.",
+      "fix": "Add: CREATE INDEX ON orders (product_id);"
+    },
+    {
+      "id": "h2",
+      "area": "database",
+      "place": {
+        "file": "demo-shop/schema.sql",
+        "line": 8,
+        "first_line": 6,
+        "lines": [
+          "  product_id text NOT NULL REFERENCES products(id),",
+          "  quantity int NOT NULL CHECK (quantity > 0),",
+          "  coupon text REFERENCES coupons(code),",
+          "  total numeric(12,2) NOT NULL,",
+          "  created_at timestamptz NOT NULL DEFAULT now()"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "orders.coupon points to another table without an index",
+      "why": "Joins and deletes read the whole table, which gets slow as it grows.",
+      "fix": "Add: CREATE INDEX ON orders (coupon);"
+    },
+    {
+      "id": "h3",
+      "area": "reliability",
+      "place": {
+        "file": "demo-shop/server.js",
+        "line": 10,
+        "first_line": 8,
+        "lines": [
+          "const correctTotal = (price, quantity, percent) => (price * quantity * (100 - percent)) / 100;",
+          "const { saveOrder, confirmTotal = correctTotal, changePage = (html) => html } = await import(`./builds/${build}/save-order.js`);",
+          "const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });",
+          "const page = changePage(await readFile(new URL(\"./public/index.html\", import.meta.url), \"utf8\"));",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "A lost database connection can stop the whole app",
+      "why": "The pool reports such an error as an event. Node.js ends the program when nobody listens.",
+      "fix": "Add pool.on(\"error\", (error) => console.error(error))."
+    },
+    {
+      "id": "h4",
+      "area": "reliability",
+      "place": {
+        "file": "src/site/visit.ts",
+        "line": 18,
+        "first_line": 16,
+        "lines": [
+          "const OBSERVE = `(() => {",
+          "  const m = (window.__mtool = { paint: null, shift: 0 });",
+          "  const watch = (type, use) => { try { new PerformanceObserver((l) => l.getEntries().forEach(use)).observe({ type, buffered: true }); } catch {} };",
+          "  watch(\"largest-contentful-paint\", (e) => (m.paint = e.startTime));",
+          "  watch(\"layout-shift\", (e) => { if (!e.hadRecentInput) m.shift += e.value; });"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "An error is caught and thrown away",
+      "why": "The failure leaves no trace, so nobody can find it later.",
+      "fix": "Handle the error, log it, or write in a comment why it may be ignored."
+    },
+    {
+      "id": "h5",
+      "area": "structure",
+      "place": {
+        "file": "src/investigate/audit.ts",
+        "line": 1,
+        "first_line": 1,
+        "lines": [
+          "import pg from \"pg\";",
+          "import type { Scalar } from \"../../contracts/evidence.ts\";",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [
+        {
+          "file": "src/jobs.ts",
+          "line": 1
+        },
+        {
+          "file": "src/recipes.ts",
+          "line": 1
+        },
+        {
+          "file": "src/site/visit.ts",
+          "line": 1
+        },
+        {
+          "file": "src/snapshot.ts",
+          "line": 1
+        },
+        {
+          "file": "ui/src/FixReview.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/Landing.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/RepositorySetup.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/SiteReport.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/TraceStart.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/siteValidation.ts",
+          "line": 1
+        },
+        {
+          "file": "ui/src/useWorkbench.ts",
+          "line": 1
+        }
+      ],
+      "severity": "warning",
+      "title": "12 source files are named in no test",
+      "why": "A mistake in them is found by users first. They may still be covered through other files.",
+      "fix": "Begin with the file that handles money, access or deletion."
+    },
+    {
+      "id": "h6",
+      "area": "structure",
+      "place": {
+        "file": "src/site/visit.ts",
+        "line": 50,
+        "first_line": 48,
+        "lines": [
+          "    catch (e) {",
+          "      result.error = firstLine(e);",
+          "      findings.add({ key: `load ${o.url}`, category: \"page_error\", severity: \"problem\", title: \"A page does not load\", impact: \"Visitors cannot open this page.\", fix: \"Open the page yourself and check the server log for the same time.\", page_id: id, evidence: [`${o.url}: ${result.error}`] });",
+          "      return { page: result, links: [] };",
+          "    }"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [
+        "src/site/visit.ts: 9 long lines",
+        "ui/src/CheckResult.tsx: 7 long lines",
+        "src/server.ts: 6 long lines",
+        "src/investigate/apply.ts: 5 long lines",
+        "src/investigate/investigate.ts: 5 long lines"
+      ],
+      "more_places": [
+        {
+          "file": "ui/src/CheckResult.tsx",
+          "line": 39
+        },
+        {
+          "file": "src/server.ts",
+          "line": 26
+        },
+        {
+          "file": "src/investigate/apply.ts",
+          "line": 83
+        },
+        {
+          "file": "src/investigate/investigate.ts",
+          "line": 139
+        },
+        {
+          "file": "ui/src/App.tsx",
+          "line": 33
+        },
+        {
+          "file": "ui/src/EvidenceDrawer.tsx",
+          "line": 31
+        }
+      ],
+      "severity": "warning",
+      "title": "7 files have many lines over 220 characters",
+      "why": "A reviewer cannot see the whole statement, and a change of one word marks the whole line.",
+      "fix": "Break long statements. A formatter such as Prettier does it for the whole project."
+    },
+    {
+      "id": "h7",
+      "area": "structure",
+      "place": {
+        "file": "ui/src/InvestigationView.tsx",
+        "line": 1,
+        "first_line": 1,
+        "lines": [
+          "import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';",
+          "import type {",
+          "  Investigation,"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "warning",
+      "title": "ui/src/InvestigationView.tsx has 564 lines",
+      "why": "Large files collect several duties. Changes in them collide and are hard to review.",
+      "fix": "Split it by duty. Start with the part that changes most often."
+    },
+    {
+      "id": "h8",
+      "area": "documents",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "The project has no license",
+      "why": "Others may read the code but may not legally use it.",
+      "fix": "Add a LICENSE file, or state in the README that all rights are reserved."
+    },
+    {
+      "id": "h9",
+      "area": "delivery",
+      "place": {
+        "file": "package.json",
+        "line": 30,
+        "first_line": 28,
+        "lines": [
+          "  \"dependencies\": {",
+          "    \"axe-core\": \"4.14.1\",",
+          "    \"embedded-postgres\": \"19.0.0-beta.20\",",
+          "    \"pg\": \"8.23.1\",",
+          "    \"playwright-core\": \"1.66.1\""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "embedded-postgres is an unfinished version (19.0.0-beta.20)",
+      "why": "It can still change or have known faults.",
+      "fix": "Check whether a finished version exists. If not, write down why this one is needed."
+    },
+    {
+      "id": "h10",
+      "area": "delivery",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "There is no list of changes",
+      "why": "Users cannot see what a new version does or breaks.",
+      "fix": "Start CHANGELOG.md with the first release."
+    }
+  ],
+  "experts": [
+    {
+      "role": "Product Manager",
+      "group": "Product and design",
+      "status": "no_concern",
+      "questions": [
+        "Which real person has this problem, and what do they use today?",
+        "Which one number shows that the product helps?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Product Designer",
+      "group": "Product and design",
+      "status": "not_applicable",
+      "questions": [
+        "Can a new user name the next step on every screen within five seconds?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "UX Researcher",
+      "group": "Product and design",
+      "status": "not_applicable",
+      "questions": [
+        "How many people outside the team have used it while you only watched? What stopped them?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Technical Writer",
+      "group": "Product and design",
+      "status": "no_concern",
+      "questions": [
+        "Has somebody new followed the README from an empty computer to the first result?"
+      ],
+      "problem_ids": [
+        "h8"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Frontend Engineer",
+      "group": "Building",
+      "status": "not_applicable",
+      "questions": [],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Backend Engineer",
+      "group": "Building",
+      "status": "concerns",
+      "questions": [
+        "What happens when the same request arrives twice?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 3 more."
+    },
+    {
+      "role": "Full-Stack Engineer",
+      "group": "Building",
+      "status": "not_applicable",
+      "questions": [],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Mobile Engineer",
+      "group": "Building",
+      "status": "not_applicable",
+      "questions": [
+        "Was it used on a real phone with a slow connection?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Platform Engineer",
+      "group": "Building",
+      "status": "no_concern",
+      "questions": [
+        "Can a new developer start it with one command?"
+      ],
+      "problem_ids": [
+        "h9",
+        "h10"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Tech Lead",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Which part would nobody else on the team dare to change?"
+      ],
+      "problem_ids": [
+        "h5",
+        "h6",
+        "h7"
+      ],
+      "verdict": "12 source files are named in no test (src/investigate/audit.ts:1), and 2 more."
+    },
+    {
+      "role": "Staff Engineer",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Which decision is most expensive to take back, and is it written down?"
+      ],
+      "problem_ids": [
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "h7"
+      ],
+      "verdict": "A lost database connection can stop the whole app (demo-shop/server.js:10), and 4 more."
+    },
+    {
+      "role": "Principal Engineer",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "What breaks first at ten times the load?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h5",
+        "h6",
+        "h7"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 4 more."
+    },
+    {
+      "role": "Engineering Manager",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Who takes over when the main author is away for a month?"
+      ],
+      "problem_ids": [
+        "h5",
+        "h6",
+        "h7",
+        "h9",
+        "h10"
+      ],
+      "verdict": "12 source files are named in no test (src/investigate/audit.ts:1), and 2 more."
+    },
+    {
+      "role": "Technical Program Manager",
+      "group": "Technical leadership",
+      "status": "no_concern",
+      "questions": [
+        "Which open task blocks the most others?"
+      ],
+      "problem_ids": [
+        "h8",
+        "h9",
+        "h10"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "QA Engineer",
+      "group": "Quality",
+      "status": "not_applicable",
+      "questions": [
+        "Which case did a user report that no test had covered?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Test Automation Engineer (SDET)",
+      "group": "Quality",
+      "status": "concerns",
+      "questions": [
+        "Does the same test run always give the same result?"
+      ],
+      "problem_ids": [
+        "h5"
+      ],
+      "verdict": "12 source files are named in no test (src/investigate/audit.ts:1)."
+    },
+    {
+      "role": "DevOps Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "How long does it take from a merged change to a running one?"
+      ],
+      "problem_ids": [
+        "h9",
+        "h10"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Release Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "Can you return to the last version within ten minutes?"
+      ],
+      "problem_ids": [
+        "h9",
+        "h10"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Site Reliability Engineer (SRE)",
+      "group": "Operations and security",
+      "status": "concerns",
+      "questions": [
+        "Who learns first that it is down: you or a user?"
+      ],
+      "problem_ids": [
+        "h3",
+        "h4"
+      ],
+      "verdict": "A lost database connection can stop the whole app (demo-shop/server.js:10), and 1 more."
+    },
+    {
+      "role": "Application Security Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "Who may see whose data, and which test proves it?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Database Administrator (DBA)",
+      "group": "Operations and security",
+      "status": "concerns",
+      "questions": [
+        "When was a backup last restored as a test?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 1 more."
+    },
+    {
+      "role": "Data Engineer",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Data Analyst",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Data Scientist",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Machine Learning Engineer",
+      "group": "Data and science",
+      "status": "concerns",
+      "questions": [
+        "What does the app do when the model is slow, wrong or switched off?"
+      ],
+      "problem_ids": [
+        "h3",
+        "h4"
+      ],
+      "verdict": "A lost database connection can stop the whole app (demo-shop/server.js:10), and 1 more."
+    },
+    {
+      "role": "Applied Scientist",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "questions": [
+        "On which fixed set of examples was the model measured, and against which simple method?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Research Scientist",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "questions": [
+        "Which claim about the model could be proven wrong, and how?"
+      ],
+      "problem_ids": [],
+      "verdict": "Nothing of this role's work could be checked."
+    },
+    {
+      "role": "Technical Support Engineer",
+      "group": "Customers",
+      "status": "concerns",
+      "questions": [
+        "Can a user send you one file that explains a failure?"
+      ],
+      "problem_ids": [
+        "h3",
+        "h4"
+      ],
+      "verdict": "A lost database connection can stop the whole app (demo-shop/server.js:10), and 1 more."
+    },
+    {
+      "role": "Solutions Engineer",
+      "group": "Customers",
+      "status": "no_concern",
+      "questions": [
+        "Has it worked in a project that you did not write?"
+      ],
+      "problem_ids": [
+        "h8",
+        "h9",
+        "h10"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Director of Engineering",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Which two problems will you not solve this quarter?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "h7",
+        "h8",
+        "h9",
+        "h10"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 6 more."
+    },
+    {
+      "role": "VP of Engineering",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Does the team spend its time on the problem that customers pay for?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "h7",
+        "h8",
+        "h9",
+        "h10"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 6 more."
+    },
+    {
+      "role": "Chief Technology Officer (CTO)",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Why would a customer choose this over what they already have?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "h7",
+        "h8",
+        "h9",
+        "h10"
+      ],
+      "verdict": "orders.product_id points to another table without an index (demo-shop/schema.sql:6), and 6 more."
+    }
+  ],
+  "ai": {
+    "used": false,
+    "model": null,
+    "message": "No AI was used. Every finding comes from a tool or a test."
+  },
+  "limits": [
+    "types: Not run, because this code was only copied for reading. Allow it to run to include this",
+    "lint: Not run, because this code was only copied for reading. Allow it to run to include this",
+    "tests: Not run, because this code was only copied for reading. Allow it to run to include this",
+    "interface: Not run, because this code was only copied for reading. Allow it to run to include this",
+    "A clean result means that these checks found nothing. It does not prove that the project has no mistakes",
+    "Whether people need the product cannot be seen in its code"
+  ],
+  "error": null
+}

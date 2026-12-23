@@ -25,6 +25,8 @@ Each task lists its owner and needs. Current progress is in `.work/claude.md` an
 | C7 | Claude | AI proposes a cause and a fix; works fully without a key | C5, C6 |
 | C16 | Claude | Agent team: analyst, two independent fixers, skeptic, reporter. Experiments decide | C7 |
 | C17 | Claude | Approved fix: plan, approval, change in the project, test there, rollback, undo, report | C6 |
+| C18 | Claude | Health review of a project or a GitHub repository, with file, line, fix and the view of 32 roles | C15 |
+| X10 | Codex | Health review screen. Next after X9 | C18 |
 | X9 | Codex | Fix plan, approval, result, undo, report download. First after X2 | C17 |
 | X8 | Codex | Agent team view | C16 |
 | X2 | Codex | Investigation workspace: ledger, experiment matrix, write timeline | C2 |

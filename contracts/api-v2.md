@@ -43,6 +43,19 @@ Types: `contracts/site.ts`.
 
 Values marked `secret` are never returned. Clear them from the form after sending.
 
+## Health review
+
+| Route | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `POST /api/health-reviews` | `{"allow_runs":true}` for the project, `{"repository":"https://github.com/owner/name"}` for GitHub. Optional: `"ai":true`, and `"allow_runs":true` for a repository | `202 {"review_id":"..."}` | `400 not_allowed`, `400 invalid_repository`, `400 ai_off`, `409 busy` |
+| `GET /api/health-reviews` | none | `200 HealthListItem[]` | |
+| `GET /api/health-reviews/:id` | none | `200 HealthReview` | `404 not_found` |
+| `GET /api/health-reviews/:id/events` | none | event stream of `HealthEvent` | `404 not_found` |
+| `GET /api/health-reviews/:id/report` | none | `200 text/markdown`, a download | `404 not_found` |
+
+- Types: `contracts/health.ts`. A repository that cannot be copied ends as `status: "error"` with the reason in `error`.
+- `allow_runs` for a repository installs its packages and runs its tests on this computer. Say so and leave it off by default.
+
 ## Examples
 
 `contracts/examples/investigation-*.json` and `recipe-*.json` are real output of the demo shop. In `investigation-team.json` the experiments are real, but the agents' texts came from a test server, not from a real model.
@@ -54,4 +67,5 @@ Values marked `secret` are never returned. Clear them from the form after sendin
 | `investigation-plan.json` | A failed change, then a verified change whose plan waits for approval |
 | `investigation-applied.json` | The approved fix is in the project and passed there |
 | `investigation-team.json` | Two rounds of the agent team |
+| `health-self.json`, `health-github.json` | Review of Mtool, and of a public repository that was only read |
 | `recipe-verified.json`, `recipe-run-passed.json`, `recipe-run-failed.json` | A recipe and its runs |

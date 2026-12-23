@@ -217,3 +217,13 @@ Two findings shape this project:
   2. **A model reads the code and writes the manifest** - Pros: works for more projects | Cons: can invent fields, needs a key, sends code away
 - **Decision:** Option 1. The developer confirms every rule and works out the correct value alone. Mtool shows the bug case next to the working case, but never decides which one is right.
 - **Consequences:** The database variables of the project always point to the temporary database. A connection that is fixed in the code stops the setup. Secrets are replaced by name. After each run Mtool restores the rows itself, so the project needs no reset command. Results stay in Mtool's folder.
+
+## ADR-021: Expert roles speak from findings, not from imagination
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** The user wants a review as strict as one by 32 senior roles, with the line and the fix.
+- **Options Considered:**
+  1. **Checks that name file and line, sorted to the roles that answer for them** - Pros: every sentence can be checked, works without AI | Cons: sees only what a check exists for
+  2. **A model plays 32 people** - Pros: sounds rich | Cons: invents faults and praise, costs money, cannot be repeated
+- **Decision:** Option 1. A model can be added with a key. Its remarks need a quoted line that exists, are marked "opinion", and never make a project "broken".
+- **Consequences:** No score is given, because no number would have a meaning. Each role asks what only a person can answer. A repository from GitHub is copied and read, and its code runs only with permission.

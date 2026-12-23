@@ -14,10 +14,10 @@ export const isLocalHost = (host: string) => /^(localhost|127\.|10\.|192\.168\.|
 
 /** Runs before the page's own scripts, so early paints and shifts are counted. */
 const OBSERVE = `(() => {
-  const m = (window.__mtool = { paint: null, shift: 0 });
-  const watch = (type, use) => { try { new PerformanceObserver((l) => l.getEntries().forEach(use)).observe({ type, buffered: true }); } catch {} };
+  const m = (window.__mtool = { paint: null, shift: 0, moved: [] });
+  const watch = (type, use) => { try { new PerformanceObserver((l) => l.getEntries().forEach(use)).observe({ type, buffered: true }); } catch { /* this browser does not measure it */ } };
   watch("largest-contentful-paint", (e) => (m.paint = e.startTime));
-  watch("layout-shift", (e) => { if (!e.hadRecentInput) m.shift += e.value; });
+  watch("layout-shift", (e) => { if (e.hadRecentInput) return; m.shift += e.value; for (const s of e.sources ?? []) if (s.node?.outerHTML && m.moved.length < 5) m.moved.push(s.node.cloneNode(false).outerHTML); });
 })()`;
 
 export interface Visit { page: SitePage; links: string[] }
@@ -34,7 +34,7 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
   const failed: { url: string; reason: string }[] = [];
   const insecure = new Set<string>();
   const finished: Request[] = [];
-  page.on("pageerror", (e) => scriptErrors.push(`${e.name}: ${e.message}`));
+  page.on("pageerror", (e) => scriptErrors.push(`${e.name}: ${e.message}${/\((.+?:\d+:\d+)\)|at (\S+:\d+:\d+)/.exec(e.stack ?? "")?.[0].replace(/^at /, " at ") ?? ""}`));
   page.on("request", (r) => { result.metrics.requests++; if (r.url().startsWith("http:")) insecure.add(r.url()); });
   page.on("requestfinished", (r) => finished.push(r));
   page.on("requestfailed", (r) => { const why = r.failure()?.errorText ?? "failed"; if (why !== "net::ERR_ABORTED") failed.push({ url: r.url(), reason: why }); });
@@ -62,11 +62,11 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
       const n = performance.getEntriesByType("navigation")[0], m = window.__mtool ?? {};
       const meta = (name) => document.querySelector('meta[name="' + name + '" i]')?.content?.trim() ?? "";
       return {
-        first: n?.responseStart, dom: n?.domContentLoadedEventEnd, load: n?.loadEventEnd, paint: m.paint ?? null, shift: m.shift ?? null,
+        first: n?.responseStart, dom: n?.domContentLoadedEventEnd, load: n?.loadEventEnd, paint: m.paint ?? null, shift: m.shift ?? null, moved: m.moved ?? [],
         description: meta("description"), viewport: meta("viewport"), password: !!document.querySelector('input[type="password"]'),
         links: [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => typeof h === "string"),
       };
-    })()`) as { first?: number; dom?: number; load?: number; paint: number | null; shift: number | null; description: string; viewport: string; password: boolean; links: string[] };
+    })()`) as { first?: number; dom?: number; load?: number; paint: number | null; shift: number | null; moved: string[]; description: string; viewport: string; password: boolean; links: string[] };
     const ms = (v: number | null | undefined) => (v ? Math.round(v) : null);
     const m = Object.assign(result.metrics, {
       first_byte_ms: ms(read.first), dom_ready_ms: ms(read.dom), load_ms: ms(read.load), largest_paint_ms: ms(read.paint),
@@ -81,7 +81,7 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
     for (const f of new Map(failed.map((x) => [x.url, x])).values()) {
       findings.add({ key: f.url, category: "failed_request", severity: "problem", title: "A file or request on the page fails", impact: "An image, style, script or piece of data is missing for visitors.", fix: "Correct the address or restore the file.", page_id: id, evidence: [`${f.url}: ${f.reason}`] });
     }
-    speed(findings, id, m);
+    speed(findings, id, m, read.moved);
 
     const here = new URL(result.url);
     if (here.protocol === "http:" && !isLocalHost(here.hostname)) {
@@ -118,15 +118,15 @@ async function shoot(page: Page, o: VisitOptions, kind: string): Promise<string 
 }
 
 /** Limits are the published "good" and "poor" thresholds for Core Web Vitals. */
-function speed(findings: Findings, page_id: string, m: SitePage["metrics"]) {
-  const judge = (key: string, value: number | null, good: number, poor: number, title: string, impact: string, fix: string, show: (v: number) => string) => {
+function speed(findings: Findings, page_id: string, m: SitePage["metrics"], moved: string[]) {
+  const judge = (key: string, value: number | null, good: number, poor: number, title: string, impact: string, fix: string, show: (v: number) => string, more: string[] = []) => {
     if (value === null || value <= good) return;
-    findings.add({ key, category: "speed", severity: value > poor ? "problem" : "warning", title, impact, fix, page_id, evidence: [`${show(value)}. The recommended limit is ${show(good)}`] });
+    findings.add({ key, category: "speed", severity: value > poor ? "problem" : "warning", title, impact, fix, page_id, evidence: [`${show(value)}. The recommended limit is ${show(good)}`, ...more] });
   };
   const seconds = (v: number) => `${(v / 1000).toFixed(1)} seconds`;
   judge("paint", m.largest_paint_ms, 2500, 4000, "The main content appears late", "Visitors wait before they see the main image or text.", "Make the largest image smaller and load it first. Remove scripts that delay the page.", seconds);
   judge("first", m.first_byte_ms, 800, 1800, "The server answers slowly", "Every visitor waits before anything appears.", "Cache the page or speed up the work that the server does for it.", seconds);
-  judge("shift", m.layout_shift, 0.1, 0.25, "The page moves while it loads", "Visitors lose their place or press the wrong button.", "Give images, ads and embeds a fixed width and height.", (v) => v.toFixed(2));
+  judge("shift", m.layout_shift, 0.1, 0.25, "The page moves while it loads", "Visitors lose their place or press the wrong button.", "Give images, ads and embeds a fixed width and height.", (v) => v.toFixed(2), moved.map((h) => `moved: ${h}`));
 }
 
 async function accessibility(page: Page, page_id: string, findings: Findings) {
@@ -135,8 +135,8 @@ async function accessibility(page: Page, page_id: string, findings: Findings) {
   for (const v of results.violations) {
     findings.add({
       key: v.id, category: "accessibility", severity: v.impact === "critical" || v.impact === "serious" ? "problem" : v.impact === "moderate" ? "warning" : "note",
-      title: v.help, impact: `${v.description}. People who use a keyboard, a screen reader or need strong contrast are affected.`, fix: `${v.help}. Guide: ${v.helpUrl}`,
-      page_id, evidence: v.nodes.map((n) => `${n.target.join(" ")}: ${n.html}`), occurrences: v.nodes.length,
+      title: v.help, impact: `${v.description}. People who use a keyboard, a screen reader or need strong contrast are affected.`, fix: `Guide: ${v.helpUrl}`,
+      page_id, evidence: v.nodes.map((n) => `${n.target.join(" ")}: ${n.html}`), advice: v.nodes[0]?.failureSummary?.split("\n").slice(1).map((l) => l.trim()).join(". "), occurrences: v.nodes.length,
     });
   }
 }

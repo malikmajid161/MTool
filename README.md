@@ -38,6 +38,15 @@ Nateeja `mtool-output/<check_id>/` mein hota hai: `report.md`, `evidence.json` a
 
 Exit codes: `0` PASS, `1` VIOLATION, `2` UNSTABLE, BASELINE_FAILED, INCONCLUSIVE ya Mtool ka apna error.
 
+## Poore project ka health review
+
+```sh
+npm run health                                          # Mtool khud, ya --project se aap ka project
+npm run health -- https://github.com/owner/project      # GitHub ka koi bhi project
+```
+
+Har masla file aur line ke saath aata hai: kya ghalat hai, kyun, aur kya theek karna hai. Saath 32 senior roles ki nazar se khulasa bhi hota hai. GitHub ka code sirf parha jata hai, chalta nahi. Us ke tests bhi chalane hon to `--allow-runs` likhein, magar sirf aise project par jis par bharosa ho. `--ai` se model bhi code parhta hai, us ki raaye "opinion" likhi aati hai.
+
 ## Apna project test karna
 
 ```sh

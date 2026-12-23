@@ -1,0 +1,639 @@
+{
+  "schema_version": 1,
+  "review_id": "20261223011032-af169b",
+  "project": "Mtool",
+  "status": "finished",
+  "verdict": "needs_work",
+  "summary": "0 problems, 3 warnings and 2 notes. Start with: The page moves while it loads.",
+  "started_at": "2026-12-23T01:10:32.336Z",
+  "finished_at": "2026-12-23T01:11:43.939Z",
+  "areas": [
+    {
+      "area": "security",
+      "status": "good",
+      "message": "No stored secrets and no fixed database connection"
+    },
+    {
+      "area": "types",
+      "status": "good",
+      "message": "No type errors"
+    },
+    {
+      "area": "lint",
+      "status": "not_checked",
+      "message": "The project does not use ESLint"
+    },
+    {
+      "area": "database",
+      "status": "good",
+      "message": "The schema has no known weakness"
+    },
+    {
+      "area": "reliability",
+      "status": "good",
+      "message": "Outside calls have time limits and errors are not hidden"
+    },
+    {
+      "area": "delivery",
+      "status": "good",
+      "message": "1 finding"
+    },
+    {
+      "area": "documents",
+      "status": "good",
+      "message": "1 finding"
+    },
+    {
+      "area": "structure",
+      "status": "problems",
+      "message": "2 findings"
+    },
+    {
+      "area": "packages",
+      "status": "good",
+      "message": "No known weaknesses"
+    },
+    {
+      "area": "tests",
+      "status": "good",
+      "message": "All tests pass"
+    },
+    {
+      "area": "interface",
+      "status": "problems",
+      "message": "4 pages opened in a browser, 1 finding"
+    }
+  ],
+  "problems": [
+    {
+      "id": "h1",
+      "area": "interface",
+      "severity": "warning",
+      "title": "The page moves while it loads",
+      "why": "Visitors lose their place or press the wrong button. Seen once on 1 of 4 pages.",
+      "fix": "Give images, ads and embeds a fixed width and height.",
+      "place": {
+        "file": "ui/src/App.tsx",
+        "line": 59,
+        "first_line": 57,
+        "lines": [
+          "            </p>}</section>}",
+          "        </> : !issue && project && <TraceStart project={project} onPreview={setPreview}/>}",
+          "        <section id=\"history\" className=\"history\" aria-labelledby=\"history-title\">",
+          "          <div className=\"section-heading\">",
+          "            <h2 id=\"history-title\">Check history</h2>"
+        ],
+        "certainty": "likely"
+      },
+      "more_places": [],
+      "evidence": [
+        "0.16. The recommended limit is 0.10",
+        "moved: <section id=\"history\" class=\"history\" aria-labelledby=\"history-title\"></section>",
+        "moved: <footer></footer>",
+        "moved: <form></form>",
+        "moved: <a href=\"?investigation\" title=\"Investigations\"></a>"
+      ]
+    },
+    {
+      "id": "h2",
+      "area": "structure",
+      "place": {
+        "file": "src/investigate/audit.ts",
+        "line": 1,
+        "first_line": 1,
+        "lines": [
+          "import pg from \"pg\";",
+          "import type { Scalar } from \"../../contracts/evidence.ts\";",
+          ""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [
+        {
+          "file": "src/jobs.ts",
+          "line": 1
+        },
+        {
+          "file": "src/recipes.ts",
+          "line": 1
+        },
+        {
+          "file": "src/site/visit.ts",
+          "line": 1
+        },
+        {
+          "file": "src/snapshot.ts",
+          "line": 1
+        },
+        {
+          "file": "ui/src/FixReview.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/Landing.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/SiteReport.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/TraceStart.tsx",
+          "line": 1
+        },
+        {
+          "file": "ui/src/siteValidation.ts",
+          "line": 1
+        },
+        {
+          "file": "ui/src/useWorkbench.ts",
+          "line": 1
+        }
+      ],
+      "severity": "warning",
+      "title": "11 source files are named in no test",
+      "why": "A mistake in them is found by users first. They may still be covered through other files.",
+      "fix": "Begin with the file that handles money, access or deletion."
+    },
+    {
+      "id": "h3",
+      "area": "structure",
+      "place": {
+        "file": "src/health/signals.ts",
+        "line": 16,
+        "first_line": 14,
+        "lines": [
+          "  return {",
+          "    add: (d: Draft) => void problems.push({ area, place: null, evidence: [], more_places: [], ...d }),",
+          "    done: (checked = true, absent = \"\"): AreaReport => ({ problems, result: { area, status: !checked ? \"not_checked\" : problems.some((p) => p.severity !== \"note\") ? \"problems\" : \"good\", message: !checked ? absent : problems.length ? `${problems.length} finding${problems.length === 1 ? \"\" : \"s\"}` : good } satisfies AreaResult }),",
+          "  };",
+          "}"
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [
+        "src/health/signals.ts: 22 long lines",
+        "src/health/tools.ts: 13 long lines",
+        "src/site/visit.ts: 10 long lines",
+        "src/server.ts: 9 long lines",
+        "ui/src/CheckResult.tsx: 7 long lines"
+      ],
+      "more_places": [
+        {
+          "file": "src/health/tools.ts",
+          "line": 36
+        },
+        {
+          "file": "src/site/visit.ts",
+          "line": 50
+        },
+        {
+          "file": "src/server.ts",
+          "line": 30
+        },
+        {
+          "file": "ui/src/CheckResult.tsx",
+          "line": 39
+        },
+        {
+          "file": "src/investigate/apply.ts",
+          "line": 83
+        },
+        {
+          "file": "src/investigate/investigate.ts",
+          "line": 139
+        },
+        {
+          "file": "ui/src/App.tsx",
+          "line": 33
+        },
+        {
+          "file": "ui/src/EvidenceDrawer.tsx",
+          "line": 31
+        }
+      ],
+      "severity": "warning",
+      "title": "9 files have many lines over 220 characters",
+      "why": "A reviewer cannot see the whole statement, and a change of one word marks the whole line.",
+      "fix": "Break long statements. A formatter such as Prettier does it for the whole project."
+    },
+    {
+      "id": "h4",
+      "area": "documents",
+      "place": null,
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "The project has no license",
+      "why": "Others may read the code but may not legally use it.",
+      "fix": "Add a LICENSE file, or state in the README that all rights are reserved."
+    },
+    {
+      "id": "h5",
+      "area": "delivery",
+      "place": {
+        "file": "package.json",
+        "line": 31,
+        "first_line": 29,
+        "lines": [
+          "  \"dependencies\": {",
+          "    \"axe-core\": \"4.14.1\",",
+          "    \"embedded-postgres\": \"19.0.0-beta.20\",",
+          "    \"pg\": \"8.23.1\",",
+          "    \"playwright-core\": \"1.66.1\""
+        ],
+        "certainty": "exact"
+      },
+      "evidence": [],
+      "more_places": [],
+      "severity": "note",
+      "title": "embedded-postgres is an unfinished version (19.0.0-beta.20)",
+      "why": "It can still change or have known faults.",
+      "fix": "Check whether a finished version exists. If not, write down why this one is needed."
+    }
+  ],
+  "experts": [
+    {
+      "role": "Product Manager",
+      "group": "Product and design",
+      "status": "no_concern",
+      "questions": [
+        "Which real person has this problem, and what do they use today?",
+        "Which one number shows that the product helps?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Product Designer",
+      "group": "Product and design",
+      "status": "concerns",
+      "questions": [
+        "Can a new user name the next step on every screen within five seconds?"
+      ],
+      "problem_ids": [
+        "h1"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59)."
+    },
+    {
+      "role": "UX Researcher",
+      "group": "Product and design",
+      "status": "no_concern",
+      "questions": [
+        "How many people outside the team have used it while you only watched? What stopped them?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Technical Writer",
+      "group": "Product and design",
+      "status": "no_concern",
+      "questions": [
+        "Has somebody new followed the README from an empty computer to the first result?"
+      ],
+      "problem_ids": [
+        "h4"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Frontend Engineer",
+      "group": "Building",
+      "status": "concerns",
+      "questions": [],
+      "problem_ids": [
+        "h1"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59)."
+    },
+    {
+      "role": "Backend Engineer",
+      "group": "Building",
+      "status": "no_concern",
+      "questions": [
+        "What happens when the same request arrives twice?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Full-Stack Engineer",
+      "group": "Building",
+      "status": "concerns",
+      "questions": [],
+      "problem_ids": [
+        "h1"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59)."
+    },
+    {
+      "role": "Mobile Engineer",
+      "group": "Building",
+      "status": "no_concern",
+      "questions": [
+        "Was it used on a real phone with a slow connection?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Platform Engineer",
+      "group": "Building",
+      "status": "no_concern",
+      "questions": [
+        "Can a new developer start it with one command?"
+      ],
+      "problem_ids": [
+        "h5"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Tech Lead",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Which part would nobody else on the team dare to change?"
+      ],
+      "problem_ids": [
+        "h2",
+        "h3"
+      ],
+      "verdict": "11 source files are named in no test (src/investigate/audit.ts:1), and 1 more."
+    },
+    {
+      "role": "Staff Engineer",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Which decision is most expensive to take back, and is it written down?"
+      ],
+      "problem_ids": [
+        "h2",
+        "h3"
+      ],
+      "verdict": "11 source files are named in no test (src/investigate/audit.ts:1), and 1 more."
+    },
+    {
+      "role": "Principal Engineer",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "What breaks first at ten times the load?"
+      ],
+      "problem_ids": [
+        "h2",
+        "h3"
+      ],
+      "verdict": "11 source files are named in no test (src/investigate/audit.ts:1), and 1 more."
+    },
+    {
+      "role": "Engineering Manager",
+      "group": "Technical leadership",
+      "status": "concerns",
+      "questions": [
+        "Who takes over when the main author is away for a month?"
+      ],
+      "problem_ids": [
+        "h2",
+        "h3",
+        "h5"
+      ],
+      "verdict": "11 source files are named in no test (src/investigate/audit.ts:1), and 1 more."
+    },
+    {
+      "role": "Technical Program Manager",
+      "group": "Technical leadership",
+      "status": "no_concern",
+      "questions": [
+        "Which open task blocks the most others?"
+      ],
+      "problem_ids": [
+        "h4",
+        "h5"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "QA Engineer",
+      "group": "Quality",
+      "status": "concerns",
+      "questions": [
+        "Which case did a user report that no test had covered?"
+      ],
+      "problem_ids": [
+        "h1"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59)."
+    },
+    {
+      "role": "Test Automation Engineer (SDET)",
+      "group": "Quality",
+      "status": "concerns",
+      "questions": [
+        "Does the same test run always give the same result?"
+      ],
+      "problem_ids": [
+        "h2"
+      ],
+      "verdict": "11 source files are named in no test (src/investigate/audit.ts:1)."
+    },
+    {
+      "role": "DevOps Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "How long does it take from a merged change to a running one?"
+      ],
+      "problem_ids": [
+        "h5"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Release Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "Can you return to the last version within ten minutes?"
+      ],
+      "problem_ids": [
+        "h5"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Site Reliability Engineer (SRE)",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "Who learns first that it is down: you or a user?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Application Security Engineer",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "Who may see whose data, and which test proves it?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Database Administrator (DBA)",
+      "group": "Operations and security",
+      "status": "no_concern",
+      "questions": [
+        "When was a backup last restored as a test?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Data Engineer",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Data Analyst",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Data Scientist",
+      "group": "Data and science",
+      "status": "not_applicable",
+      "verdict": "The project has no work of this kind.",
+      "problem_ids": [],
+      "questions": []
+    },
+    {
+      "role": "Machine Learning Engineer",
+      "group": "Data and science",
+      "status": "no_concern",
+      "questions": [
+        "What does the app do when the model is slow, wrong or switched off?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Applied Scientist",
+      "group": "Data and science",
+      "status": "no_concern",
+      "questions": [
+        "On which fixed set of examples was the model measured, and against which simple method?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Research Scientist",
+      "group": "Data and science",
+      "status": "no_concern",
+      "questions": [
+        "Which claim about the model could be proven wrong, and how?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Technical Support Engineer",
+      "group": "Customers",
+      "status": "no_concern",
+      "questions": [
+        "Can a user send you one file that explains a failure?"
+      ],
+      "problem_ids": [],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Solutions Engineer",
+      "group": "Customers",
+      "status": "no_concern",
+      "questions": [
+        "Has it worked in a project that you did not write?"
+      ],
+      "problem_ids": [
+        "h4",
+        "h5"
+      ],
+      "verdict": "The checks of this role found nothing serious. The questions remain open."
+    },
+    {
+      "role": "Director of Engineering",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Which two problems will you not solve this quarter?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59), and 2 more."
+    },
+    {
+      "role": "VP of Engineering",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Does the team spend its time on the problem that customers pay for?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59), and 2 more."
+    },
+    {
+      "role": "Chief Technology Officer (CTO)",
+      "group": "Direction",
+      "status": "concerns",
+      "questions": [
+        "Why would a customer choose this over what they already have?"
+      ],
+      "problem_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5"
+      ],
+      "verdict": "The page moves while it loads (ui/src/App.tsx:59), and 2 more."
+    }
+  ],
+  "ai": {
+    "used": false,
+    "model": null,
+    "message": "No AI was used. Every finding comes from a tool or a test."
+  },
+  "limits": [
+    "lint: The project does not use ESLint",
+    "2 similar or extra links were left out",
+    "Forms and buttons were used only in your flows",
+    "Automatic rules find only some accessibility problems. Test the main pages with a keyboard as well",
+    "Speed was measured once, from this computer and connection",
+    "A clean result means that these checks found nothing. It does not prove that the project has no mistakes",
+    "Whether people need the product cannot be seen in its code"
+  ],
+  "error": null
+}

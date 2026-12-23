@@ -1,0 +1,128 @@
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join, normalize } from "node:path";
+import type { AreaResult, HealthArea } from "../../contracts/health.ts";
+import { isTest, placeAt, search, type SourceFile } from "./source.ts";
+import type { AreaReport, Found, Part } from "./tools.ts";
+
+const CODE = /\.[cm]?[jt]sx?$/;
+const code = (f: SourceFile) => CODE.test(f.file) && !isTest(f.file) && !/\.d\.ts$/.test(f.file);
+type Draft = Pick<Found, "severity" | "title" | "why" | "fix"> & Partial<Found>;
+
+function collect(area: HealthArea, good: string) {
+  const problems: Found[] = [];
+  return {
+    add: (d: Draft) => void problems.push({ area, place: null, evidence: [], more_places: [], ...d }),
+    done: (checked = true, absent = ""): AreaReport => ({ problems, result: { area, status: !checked ? "not_checked" : problems.some((p) => p.severity !== "note") ? "problems" : "good", message: !checked ? absent : problems.length ? `${problems.length} finding${problems.length === 1 ? "" : "s"}` : good } satisfies AreaResult }),
+  };
+}
+
+export interface Column { table: string; name: string; type: string; file: string; line: number; references: boolean; key: boolean }
+/** Reads CREATE TABLE statements. Enough for schema files, not a full SQL parser. */
+export function readSchema(files: SourceFile[]): { columns: Column[]; indexed: Set<string> } {
+  const columns: Column[] = [], indexed = new Set<string>();
+  for (const f of files.filter((x) => /\.sql$/i.test(x.file) && !/^samples\//.test(x.file))) {
+    const text = f.text.replace(/--.*$/gm, (m) => " ".repeat(m.length));
+    for (const m of text.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([\w.]+)"?\s*\(([\s\S]*?)\n?\)\s*;/gi)) {
+      const start = m.index + m[0].indexOf("(") + 1;
+      let depth = 0, from = 0;
+      const body = m[2]!;
+      for (let i = 0; i <= body.length; i++) {
+        const c = body[i];
+        if (c === "(") depth++; else if (c === ")") depth--;
+        if (i !== body.length && (c !== "," || depth)) continue;
+        const part = body.slice(from, i), offset = from + part.length - part.trimStart().length;
+        from = i + 1;
+        const keys = /^\s*(?:CONSTRAINT\s+\S+\s+)?(?:PRIMARY\s+KEY|UNIQUE)\s*\(\s*"?(\w+)/i.exec(part);
+        if (keys) { indexed.add(`${m[1]}.${keys[1]}`); continue; }
+        const col = /^\s*"?(\w+)"?\s+([A-Za-z][\w ]*(?:\([\d, ]+\))?)/.exec(part);
+        if (!col || /^(constraint|foreign|check|exclude)$/i.test(col[1]!)) continue;
+        const key = /PRIMARY\s+KEY|\bUNIQUE\b/i.test(part);
+        if (key) indexed.add(`${m[1]}.${col[1]}`);
+        columns.push({ table: m[1]!, name: col[1]!, type: col[2]!.trim(), file: f.file, line: text.slice(0, start + offset).split("\n").length, references: /\bREFERENCES\b/i.test(part), key });
+      }
+    }
+    for (const m of text.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX[\s\S]*?\bON\s+"?([\w.]+)"?\s*(?:USING\s+\w+\s*)?\(\s*"?(\w+)/gi)) indexed.add(`${m[1]}.${m[2]}`);
+  }
+  return { columns, indexed };
+}
+
+export function database(files: SourceFile[]): AreaReport {
+  const r = collect("database", "The schema has no known weakness");
+  const { columns, indexed } = readSchema(files);
+  for (const c of columns) {
+    const place = placeAt(files, c.file, c.line);
+    if (/^(real|float\d*|double precision)/i.test(c.type) && /(price|total|amount|cost|fee|balance|salary|tax)/i.test(c.name)) r.add({ severity: "problem", title: `Money is stored as ${c.type} in ${c.table}.${c.name}`, why: "This type rounds. Totals become wrong by small amounts that nobody can explain.", fix: `Use NUMERIC(12, 2) for ${c.name}, with a migration for existing rows.`, place });
+    if (c.references && !indexed.has(`${c.table}.${c.name}`)) r.add({ severity: "warning", title: `${c.table}.${c.name} points to another table without an index`, why: "Joins and deletes read the whole table, which gets slow as it grows.", fix: `Add: CREATE INDEX ON ${c.table} (${c.name});`, place });
+    if (/^timestamp(?! with time zone)(\s|$|\()/i.test(c.type) && !/tz/i.test(c.type)) r.add({ severity: "warning", title: `${c.table}.${c.name} stores a time without its zone`, why: "The same row shows another hour on a server in another country.", fix: `Use TIMESTAMPTZ for ${c.name}.`, place });
+  }
+  for (const f of files.filter(code)) for (const m of f.text.matchAll(/\.query\(\s*`([^`]*)`/g)) {
+    // Values belong into parameters. Names that were quoted on purpose are left to a person.
+    if (/(?:=|VALUES\s*\(|LIKE)\s*'?\$\{/i.test(m[1]!)) r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: "Put $1 in the text and pass the value in the list of parameters.", place: placeAt(files, f.file, f.text.slice(0, m.index).split("\n").length) });
+  }
+  return r.done(columns.length > 0 || files.some((f) => /\.query\(/.test(f.text)), "No SQL schema or query was found");
+}
+
+export function reliability(files: SourceFile[]): AreaReport {
+  const r = collect("reliability", "Outside calls have time limits and errors are not hidden");
+  const own = files.filter(code), server = own.filter((f) => /createServer\(|express\(\)|fastify\(|\.listen\(/.test(f.text));
+  for (const f of own) {
+    for (const m of f.text.matchAll(/catch\s*(?:\(\s*\w*\s*\))?\s*\{\s*\}/g)) r.add({ severity: "warning", title: "An error is caught and thrown away", why: "The failure leaves no trace, so nobody can find it later.", fix: "Handle the error, log it, or write in a comment why it may be ignored.", place: placeAt(files, f.file, f.text.slice(0, m.index).split("\n").length) });
+    const outside = [...f.text.matchAll(/\bfetch\(\s*[`"']https?:\/\/(?!127\.|localhost)/g)];
+    if (outside.length && !/AbortSignal|signal\s*:/.test(f.text)) r.add({ severity: "warning", title: "A call to another service has no time limit", why: "When that service hangs, this program hangs with it.", fix: "Add { signal: AbortSignal.timeout(10_000) } to the call.", place: placeAt(files, f.file, f.text.slice(0, outside[0]!.index).split("\n").length) });
+    const pool = /new\s+(?:pg\.)?Pool\(/.exec(f.text);
+    if (pool && !/\.on\(\s*["']error["']/.test(f.text)) r.add({ severity: "warning", title: "A lost database connection can stop the whole app", why: "The pool reports such an error as an event. Node.js ends the program when nobody listens.", fix: 'Add pool.on("error", (error) => console.error(error)).', place: placeAt(files, f.file, f.text.slice(0, pool.index).split("\n").length) });
+  }
+  if (server.length && !own.some((f) => /SIGTERM/.test(f.text))) r.add({ severity: "note", title: "The server does not react to a stop signal", why: "A new release cuts off requests that are still running.", fix: "On SIGTERM, stop taking requests, finish the open ones, close the database, then end.", place: (() => { const f = server[0]!; return placeAt(files, f.file, Math.max(1, f.lines.findIndex((l) => /createServer\(|\.listen\(/.test(l)) + 1)); })() });
+  return r.done();
+}
+
+export async function delivery(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
+  const r = collect("delivery", "Tests run on every push and installs are repeatable");
+  const flows = await readdir(join(root, ".github", "workflows")).catch(() => []);
+  const elsewhere = [".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile", ".circleci"].some((f) => existsSync(join(root, f)));
+  if (!flows.length && !elsewhere) r.add({ severity: "warning", title: "No tests run when code is pushed", why: "A broken change reaches everybody before somebody notices.", fix: "Add a workflow in .github/workflows that installs, tests and builds." });
+  for (const p of all) {
+    const file = `${p.name ? `${p.name}/` : ""}package.json`, f = files.find((x) => x.file === file);
+    const at = (text: string) => f ? placeAt(files, file, Math.max(1, f.lines.findIndex((l) => l.includes(text)) + 1)) : null;
+    if (Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length && !["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"].some((n) => existsSync(join(p.folder, n)))) r.add({ severity: "warning", title: `${file} has no lock file`, why: "Two computers can get different versions, so a bug appears on only one of them.", fix: "Run npm install and commit package-lock.json.", place: at('"dependencies"') });
+    for (const [name, v] of Object.entries(p.pkg.dependencies ?? {})) {
+      if (/^(\*|latest)$/.test(v)) r.add({ severity: "warning", title: `${name} takes any version`, why: "The next install can bring a version that breaks the app.", fix: "Name a version, such as the one that is installed now.", place: at(`"${name}"`) });
+      else if (/(alpha|beta|rc|canary|next)/.test(v)) r.add({ severity: "note", title: `${name} is an unfinished version (${v})`, why: "It can still change or have known faults.", fix: "Check whether a finished version exists. If not, write down why this one is needed.", place: at(`"${name}"`) });
+    }
+  }
+  if (!["CHANGELOG.md", "CHANGES.md"].some((n) => existsSync(join(root, n)))) r.add({ severity: "note", title: "There is no list of changes", why: "Users cannot see what a new version does or breaks.", fix: "Start CHANGELOG.md with the first release." });
+  return r.done();
+}
+
+export async function documents(root: string, all: Part[]): Promise<AreaReport> {
+  const r = collect("documents", "The commands and links in the documents exist");
+  const readme = (await readdir(root)).find((n) => /^readme(\.|$)/i.test(n));
+  if (!readme) { r.add({ severity: "warning", title: "The project has no README", why: "A new developer cannot tell what it is or how to start it.", fix: "Add a README: what it does, for whom, how to start it, what it cannot do." }); return r.done(); }
+  if (!["LICENSE", "LICENSE.md", "LICENSE.txt"].some((n) => existsSync(join(root, n)))) r.add({ severity: "note", title: "The project has no license", why: "Others may read the code but may not legally use it.", fix: "Add a LICENSE file, or state in the README that all rights are reserved." });
+  const scripts = new Set(all.flatMap((p) => Object.keys(p.pkg.scripts ?? {})));
+  const pages = [readme, ...(await readdir(join(root, "docs")).catch(() => [])).filter((n) => n.endsWith(".md")).map((n) => `docs/${n}`)];
+  for (const page of pages) {
+    const lines = (await readFile(join(root, page), "utf8")).split(/\r?\n/);
+    lines.forEach((l, i) => {
+      const place = { file: page, line: i + 1, first_line: Math.max(1, i), lines: lines.slice(Math.max(0, i - 1), i + 2), certainty: "exact" as const };
+      for (const m of l.matchAll(/npm run ([\w:-]+)/g)) if (!scripts.has(m[1]!)) r.add({ severity: "problem", title: `${page} names a command that does not exist: npm run ${m[1]}`, why: "A new developer fails at this step.", fix: "Correct the command or add the script to package.json.", place });
+      for (const m of l.matchAll(/\]\((?!https?:|#|mailto:)([^)\s#]+)/g)) if (!existsSync(join(root, normalize(join(dirname(page), decodeURI(m[1]!)))))) r.add({ severity: "problem", title: `${page} links to a missing file: ${m[1]}`, why: "The reader reaches nothing.", fix: "Correct or remove the link.", place });
+    });
+  }
+  return r.done();
+}
+
+const LONG_FILE = 500, LONG_LINE = 220;
+export function structure(files: SourceFile[]): AreaReport {
+  const r = collect("structure", "Files have a readable size and tests are not switched off");
+  const own = files.filter(code);
+  for (const f of own.filter((x) => x.lines.length > LONG_FILE)) r.add({ severity: "warning", title: `${f.file} has ${f.lines.length} lines`, why: "Large files collect several duties. Changes in them collide and are hard to review.", fix: "Split it by duty. Start with the part that changes most often.", place: placeAt(files, f.file, 1) });
+  const dense = own.map((f) => ({ f, long: f.lines.flatMap((l, i) => (l.length > LONG_LINE ? [i + 1] : [])) })).filter((x) => x.long.length >= 5).sort((a, b) => b.long.length - a.long.length);
+  if (dense.length) r.add({ severity: "warning", title: `${dense.length} file${dense.length === 1 ? " has" : "s have"} many lines over ${LONG_LINE} characters`, why: "A reviewer cannot see the whole statement, and a change of one word marks the whole line.", fix: "Break long statements. A formatter such as Prettier does it for the whole project.", place: placeAt(files, dense[0]!.f.file, dense[0]!.long[0]!), more_places: dense.slice(1, 20).map((x) => ({ file: x.f.file, line: x.long[0]! })), evidence: dense.slice(0, 5).map((x) => `${x.f.file}: ${x.long.length} long lines`) });
+  for (const p of search(files, /\b(?:it|test|describe)\.(only|skip)\(/, isTest)) r.add({ severity: "problem", title: /\.only\(/.test(p.lines.join("")) ? "Only one test runs, the others are switched off" : "A test is switched off", why: "The test run looks good although part of it did not run.", fix: "Remove .only or .skip, or delete the test with a reason.", place: p });
+  const tested = files.filter((f) => isTest(f.file)).map((f) => f.text).join("\n");
+  const untested = own.filter((f) => f.lines.length > 40 && /\bexport\s+(default|async|function|class|const)\b/.test(f.text) && !tested.includes(f.file.split("/").at(-1)!.replace(/\.[^.]+$/, "")));
+  if (tested && untested.length) r.add({ severity: "warning", title: `${untested.length} source files are named in no test`, why: "A mistake in them is found by users first. They may still be covered through other files.", fix: "Begin with the file that handles money, access or deletion.", place: placeAt(files, untested[0]!.file, 1), more_places: untested.slice(1, 20).map((f) => ({ file: f.file, line: 1 })) });
+  return r.done();
+}

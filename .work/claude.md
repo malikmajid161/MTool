@@ -23,6 +23,7 @@ C10, C12, C13, C14
 - C2 to C7 Investigator, with real examples in `contracts/examples/`
 - C8 Save and run recipes, also on GitHub for every push
 - C11 `npm start`
+- C18 Health review. The AI part was tested for its filter only, not with a real model
 - C9 `mtool init` for one Express server with PostgreSQL, tested on `samples/express-shop` and by detection only on 8 public projects
 - C16 Agent team. Tested with a test server only. No real model has been used yet
 - C17 Approved fix with plan, project test, rollback, undo and report

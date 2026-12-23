@@ -1,0 +1,179 @@
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { AreaResult, HealthProblem } from "../../contracts/health.ts";
+import { kill, launch } from "../environment.ts";
+import { fixedDatabase } from "../init/detect.ts";
+import { ownFile, placeAt, search, isTest, type SourceFile } from "./source.ts";
+
+export type Found = Omit<HealthProblem, "id">;
+export interface AreaReport { result: AreaResult; problems: Found[] }
+export interface Part { folder: string; name: string; pkg: { scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } }
+
+/** The project and the packages directly inside it, such as a separate interface. */
+export async function parts(root: string): Promise<Part[]> {
+  const folders = [root, ...(await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && !/^(node_modules|samples|examples|\.)/.test(d.name)).map((d) => join(root, d.name))];
+  const found: Part[] = [];
+  for (const folder of folders) {
+    const text = await readFile(join(folder, "package.json"), "utf8").catch(() => null);
+    if (text) try { found.push({ folder, name: folder === root ? "" : folder.slice(root.length + 1), pkg: JSON.parse(text) }); } catch { /* reported by npm itself */ }
+  }
+  return found;
+}
+
+export async function execute(command: string[], folder: string, seconds: number, env: Record<string, string> = {}): Promise<{ code: number | null; output: string; late: boolean }> {
+  const child = launch(command, folder, { CI: "1", NO_COLOR: "1", FORCE_COLOR: "0", ...env });
+  let output = "", late = false;
+  for (const stream of [child.stdout!, child.stderr!]) stream.setEncoding("utf8").on("data", (d: string) => { if (output.length < 5_000_000) output += d; });
+  const timer = setTimeout(() => { late = true; kill(child, "SIGKILL"); }, seconds * 1000);
+  const code = await new Promise<number | null>((done) => { child.once("error", () => done(null)); child.once("close", done); });
+  clearTimeout(timer);
+  return { code, output: output.replace(/\u001b\[[\d;]*m/g, ""), late };
+}
+
+const problem = (p: Partial<Found> & Pick<Found, "area" | "severity" | "title" | "why" | "fix">): Found => ({ place: null, evidence: [], more_places: [], ...p });
+const area = (area: AreaResult["area"], problems: Found[], checked: number, good: string, absent: string): AreaReport => ({
+  problems, result: { area, status: !checked ? "not_checked" : problems.some((p) => p.severity !== "note") ? "problems" : "good", message: !checked ? absent : problems.length ? `${problems.length} finding${problems.length === 1 ? "" : "s"}` : good },
+});
+const label = (part: Part) => part.name || "the project";
+
+/** What to do about the TypeScript errors that people meet most. The compiler's own text stays in the evidence. */
+const TYPE_FIX: Record<string, string> = {
+  2307: "Correct the path of this import, or install the package.", 2304: "Import or declare this name before you use it.", 2339: "Use a property that exists on this type, or add it to the type.",
+  2345: "Pass a value of the type that the function expects.", 2322: "Assign a value of the declared type, or correct the declared type.", 2531: "Handle the case where this value is null.",
+  2532: "Handle the case where this value is undefined.", 18047: "Handle the case where this value is null.", 18048: "Handle the case where this value is undefined.", 7006: "Give this parameter a type.",
+  2554: "Pass the number of arguments that the function expects.", 2741: "Add the missing property.", 6133: "Remove this unused name.",
+};
+export function readTypeErrors(output: string, root: string, folder: string, files: SourceFile[]): Found[] {
+  return [...output.matchAll(/^(.+?)\((\d+),\d+\): error TS(\d+): (.+)$/gm)].map(([, path, line, code, text]) => {
+    const file = ownFile(root, folder, path!);
+    return problem({ area: "types", severity: "problem", title: text!.length > 140 ? `${text!.slice(0, 139)}…` : text!, why: "The build can fail here, or the code can stop with an error when it runs.", fix: TYPE_FIX[code!] ?? "Make the value and its type agree.", place: file ? placeAt(files, file, Number(line)) : null, evidence: [`TS${code} at ${path}:${line}: ${text}`] });
+  });
+}
+
+export async function types(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
+  const found: Found[] = [];
+  let checked = 0;
+  for (const part of all) {
+    const tsc = join(part.folder, "node_modules", "typescript", "bin", "tsc");
+    if (!existsSync(join(part.folder, "tsconfig.json")) || !existsSync(tsc)) continue;
+    checked++;
+    const { code, output } = await execute(["node", tsc, "--noEmit", "--pretty", "false"], part.folder, 180);
+    const errors = readTypeErrors(output, root, part.folder, files);
+    found.push(...errors);
+    if (code !== 0 && !errors.length) found.push(problem({ area: "types", severity: "problem", title: `The type check of ${label(part)} could not finish`, why: "Type errors would stay hidden.", fix: "Run the command by hand and follow its message.", evidence: [output.trim().slice(0, 500)] }));
+  }
+  return area("types", found, checked, "No type errors", "The project has no tsconfig.json, or TypeScript is not installed");
+}
+
+export async function lint(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
+  const found: Found[] = [];
+  let checked = 0;
+  for (const part of all) {
+    const eslint = join(part.folder, "node_modules", "eslint", "bin", "eslint.js");
+    const config = (await readdir(part.folder)).some((n) => /^(eslint\.config\.|\.eslintrc)/.test(n));
+    if (!config || !existsSync(eslint)) continue;
+    checked++;
+    const { output } = await execute(["node", eslint, ".", "--format", "json"], part.folder, 180);
+    let results: { filePath: string; messages: { ruleId: string | null; severity: number; message: string; line?: number }[] }[] = [];
+    try { results = JSON.parse(output.slice(output.indexOf("["))); } catch { found.push(problem({ area: "lint", severity: "warning", title: `ESLint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run it by hand and follow its message.", evidence: [output.trim().slice(0, 500)] })); }
+    for (const r of results) for (const m of r.messages) {
+      const file = ownFile(root, part.folder, r.filePath);
+      found.push(problem({ area: "lint", severity: m.severity === 2 ? "problem" : "warning", title: m.message, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${m.ruleId ?? ""}, or change the rule if the team disagrees with it.`, place: file && m.line ? placeAt(files, file, m.line) : null, evidence: [`${m.ruleId ?? "ESLint"} at ${file}:${m.line ?? "?"}`] }));
+    }
+  }
+  return area("lint", found, checked, "No broken rules", "The project does not use ESLint");
+}
+
+/** The names of failed tests, each with the first line of the project in its stack. Knows node:test, Vitest and Jest. */
+export function readTestFailures(output: string, root: string, folder: string, files: SourceFile[]): Found[] {
+  const heads = [...output.matchAll(/^(?:not ok \d+ - (.+)|\s*(?:FAIL|●|×|✖)\s+(.+))$/gm)].map((m) => ({ name: (m[1] ?? m[2])!.replace(/\s+\(?\d+(\.\d+)?m?s\)?$/, "").trim(), at: m.index })).filter((h) => h.name !== "failing tests:");
+  const found = new Map<string, Found>();
+  heads.forEach((h, i) => {
+    const block = output.slice(h.at, heads[i + 1]?.at ?? h.at + 6000).slice(0, 6000);
+    const spots = [...block.matchAll(/(?:\(|at |❯ |location: ')((?:file:\/\/\/?)?(?:[A-Za-z]:)?[^\s():']+\.[cm]?[jt]sx?):(\d+):\d+/g)].flatMap(([, path, line]) => { const file = ownFile(root, folder, path!); return file ? [{ file, line: Number(line) }] : []; });
+    const spot = spots.find((s) => !isTest(s.file)) ?? spots.at(-1);
+    const reason = /(?:error: (?:\|-\s*)?|AssertionError[^:]*: |Error: )\s*'?(.+)/.exec(block)?.[1]?.trim();
+    const key = h.name.replace(/^.* > /, "");
+    if (found.has(key) && !spot) return;
+    if (!spot && !reason) return;
+    found.set(key, problem({ area: "tests", severity: "problem", title: `Test fails: ${key}`, why: "The code no longer does what this test promises, or the test is out of date.", fix: "Read the line below. Decide whether the code or the expectation is wrong, and correct that one.", place: spot ? placeAt(files, spot.file, spot.line) : null, evidence: [reason ?? h.name] }));
+  });
+  return [...found.values()];
+}
+
+export async function tests(root: string, all: Part[], files: SourceFile[], say: (t: string) => void): Promise<AreaReport> {
+  const found: Found[] = [];
+  let checked = 0;
+  for (const part of all) {
+    const script = part.pkg.scripts?.test;
+    if (!script || /no test specified/.test(script)) continue;
+    checked++;
+    say(`Running the tests of ${label(part)}`);
+    const { code, output, late } = await execute(["npm", "test"], part.folder, 420);
+    if (code === 0) continue;
+    const failures = late ? [] : readTestFailures(output, root, part.folder, files);
+    found.push(...failures);
+    if (!failures.length) found.push(problem({ area: "tests", severity: "problem", title: late ? `The tests of ${label(part)} did not end within 7 minutes` : `The tests of ${label(part)} fail`, why: "Nobody can tell whether a change breaks something.", fix: "Run npm test in this folder and follow its last lines.", evidence: [output.trim().slice(-600)] }));
+  }
+  return area("tests", found, checked, "All tests pass", "The project has no test script");
+}
+
+const KEYS: [RegExp, string][] = [
+  [/\bsk_live_[A-Za-z0-9]{10,}/, "Stripe"], [/\bAKIA[0-9A-Z]{16}\b/, "AWS"], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub"], [/\bgsk_[A-Za-z0-9]{30,}/, "Groq"], [/\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/, "OpenAI"], [/\bAIza[0-9A-Za-z_-]{35}\b/, "Google"], [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private"],
+];
+export async function security(root: string, files: SourceFile[]): Promise<AreaReport> {
+  const found: Found[] = [];
+  const tracked = existsSync(join(root, ".git")) ? await execute(["git", "ls-files"], root, 30) : null;
+  for (const file of tracked?.output.split(/\r?\n/).filter((f) => /(^|\/)\.env(\.(local|production|development))?$/.test(f)) ?? []) {
+    found.push(problem({ area: "security", severity: "problem", title: `${file} is stored in Git`, why: "Everybody who can read the repository can read its secrets.", fix: `Run "git rm --cached ${file}", add it to .gitignore, and replace every secret in it. The old ones stay readable in the history.`, evidence: [`git ls-files lists ${file}`] }));
+  }
+  for (const [pattern, name] of KEYS) for (const p of search(files, pattern)) {
+    // The review itself must not spread the secret.
+    p.lines = p.lines.map((l) => l.replace(new RegExp(pattern, "g"), "[secret hidden]"));
+    found.push(problem({ area: "security", severity: "problem", title: `A ${name} key is written in the code`, why: "Everybody who sees the code can use this key.", fix: "Replace the key at the service, keep the new one in .env, and read it with process.env.", place: p }));
+  }
+  for (const f of files.filter((x) => /\.[cm]?[jt]s$/.test(x.file) && !isTest(x.file))) {
+    const line = fixedDatabase(f.text);
+    if (line) found.push(problem({ area: "security", severity: "warning", title: "The database connection is fixed in the code", why: "Tests and other computers would use the same database, and the password is visible in the code.", fix: "Read the connection from process.env.DATABASE_URL.", place: placeAt(files, f.file, line) }));
+  }
+  return area("security", found, 1, "No stored secrets and no fixed database connection", "");
+}
+
+interface Weakness { severity: string; via: (string | { title: string; url: string })[]; isDirect: boolean; effects: string[]; fixAvailable: boolean | { name: string; version: string } }
+const LEVELS = ["critical", "high", "moderate", "low", "info"];
+
+/** One finding for each package file. A long list of old packages must not hide mistakes in the code. */
+export function describeAudit(all: Record<string, Weakness>, file: string, folder: string, files: SourceFile[]): Found {
+  const entries = Object.entries(all).sort(([, a], [, b]) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || Number(b.isDirect) - Number(a.isDirect));
+  const source = files.find((f) => f.file === file);
+  const lineOf = (name: string) => (source?.lines.findIndex((l) => l.includes(`"${name}":`)) ?? -1) + 1;
+  const direct = entries.filter(([name, v]) => v.isDirect && lineOf(name) > 0);
+  const updates = [...new Set(entries.flatMap(([, v]) => (typeof v.fixAvailable === "object" ? [`${v.fixAvailable.name}@${v.fixAvailable.version}`] : [])))];
+  const count = LEVELS.map((l) => [l, entries.filter(([, v]) => v.severity === l).length] as const).filter(([, n]) => n).map(([l, n]) => `${n} ${l}`).join(", ");
+  const where = folder || "the project folder";
+  return problem({
+    area: "packages", severity: /^(critical|high)$/.test(entries[0]![1].severity) ? "problem" : "warning",
+    title: `${entries.length} installed package${entries.length === 1 ? " has" : "s have"} known weaknesses (${count})`,
+    why: `The most serious is ${entries[0]![0]}. Attackers know these weaknesses. Whether your code uses the affected parts was not checked.`,
+    fix: `In ${where}, run "npm audit fix", then the tests.${updates.length ? ` These need a new main version, which can change how your code must use them: ${updates.slice(0, 6).join(", ")}.` : ""}`,
+    place: direct[0] ? placeAt(files, file, lineOf(direct[0][0])) : null, more_places: direct.slice(1).map(([name]) => ({ file, line: lineOf(name) })),
+    evidence: entries.flatMap(([name, v]) => { const reason = v.via.find((x) => typeof x === "object"); return reason ? [`${name} (${v.severity}): ${reason.title} ${reason.url}`] : []; }).slice(0, 8),
+  });
+}
+
+export async function packages(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
+  const found: Found[] = [];
+  let checked = 0, message = "The project has no package-lock.json";
+  for (const part of all) {
+    if (!existsSync(join(part.folder, "package-lock.json"))) continue;
+    const { output } = await execute(["npm", "audit", "--json"], part.folder, 90);
+    let report: { vulnerabilities?: Record<string, Weakness> };
+    try { report = JSON.parse(output.slice(output.indexOf("{"))); } catch { report = {}; }
+    if (!report.vulnerabilities) { message = "The npm registry could not be asked"; continue; }
+    checked++;
+    const file = `${part.name ? `${part.name}/` : ""}package.json`;
+    if (Object.keys(report.vulnerabilities).length) found.push(describeAudit(report.vulnerabilities, file, part.name, files));
+  }
+  return area("packages", found, checked, "No known weaknesses", message);
+}

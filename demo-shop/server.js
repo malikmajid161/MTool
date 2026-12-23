@@ -8,6 +8,7 @@ if (!BUILDS.includes(build)) throw new Error(`SHOP_BUILD must be one of: ${BUILD
 const correctTotal = (price, quantity, percent) => (price * quantity * (100 - percent)) / 100;
 const { saveOrder, confirmTotal = correctTotal, changePage = (html) => html } = await import(`./builds/${build}/save-order.js`);
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+db.on("error", (error) => console.error(error));
 const page = changePage(await readFile(new URL("./public/index.html", import.meta.url), "utf8"));
 
 const send = (res, status, body) => {

@@ -11,3 +11,5 @@ CREATE TABLE orders (
 );
 INSERT INTO products VALUES ('notebook', 'Notebook', 500);
 INSERT INTO coupons VALUES ('SAVE10', 10);
+CREATE INDEX ON orders (product_id);
+CREATE INDEX ON orders (coupon);

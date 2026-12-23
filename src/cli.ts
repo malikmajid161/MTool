@@ -13,7 +13,12 @@ import { Store } from "./store.ts";
 import { readFile } from "node:fs/promises";
 import type { Investigation, NewProposal } from "../contracts/investigation.ts";
 import { loadManifest, newCheck, runCheck } from "./check.ts";
-import { OUTPUT } from "./project.ts";
+import { HOME, OUTPUT, PROJECT } from "./project.ts";
+import { cloneRepository, parseRepository } from "./health/github.ts";
+import { healthReport } from "./health/report.ts";
+import { newReview, runReview } from "./health/review.ts";
+import { selfFlows, serveSelf } from "./self.ts";
+import type { SiteFlow } from "../contracts/site.ts";
 import { terminalReport } from "./report.ts";
 import { startServer } from "./server.ts";
 import { newSiteCheck, runSiteCheck } from "./site/check.ts";
@@ -112,6 +117,25 @@ async function init(folder: string): Promise<number> {
   } finally { terminal.close(); }
 }
 
+/** Reviews a GitHub repository, the chosen project, or Mtool itself. */
+async function health(options: string[]): Promise<number> {
+  const url = options.find((o) => o.startsWith("--url="))?.slice(6), address = options.find((o) => !o.startsWith("--"));
+  const repo = address ? parseRepository(address) : null;
+  const folder = join(repo ? join(HOME, "mtool-output") : OUTPUT, "health"), self = !repo && PROJECT === resolve(HOME), allowed = options.includes("--allow-runs");
+  if (repo) console.error(`  Copying ${repo.owner}/${repo.name}`);
+  const copy = repo ? await cloneRepository(repo) : null;
+  try {
+    let flows: SiteFlow[] = [];
+    const serve = async () => { const app = await serveSelf(join(folder, "app")); flows = selfFlows(app.url); return app; };
+    const review = newReview(repo ? `${repo.owner}/${repo.name}` : PROJECT);
+    if (repo) review.project = `${repo.owner}/${repo.name}`;
+    await runReview(review, copy?.root ?? PROJECT, folder, (e) => { if (e.type === "progress") console.error(`  ${e.step}`); },
+      { ...(url && { url }), ...(self && !url && { serve }), get flows() { return flows; }, ai: options.includes("--ai"), runs: !repo || allowed, install: !!repo && allowed });
+    console.log(`\n${healthReport(review)}\nSaved in ${join(folder, review.review_id)}`);
+    return review.status === "error" ? 2 : review.verdict === "broken" ? 1 : 0;
+  } finally { await copy?.remove(); }
+}
+
 async function team(id: string): Promise<number> {
   const inv = await new Store<Investigation>(CASES, "investigation.json").load(id);
   if (!inv || inv.status !== "finished") throw new Error(`No finished investigation ${id}`);
@@ -165,6 +189,7 @@ try {
   } else if (command === "acceptance") process.exitCode = await acceptance();
   else if (command === "investigate" && argument) process.exitCode = (await investigate(argument))?.status === "finished" ? 0 : 2;
   else if (command === "verify" && argument && process.argv[4]) process.exitCode = await verify(argument, process.argv[4]);
+  else if (command === "health") process.exitCode = await health(process.argv.slice(3));
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
   else if ((command === "fix" || command === "undo") && argument && process.argv[4]) process.exitCode = await fix(argument, process.argv[4], command === "undo");
@@ -174,7 +199,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {
