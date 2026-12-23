@@ -8,11 +8,13 @@ export function FolderFixes({
   action,
   open,
   recheck,
+  prepare,
 }: {
   data: Examination;
   pending: boolean;
   action: (work: () => Promise<void>) => Promise<void>;
-  open: (id: string) => void;
+  open: (id: string, message?: string) => void;
+  prepare: () => Promise<void>;
   recheck: () => Promise<void>;
 }) {
   const [guide, showGuide] = useState(false);
@@ -30,6 +32,12 @@ export function FolderFixes({
       >
         Review fixes
       </button>
+      {!guide && ready.length > 0 && (
+        <strong role="status">
+          {' '}
+          Tested fixes ready for review ({ready.length})
+        </strong>
+      )}
       <section id="fix-checklist" aria-label="Fix checklist" hidden={!guide}>
         <h2>Review fixes</h2>
         <code>{data.folder}</code>
@@ -38,6 +46,23 @@ export function FolderFixes({
             Approve one change. Mtool will apply it, run the listed checks and
             open a fresh report automatically.
           </p>
+        )}
+        {!ready.length && data.status === 'finished' && (
+          <div>
+            {data.hadAi && <p>No change passed verification in this run.</p>}
+            <p>
+              Run tests in a copy and send relevant code and findings to the
+              configured AI provider. Only use trusted projects. Review the
+              exact change before Mtool edits your folder.
+            </p>
+            <button
+              disabled={pending}
+              className="primary"
+              onClick={() => action(prepare)}
+            >
+              Run tests and find fixes with AI
+            </button>
+          </div>
         )}
         <ol>
           {[...ready, ...other].map((item) => (
@@ -74,6 +99,9 @@ export function FolderFixes({
                             setAttempt(item.id);
                             const result = await request<{
                               examination_id: string;
+                              applied?: { status: string; message: string };
+                              status?: string;
+                              message?: string;
                             }>(
                               '/api/examinations' +
                                 '/' +
@@ -92,14 +120,34 @@ export function FolderFixes({
                               },
                             );
                             if (
-                              typeof result.examination_id !== 'string' ||
+                              result?.status === 'rolled_back' ||
+                              result?.status === 'failed'
+                            )
+                              throw Error(
+                                (result.status === 'rolled_back'
+                                  ? 'Fix rolled back. '
+                                  : 'Fix failed. ') +
+                                  (typeof result.message === 'string'
+                                    ? result.message
+                                    : ''),
+                              );
+                            if (
+                              typeof result?.examination_id !== 'string' ||
                               !/^[\w-]+$/.test(result.examination_id) ||
                               result.examination_id === id
                             )
                               throw Error(
                                 'No new test report received. Check the project before retrying.',
                               );
-                            open(result.examination_id);
+                            if (
+                              result.applied?.status === 'applied' &&
+                              typeof result.applied.message === 'string'
+                            )
+                              open(
+                                result.examination_id,
+                                result.applied.message,
+                              );
+                            else open(result.examination_id);
                           })
                         }
                       >

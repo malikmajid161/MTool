@@ -1,3 +1,4 @@
+import { aiState } from "../team/client.ts";
 import { realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
@@ -18,13 +19,15 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
     close: () => { for (const s of stops.values()) s.abort(); },
     routes: {
       "POST examinations": async (req, res) => {
-        const { folder, allow_runs, fresh } = await readBody(req);
+        const { folder, allow_runs, fresh, ai } = await readBody(req);
         const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
         if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const repairs = ai === true && allow_runs === true;
+        if (repairs && aiState().status !== "ready") throw new RequestError(400, "ai_off", aiState().message);
         jobs.assertFree();
         const e = newExamination(path, allow_runs === true), id = e.examination_id, stop = new AbortController();
         all.hold(id, e); stops.set(id, stop);
-        void jobs.run<ExaminationEvent, unknown>("examination", id, (send) => examine(e, output, send, { fresh: fresh === true, signal: stop.signal, ...(memory && { memory }) }))
+        void jobs.run<ExaminationEvent, unknown>("examination", id, (send) => examine(e, output, send, { ai: repairs, fresh: repairs || fresh === true, signal: stop.signal, ...(memory && { memory }) }))
           .catch((error: Error) => { Object.assign(e, { status: "error", summary: "The project could not be examined", error: error.message }); }).finally(() => { stops.delete(id); all.release(id); });
         json(res, 202, { examination_id: id });
       },
@@ -40,7 +43,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         // A fresh full report, so the user sees the fix in context.
         const next = newExamination(e.folder, e.runs), stop = new AbortController();
         all.hold(next.examination_id, next); stops.set(next.examination_id, stop);
-        void jobs.run("examination", next.examination_id, (send) => examine(next, output, send, { signal: stop.signal, ...(memory && { memory }), ...(e.hadAi && { ai: true }) } as never)).catch(() => {}).finally(() => { stops.delete(next.examination_id); all.release(next.examination_id); });
+        void jobs.run("examination", next.examination_id, (send) => examine(next, output, send, { signal: stop.signal, ...(memory && { memory }), fresh: true })).catch(() => {}).finally(() => { stops.delete(next.examination_id); all.release(next.examination_id); });
         json(res, 200, { examination_id: next.examination_id, applied: result });
       },
       "POST examinations/:id/fixes": async (req, res, [id]) => {

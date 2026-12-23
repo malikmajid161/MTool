@@ -292,3 +292,26 @@ it('blocks another approval after a stale plan and offers a fresh scan', async (
   expect(open).not.toHaveBeenCalled();
   expect(api).toHaveBeenCalledTimes(2);
 });
+it('reports a real rollback response without navigating to a success report', async () => {
+  const repair = {
+    verified: true,
+    plan_id: 'plan1',
+    diff: '+ fixed',
+    retest: 'Run tests',
+  };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) =>
+    Response.json(
+      init?.method === 'POST'
+        ? { status: 'rolled_back', message: 'Original restored' }
+        : { ...report, problems: [{ ...report.problems[0], repair }] },
+    ),
+  );
+  const open = vi.fn();
+  render(<ExaminationReport id="scan1" open={open} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
+  fireEvent.click(screen.getByText('Approve and fix'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Fix rolled back. Original restored',
+  );
+  expect(open).not.toHaveBeenCalled();
+});
