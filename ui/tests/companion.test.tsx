@@ -72,3 +72,8 @@ it('omits git credentials from the JSON report export', async () => {
     'secret',
   );
 });
+it('explains possible omissions at the survey limit', () => {
+  const capped = { ...survey, totals: { ...survey.totals, files: 8001 } };
+  render(<Companion folder="/work" survey={capped} />);
+  expect(screen.getByText(/survey limit/i)).toBeVisible();
+});
