@@ -1,24 +1,38 @@
-import {hasBundledShop} from './bundled';
+import { hasBundledShop } from './bundled';
 import { useEffect, useState } from 'react';
 import { verdictNames } from './CheckResult';
 import './landing.css';
 type Report = {
   status: 'running' | 'finished' | 'error';
   label: string;
-  counts?: {pages:number;problems:number;warnings:number};
+  counts?: { pages: number; problems: number; warnings: number };
   verdict?: string;
   href: string;
   summary: string;
   started_at: string;
 };
 
-function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undefined)=>void }) {
+function Recent({
+  local,
+  onLatest,
+}: {
+  local: boolean;
+  onLatest: (item: Report | undefined) => void;
+}) {
   const [items, setItems] = useState<Report[]>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
   const matches = items?.filter((item) =>
-    (item.label + ' ' + item.summary + ' ' + item.status + ' ' + (item.verdict ?? ''))
+    (
+      item.label +
+      ' ' +
+      item.summary +
+      ' ' +
+      item.status +
+      ' ' +
+      (item.verdict ?? '')
+    )
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
@@ -26,8 +40,11 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
   useEffect(() => {
     const controller = new AbortController();
     (async () => {
-      if(local && await hasBundledShop(controller.signal)) return Response.json([]);
-      return fetch(local ? '/api/checks' : '/api/site-checks', { signal: controller.signal });
+      if (local && (await hasBundledShop(controller.signal)))
+        return Response.json([]);
+      return fetch(local ? '/api/checks' : '/api/site-checks', {
+        signal: controller.signal,
+      });
     })()
       .then(async (r) => {
         if (!r.ok) throw Error();
@@ -48,9 +65,18 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
             throw Error();
           return {
             status: item.status,
-            counts: !local && ['pages','problems','warnings'].every(k=>Number.isSafeInteger(item.counts?.[k]) && item.counts[k]>=0)?item.counts:undefined,
+            counts:
+              !local &&
+              ['pages', 'problems', 'warnings'].every(
+                (k) =>
+                  Number.isSafeInteger(item.counts?.[k]) && item.counts[k] >= 0,
+              )
+                ? item.counts
+                : undefined,
             verdict:
-              local && typeof item.verdict === 'string' && Object.hasOwn(verdictNames, item.verdict)
+              local &&
+              typeof item.verdict === 'string' &&
+              Object.hasOwn(verdictNames, item.verdict)
                 ? verdictNames[item.verdict as keyof typeof verdictNames]
                 : undefined,
             label,
@@ -59,15 +85,21 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
             started_at: item.started_at,
           };
         });
-        if (!controller.signal.aborted && !local) onLatest(reports.find(r=>r.status==='finished'&&r.counts));
+        if (!controller.signal.aborted && !local)
+          onLatest(reports.find((r) => r.status === 'finished' && r.counts));
         if (!controller.signal.aborted)
-          setItems(reports.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running')));
+          setItems(
+            reports.sort(
+              (a, b) =>
+                Number(b.status === 'running') - Number(a.status === 'running'),
+            ),
+          );
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [attempt, local,onLatest]);
+  }, [attempt, local, onLatest]);
   return (
     <div className="recent">
       <div>
@@ -81,7 +113,10 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
           />
         )}
         {matches && matches.length > 3 && (
-          <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <button
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
             {expanded ? 'Show fewer' : 'View all'}
           </button>
         )}
@@ -102,11 +137,13 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
         <p role="status">Loading checks…</p>
       ) : !items.length ? (
         <p className="empty-history">
-          Your first {local ? 'local trace' : 'website report'} will appear here.
+          Your first {local ? 'local trace' : 'website report'} will appear
+          here.
         </p>
       ) : !matches?.length ? (
         <p role="status">
-          No matching checks. <button onClick={() => setQuery('')}>Clear search</button>
+          No matching checks.{' '}
+          <button onClick={() => setQuery('')}>Clear search</button>
         </p>
       ) : (
         <>
@@ -117,7 +154,8 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
                   <b>{item.label}</b>{' '}
                   <span>
                     <strong className={item.status}>
-                      {item.verdict ?? item.status[0].toUpperCase() + item.status.slice(1)}
+                      {item.verdict ??
+                        item.status[0].toUpperCase() + item.status.slice(1)}
                     </strong>{' '}
                     {item.summary}
                   </span>{' '}
@@ -140,119 +178,137 @@ function Recent({ local,onLatest }: { local: boolean;onLatest:(item:Report|undef
   );
 }
 
-function Guide({latest}:{latest?:Report}) {
-  return (
-    <section className="guide" aria-labelledby="guide-title">
-      <div>
-        <h2 id="guide-title">What can you check?</h2>
-        <h3>
-          <a href="?site">A website ↗</a>
-        </h3>
-        <p>
-          Enter a URL you have permission to test. Review broken links, slow pages and accessibility issues
-          alongside desktop and mobile screenshots.
-        </p>
-        <h3>
-          <a href="?trace">A local project ↗</a>
-        </h3>
-        <p>
-          Compare a working case with a changed input. Follow the values through your app and test which input
-          triggers the failure.
-        </p>
-      </div>
-      <div className="report-preview">
-        {latest?.counts ? <>
-          <span className="eyebrow">Last completed website check</span>
-          <h3>{latest.label}</h3>
-          <time dateTime={latest.started_at}>{new Date(latest.started_at).toLocaleString()}</time>
-          <dl>
-           <div><dt>Pages</dt><dd>{latest.counts.pages}</dd></div>
-           <div><dt>Problems</dt><dd>{latest.counts.problems}</dd></div>
-           <div><dt>Warnings</dt><dd>{latest.counts.warnings}</dd></div>
-          </dl>
-          <p>{latest.summary}</p>
-          <a href={latest.href}>Open full report →</a>
-        </> : <>
-          <span className="eyebrow">Your first website check</span>
-          <h3>Start with a page you own</h3>
-          <p>Enter the address, confirm permission and choose how many pages to check. You can also record a flow to test a specific task.</p>
-          <a href="?site">Set up a website check →</a>
-        </>}
-      </div>
-    </section>
-  );
-}
+const routes = [
+  {
+    name: 'Analyze a folder',
+    href: '/',
+    description:
+      'Check code and dependencies without running your app. Review the findings before starting tests.',
+    icon: 'M3 19V5h7l2 3h9v11H3ZM3 10h18',
+  },
+  {
+    name: 'Check a website',
+    href: '?site',
+    description:
+      'Enter a URL you can test. Find broken links, page errors and accessibility issues on desktop and mobile.',
+    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3Q4 12 12 21Q20 12 12 3',
+  },
+  {
+    name: 'Trace a failure',
+    href: '?trace',
+    description:
+      'For configured projects, compare a working case with a failing one across the browser, API and database.',
+    icon: 'M2 12h5l3-8 4 16 3-8h5',
+  },
+  {
+    name: 'Open toolbox',
+    href: '?tools',
+    description:
+      'Choose a specific test, see what it needs and inspect its output. Some tools require setup.',
+    icon: 'M3 8h18v12H3ZM8 8V4h8v4M3 13h18M10 13v2h4v-2',
+  },
+];
 export function Landing() {
-  const [latest,setLatest]=useState<Report>();
+  const [latest, setLatest] = useState<Report>();
   const [local, setLocal] = useState(false);
+  const [help, setHelp] = useState(false);
   return (
     <>
-      <section className="summit">
-        <div className="horizon" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="pitch">
-          <div className="stage-path" aria-hidden="true">
-            Browser <i /> API <i /> Database
-          </div>
-          <h1>
-            Find the failure.
-            <br />
-            Test the fix.
-          </h1>
-          <p>
-            Find broken links and slow pages, or trace a bug from the browser to the database and review a
-            tested fix.
-          </p>
-          <nav aria-label="Start a check">
-            <a href="?site">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" />
-                <ellipse cx="12" cy="12" rx="4" ry="9" />
-                <path d="M3 12h18" />
-              </svg>
-              Check a website
-            </a>
-            <a href="?trace">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M2 12h5l3-9 4 18 3-9h5" />
-              </svg>
-              Trace a failure
-            </a>
-          </nav>
-          <a className="jump" href="#activity">
-            Recent activity
-          </a>
-        </div>
-      </section>
-      <Guide latest={latest} />
-      <section className="fix-steps">
+      <div className="intro-line">
         <div>
-          <h2>From a failed check to a tested fix</h2>
-          <ol>
-            <li>
-              <h3>Find the trigger</h3>
-              <p>Mtool tests different inputs and records when the failure disappears.</p>
-            </li>
-            <li>
-              <h3>Test a change</h3>
-              <p>
-                Review the code and run a change in a temporary copy. Mtool restores the original code to see
-                if the failure returns.
-              </p>
-            </li>
-            <li>
-              <h3>Approve the plan</h3>
-              <p>
-                Project files change only after you approve the exact plan. Review the new results, download
-                the report or undo the fix.
-              </p>
-            </li>
-          </ol>
+          <h1>What can you check?</h1>
+          <p>Mtool finds issues in code and running websites, shows the evidence and suggests what to fix first.</p>
         </div>
-      </section>
+        <a href="#activity">
+          Recent activity <span aria-hidden="true">↓</span>
+        </a>
+      </div>
+      <div className="overview-grid">
+        <nav className="check-options" aria-label="Start a check">
+          {routes.map((route) => (
+            <a key={route.href} href={route.href} aria-label={route.name}>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                <path d={route.icon} />
+              </svg>
+              <span>
+                <strong>{route.name}</strong>
+                <span>{route.description}</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </a>
+          ))}
+        </nav>
+        <aside className="last-check">
+          <h2>Latest website report</h2>
+          {latest?.counts ? (
+            <>
+              <a className="last-url" href={latest.href}>
+                {latest.label}
+              </a>
+              <time dateTime={latest.started_at}>
+                {new Date(latest.started_at).toLocaleString()}
+              </time>
+              <dl>
+                {Object.entries({
+                  Pages: latest.counts.pages,
+                  Problems: latest.counts.problems,
+                  Warnings: latest.counts.warnings,
+                }).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>{latest.summary}</p>
+              <a href={latest.href}>Open full report →</a>
+            </>
+          ) : (
+            <p>
+              Run a website check to see page counts, problems and warnings
+              here.
+            </p>
+          )}
+          <div className="reader">
+            <button
+              aria-expanded={help}
+              aria-controls="reading-guide"
+              onClick={() => setHelp(!help)}
+            >
+              How to read a report{' '}
+              <span aria-hidden="true">{help ? '−' : '+'}</span>
+            </button>
+            <div id="reading-guide" hidden={!help}>
+              <p>
+                <strong>Evidence</strong> shows what a check observed. A source
+                finding may still need a live test.
+              </p>
+              <p>
+                <strong>Skipped or blocked</strong> means the check did not run.
+                Look for the reason before relying on the result.
+              </p>
+              <p>
+                <strong>Suggested changes</strong> explain what to try. For a
+                supported trace, test the change and confirm whether restoring
+                the original code brings the failure back.
+              </p>
+            </div>
+          </div>
+          <p className="consent">
+            Mtool applies a fix only after you approve the plan.
+          </p>
+        </aside>
+      </div>
       <section id="activity" className="activity">
         <h2>Recent activity</h2>
         <div className="switcher" role="group" aria-label="Report type">

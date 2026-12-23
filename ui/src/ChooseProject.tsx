@@ -345,7 +345,7 @@ export function ChooseProject() {
             </div>
           )}
           <div className="hub-site">
-            <a href="?site">Check a website →</a>
+            <a href="?activity">What can Mtool check? →</a>
           </div>
         </aside>
       </div>
