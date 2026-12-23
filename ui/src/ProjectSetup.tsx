@@ -16,10 +16,21 @@ const post = <T,>(path: string, data: unknown) =>
   });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
 
+export function broadFolder(path: string) {
+  return (
+    /^(?:[a-z]:)?[\\/]+$/i.test(path) ||
+    /(?:^|[\\/])(?:desktop|downloads|documents|users|home|onedrive)[\\/]*$/i.test(
+      path,
+    ) ||
+    /[\\/](?:users|home)[\\/][^\\/]+[\\/]*$/i.test(path)
+  );
+}
 export function ProjectSetup({
+  initialFolder,
   onLock,
   onFolder,
 }: {
+  initialFolder?: string;
   onFolder?: (path: string) => Promise<void>;
   onLock?: (locked: boolean) => void;
 }) {
@@ -38,7 +49,8 @@ export function ProjectSetup({
     list?.folders.filter((f) =>
       f.name.toLowerCase().includes(filter.trim().toLowerCase()),
     ) ?? [];
-  const [path, setPath] = useState('');
+  const [path, setPath] = useState(initialFolder ?? '');
+  const [guard, setGuard] = useState(false);
   const [info, setInfo] = useState<ProjectInspection>();
   const [setup, setSetup] = useState<Setup>();
   const [id, setId] = useState('');
@@ -58,7 +70,7 @@ export function ProjectSetup({
       setBusy(false);
     }
   }
-  async function browse(folder = '') {
+  async function browse(folder = '', confirm = false) {
     const data = await request<FolderList>(
       '/api/folders' + (folder ? '?path=' + encodeURIComponent(folder) : ''),
     );
@@ -70,14 +82,23 @@ export function ProjectSetup({
       )
     )
       throw Error('Cannot read the folder list.');
+    if (
+      confirm &&
+      onFolder &&
+      !broadFolder(data.path) &&
+      !broadFolder(folder) &&
+      data.folders.filter((f) => f.is_project).length < 2
+    )
+      return onFolder(folder);
     setPage(0);
     setFilter('');
     setList(data);
+    setGuard(confirm);
     setPath(onFolder && !folder ? '' : data.path);
   }
   useEffect(() => {
     alive.current = true;
-    if (!onFolder) void run(() => browse());
+    if (!onFolder || initialFolder) void run(() => browse(initialFolder));
     void request<KnownProject[]>('/api/projects')
       .then((items) =>
         setRecent(items.filter((item) => item.name !== 'Demo shop')),
@@ -88,7 +109,7 @@ export function ProjectSetup({
     };
   }, []);
   async function inspect(folder: string) {
-    if (onFolder) return onFolder(folder);
+    if (onFolder) return browse(folder, true);
     const result = await post<ProjectInspection>('/api/projects/inspect', {
       folder,
     });
@@ -174,6 +195,7 @@ export function ProjectSetup({
                   onChange={(e) => {
                     setPath(e.target.value);
                     setList(undefined);
+                    setGuard(false);
                   }}
                 />
               </label>
@@ -210,6 +232,19 @@ export function ProjectSetup({
             )}
             {list && (
               <>
+                {guard && onFolder && (
+                  <div className="scope-warning" role="status">
+                    <strong>Choose a project inside this folder</strong>
+                    <p>
+                      Scanning everything here can mix unrelated projects and
+                      take longer. Open a folder to go deeper, or select Analyze
+                      next to a project.
+                    </p>
+                    <button onClick={() => run(() => onFolder(list.path))}>
+                      Analyze this entire folder anyway
+                    </button>
+                  </div>
+                )}
                 <div className="breadcrumb">
                   <code>{list.path}</code>
                   {list.parent && (

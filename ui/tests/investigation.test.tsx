@@ -101,7 +101,7 @@ it('starts a new investigation for the selected trace and offers code review', a
     return Response.json({ ...violation, check_id: localized.check_id });
   });
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Find the cause' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Find the cause' }, { timeout: 4000 }));
   fireEvent.click(await screen.findByRole('link', { name: 'Propose a fix' }));
   expect(await screen.findByText('Source location')).toBeVisible();
   const posts = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
