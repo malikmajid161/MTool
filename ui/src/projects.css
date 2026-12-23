@@ -334,3 +334,4 @@ html:has(.project-hub)::-webkit-scrollbar,
     margin-bottom: 14px;
   }
 }
+.repo-url {display:flex;flex-wrap:wrap;gap:12px}.repo-url>label,.repo-url>input {flex-basis:100%;width:100%}.repo-url>button:last-child {background:var(--surface);color:var(--accent)}

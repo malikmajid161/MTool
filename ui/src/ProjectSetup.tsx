@@ -1,3 +1,4 @@
+import { repository } from './RepositorySetup';
 import { Command } from './LocalTools';
 import { Companion } from './Companion';
 import { FolderReview } from './FolderReview';
@@ -52,6 +53,19 @@ export function ProjectSetup({
       f.name.toLowerCase().includes(filter.trim().toLowerCase()),
     ) ?? [];
   const [path, setPath] = useState(initialFolder ?? '');
+  const [repositoryReport, setRepositoryReport] = useState('');
+  const remoteInput = /^https?:\/\//i.test(path.trim());
+  async function checkInput() {
+    if (!remoteInput) return inspect(path.trim());
+    const name = repository(path);
+    if (!name) throw Error('Use a GitHub repository URL such as https://github.com/owner/repo.');
+    setRepositoryReport('');
+    const response = await post<{review_id:string}>('/api/health-reviews', {
+      repository: 'https://github.com/' + name, allow_runs: false,
+    });
+    if (typeof response.review_id !== 'string' || !/^[\w-]+$/.test(response.review_id)) throw Error('Invalid report identifier');
+    setRepositoryReport(response.review_id);
+  }
   const [guard, setGuard] = useState(false);
   const [info, setInfo] = useState<ProjectInspection>();
   const [setup, setSetup] = useState<Setup>();
@@ -185,7 +199,7 @@ export function ProjectSetup({
               className="folder-action"
               onSubmit={(e) => {
                 e.preventDefault();
-                void run(() => inspect(path.trim()));
+                void run(checkInput);
               }}
             >
               <label>
@@ -195,18 +209,18 @@ export function ProjectSetup({
                   placeholder="Paste a folder path"
                   value={path}
                   onChange={(e) => {
-                    setPath(e.target.value);
+                    setPath(e.target.value); setRepositoryReport('');
                     setList(undefined);
                     setGuard(false);
                   }}
                 />
               </label>
               <button className="primary" disabled={!path.trim()}>
-                {onFolder ? 'Analyze folder' : 'Inspect folder'}
+                {remoteInput ? 'Check repository' : onFolder ? 'Analyze folder' : 'Inspect folder'}
               </button>
               <button
                 type="button"
-                aria-expanded={!!list}
+                disabled={remoteInput} aria-expanded={!!list}
                 onClick={() =>
                   list ? setList(undefined) : run(() => browse(path.trim()))
                 }
@@ -214,9 +228,11 @@ export function ProjectSetup({
                 {list ? 'Close browser' : 'Browse'}
               </button>
             </form>
+            {remoteInput && <p>This GitHub repository will be downloaded for a source review without running its code.</p>}
+            {repositoryReport && <p role="status"><a href={'?review=' + encodeURIComponent(repositoryReport)}>Open repository report</a></p>}
             {onFolder &&
               !initialFolder &&
-              path.trim() &&
+              !remoteInput && path.trim() &&
               !broadFolder(path.trim()) &&
               !guard && (
                 <>
@@ -499,3 +515,4 @@ export function ProjectSetup({
     </div>
   );
 }
+

@@ -7,6 +7,21 @@ export function SavedReview({ id }: { id: string }) {
   const [data, setData] = useState<HealthReview>();
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
+  const [progress, setProgress] = useState('');
+  useEffect(() => {
+    if (data?.review_id !== id || data.status !== 'running') return;
+    const timer = window.setInterval(() => retry(n => n + 1), 1500);
+    const stream = new EventSource('/api/health-reviews/' + encodeURIComponent(id) + '/events');
+    stream.onmessage = event => {
+      try {
+        const update = JSON.parse(event.data);
+        if (typeof update.step === 'string') setProgress(update.step);
+        if (update.type === 'done') { stream.close(); retry(n => n + 1); }
+      } catch { /* Polling recovers from an unreadable event. */ }
+    };
+    stream.onerror = () => stream.close();
+    return () => { window.clearInterval(timer); stream.close(); };
+  }, [id, data?.status, data?.review_id]);
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -38,7 +53,7 @@ export function SavedReview({ id }: { id: string }) {
     <div className="project-hub saved-report">
       <div className="report-toolbar">
         <a href="/">← Projects</a>
-        {data && (
+        {data && data.status !== 'running' && (
           <div>
             <button onClick={() => window.print()}>Print / Save PDF</button>
             <a
@@ -70,6 +85,7 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
+          {data.status === 'running' && <p role="status">{progress || 'Review running. Results refresh automatically.'}</p>}
           {data.error && <p role="alert">{data.error}</p>}
           <div className="review-layout">
             <section>
@@ -137,7 +153,7 @@ export function SavedReview({ id }: { id: string }) {
                   </div>
                 );
               })}
-              <p>Saved snapshot. Files may have changed since this review.</p>
+              <p>{data.status === 'running' ? 'Review in progress. Findings are incomplete.' : 'Saved snapshot. Files may have changed since this review.'}</p>
               <a href="#coverage">See what was checked ↓</a>
             </aside>
           </div>
@@ -146,3 +162,5 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
+

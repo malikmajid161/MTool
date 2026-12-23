@@ -1,7 +1,7 @@
 import { post } from './api';
 import { useState } from 'react';
 
-function repository(input: string) {
+export function repository(input: string) {
   const match =
     /^https:\/\/github\.com\/([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)\/([a-z0-9_.-]{1,104})\/?$/i.exec(
       input.trim(),
@@ -118,4 +118,5 @@ export function RepositorySetup() {
     </>
   );
 }
+
 
