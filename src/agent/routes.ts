@@ -38,6 +38,27 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         const { survey } = await import("./survey.ts");
         json(res, 200, await survey(path));
       },
+      // Classify a command so the UI can show its risk and the exact text before anything runs.
+      "POST command/classify": async (req, res) => {
+        const { command, shell } = await readBody(req);
+        if (typeof command !== "string" || !command.trim()) throw new RequestError(400, "no_command", "Send the command to classify");
+        const { classifyCommand } = await import("./command.ts");
+        json(res, 200, classifyCommand(command, shell === "bash" ? "bash" : "powershell"));
+      },
+      // Run a command. Read commands run in a copy. A write command runs only when approved:true (dangerous ones never run).
+      "POST command/run": async (req, res) => {
+        const { folder, command, shell, approved } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        if (typeof command !== "string" || !command.trim()) throw new RequestError(400, "no_command", "Send the command to run");
+        const { classifyCommand, runReadCommand, runApprovedWrite } = await import("./command.ts");
+        const plan = classifyCommand(command, shell === "bash" ? "bash" : "powershell");
+        if (!plan.allowed) throw new RequestError(400, "refused", plan.reason);
+        jobs.assertFree();
+        if (plan.risk === "read") { json(res, 200, { plan, result: await runReadCommand(path, plan) }); return; }
+        if (approved !== true) { json(res, 200, { plan, result: null, needs_approval: true }); return; }
+        json(res, 200, { plan, result: await runApprovedWrite(path, plan, output) });
+      },
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
       "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
