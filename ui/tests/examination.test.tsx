@@ -430,3 +430,23 @@ it('renders project command failures as runtime evidence and keeps output inert'
   expect(screen.getByText(output)).toBeVisible();
   expect(screen.getByText(output).querySelector('img')).toBeNull();
 });
+it('explains the limit of a saved static scan without calling it a clean runtime check', async () => {
+  const limit =
+    'web: 2 failed requests not counted, because the pages were opened without their server';
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({
+      ...report,
+      runs: true,
+      limits: [
+        limit,
+        'Nothing found means that these steps found nothing. It does not prove that the project has no mistakes',
+      ],
+    }),
+  );
+  render(<ExaminationReport id="scan1" open={vi.fn()} />);
+  expect(
+    await screen.findByText('Browser check used a separate server'),
+  ).toBeVisible();
+  expect(screen.getByText(/2 failed requests/)).toBeVisible();
+  expect(screen.queryByText(/Nothing found means/)).toBeNull();
+});

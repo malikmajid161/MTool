@@ -3,7 +3,7 @@ import { ProjectSetup, broadFolder } from './ProjectSetup';
 import { FolderFixes } from './FolderFixes';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination } from '../../contracts/examination';
-import { Findings, ReportExport } from './ReportDetails';
+import { Findings, ReportExport, CoverageNotes } from './ReportDetails';
 import { request } from './api';
 import './report.css';
 
@@ -483,9 +483,7 @@ export function ExaminationReport({
           </div>
         </div>
       ))}
-      {data.limits.map((limit, i) => (
-        <p key={i}>{limit}</p>
-      ))}
+      <CoverageNotes limits={data.limits} />
     </section>
   );
 }

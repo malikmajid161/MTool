@@ -152,3 +152,42 @@ export function ReportExport({ data }: { data: Examination }) {
     </>
   );
 }
+
+export function CoverageNotes({ limits }: { limits: string[] }) {
+  return (
+    <>
+      {limits.map((text, index) => {
+        if (
+          text ===
+          'Nothing found means that these steps found nothing. It does not prove that the project has no mistakes'
+        )
+          return (
+            <p key={index}>
+              Results cover only the checks that ran. Skipped and blocked checks
+              remain untested.
+            </p>
+          );
+        const omitted =
+          /^(.+): (\d+ failed requests?) not counted, because the pages were opened without their server$/.exec(
+            text,
+          );
+        if (!omitted) return <p key={index}>{text}</p>;
+        return (
+          <div key={index} className="scope-warning">
+            <strong>Browser check used a separate server</strong>
+            <p>
+              <code>{omitted[1]}</code> · {omitted[2]} excluded from this
+              report.
+            </p>
+            <p>
+              The browser opened static files separately from the application.
+              This report cannot tell whether those requests also fail in the
+              running app.
+            </p>
+            <a href="?site">Check the running website</a>
+          </div>
+        );
+      })}
+    </>
+  );
+}
