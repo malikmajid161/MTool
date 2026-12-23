@@ -497,3 +497,10 @@
 .scope-warning p { margin: .4rem 0 .8rem; }
 .scope-warning .hub-content { padding: 0; min-width: 0; }
 .scope-warning .folder-action { flex-wrap: wrap; }
+.fix-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px 16px 16px 36px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.fix-steps li {padding-left:4px;overflow-wrap:anywhere}
+.fix-steps strong,.fix-steps span,.fix-target span,.fix-target code {display:block}
+.fix-steps span,.fix-target span {color:var(--muted);margin-top:4px}
+.fix-target {padding:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.fix-guide button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:640px){.fix-steps{grid-template-columns:1fr}}
