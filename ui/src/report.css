@@ -486,3 +486,14 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.scope-warning {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.scope-warning p { margin: .4rem 0 .8rem; }
+.scope-warning .hub-content { padding: 0; min-width: 0; }
+.scope-warning .folder-action { flex-wrap: wrap; }
