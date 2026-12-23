@@ -27,7 +27,7 @@ export function FindTrigger({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let closed = false;
-    request<InvestigationListItem[]>(root)
+    hasBundledShop().then(demo=>demo?[]:request<InvestigationListItem[]>(root))
       .then((items) => {
         if (closed) return;
         if (!Array.isArray(items)) throw Error('Invalid investigation history.');
@@ -81,11 +81,12 @@ export function Frame({ children, inline }: { children: ReactNode; inline?: bool
     </div>
   );
 }
+import {hasBundledShop} from './bundled';
 export function InvestigationList() {
   const [items, setItems] = useState<InvestigationListItem[]>();
   const [error, setError] = useState('');
   useEffect(() => {
-    request<InvestigationListItem[]>(root)
+    hasBundledShop().then(demo=>demo?[]:request<InvestigationListItem[]>(root))
       .then((data) => {
         if (
           !Array.isArray(data) ||

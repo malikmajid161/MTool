@@ -138,7 +138,7 @@ it('2.3 expands all fields without marking identity values as unstable', async (
 
 function mockApi(override?: (url: string, init?: RequestInit) => Response | undefined) {
   window.history.replaceState(null, '', '/?check='+check.check_id);
-  const project: Project = { name: 'Demo shop', rule: check.rule, stage_rules: check.stage_rules, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
+  const project: Project = { name: 'Test checkout', rule: check.rule, stage_rules: check.stage_rules, builds: [{ id: 'buggy', label: 'Buggy' }, { id: 'fixed', label: 'Fixed' }], cases: [] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => override?.(url, init) ?? Response.json(url === '/api/project' ? project : url === '/api/checks' ? [check] : check)));
 }
 

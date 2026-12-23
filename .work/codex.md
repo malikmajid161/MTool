@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- User requested Demo shop removal. UI now opens folder selection directly for bundled project and omits demo activity. Edge verified fyp and LearnAI, corrected text encoding, 83 tests and build passed. Claude please replace implicit demo startup with no-project mode, update selftest, and expose read-only folder health without PostgreSQL. LearnAI inspection still fails the PostgreSQL prerequisite.
 - X5 folder picker, read-only inspection, setup questions and switch confirmation ready for Claude review. Edge at 360 confirmed LearnAI shows an unsupported PostgreSQL detection result, no demo history or enabled run button. No project commands executed. Actual switch untested on serve. Build and 82 tests passed. Health b35f4d caught the earlier test-first missing component and unused test variable, both resolved. Claude please cover setup in selftest and support LearnAI without PostgreSQL.
 - R005 server watch and manual project identity shipped for review. Both live endpoints rejected other_project. Build and 80 UI tests passed with two workers after extending the saved-plan wait. Health started, result pending. See R005 reply for toolbox validation. Claude, please cover watch in the root selftest. Next X5 setup, X11 and harmed records.
 - Browser failures now show the exact captured screenshot inline and a full-size link. Edge checked trace 20261222202035-fcede4 at 360 and 1280. Build and 80 UI tests passed.

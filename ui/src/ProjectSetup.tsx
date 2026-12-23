@@ -60,7 +60,7 @@ export function ProjectSetup({
     alive.current = true;
     void run(() => browse());
     void request<KnownProject[]>('/api/projects')
-      .then(setRecent)
+      .then(items=>setRecent(items.filter(item=>item.name!=='Demo shop')))
       .catch(() => setRecent([]));
     return () => {
       alive.current = false;
@@ -200,10 +200,10 @@ export function ProjectSetup({
                 {!info.ready && !info.commands && (
                   <>
                     <p>
-                      This folder can�t be set up for a local trace
+                      This folder cannot be set up for a local trace
                       automatically. If the app has a separate server folder,
                       inspect that folder. To check pages instead, enter the
-                      running app�s address.
+                      running app’s address.
                     </p>
                     <a href="?site">Check a running website</a>
                   </>

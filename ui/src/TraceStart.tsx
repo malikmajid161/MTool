@@ -116,12 +116,12 @@ export function TraceStart({
             {c.label}
           </p>
         ))}
-        <a href="#history">Open a previous trace ↓</a>
+        {!choosing && !folder && !github && <a href="#history">Open a previous trace ↓</a>}
       </section>
       <section>
         <h2>Project files</h2>
         <p style={{ overflowWrap: 'anywhere' }}>
-          Active folder � {project.folder || project.name}
+          Active folder · {project.folder || project.name}
         </p>
         {choosing ? (
           <>
@@ -217,7 +217,7 @@ export function TraceStart({
                       Hidden files, dependencies and build output are excluded.
                     </small>
                     <p>
-                      To use this project, choose �Open or set up a project� and
+                      To use this project, choose “Open or set up a project” and
                       select the app folder itself.
                     </p>
                     <button

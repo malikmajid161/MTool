@@ -76,3 +76,27 @@ it('explains unsupported projects without offering to run commands', async () =>
   );
   expect(screen.queryByText('Review setup')).toBeNull();
 });
+it('opens folder selection directly without the bundled shop or its history', async () => {
+  window.history.replaceState(null, '', '/?trace');
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    Response.json(
+      url === '/api/project'
+        ? {
+            name: 'Demo shop',
+            folder: '/mtool',
+            builds: [{ id: 'buggy', label: 'Bug in the saved total' }],
+            cases: [],
+            rule: {},
+          }
+        : url === '/api/folders'
+          ? { path: '/home', folders: [] }
+          : [],
+    ),
+  );
+  render(<App />);
+  expect(await screen.findByText('Inspect folder')).toBeVisible();
+  expect(screen.queryByText(/Demo shop/i)).toBeNull();
+  expect(screen.queryByText('Run check')).toBeNull();
+  expect(screen.queryByText('Check history')).toBeNull();
+});
+import { App } from '../src/App';
