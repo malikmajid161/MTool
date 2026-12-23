@@ -38,6 +38,15 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         const { survey } = await import("./survey.ts");
         json(res, 200, await survey(path));
       },
+      // Scan recent git history for secrets that were ever committed (values are masked, never returned raw).
+      "POST secrets": async (req, res) => {
+        const { folder, max_commits } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { scanHistory } = await import("./secret-history.ts");
+        const max = typeof max_commits === "number" && max_commits > 0 && max_commits <= 2000 ? max_commits : 300;
+        json(res, 200, scanHistory(path, max));
+      },
       // Trace a check failure back to the commit where it started failing (opt-in; it runs the check across recent commits).
       "POST bisect": async (req, res) => {
         const { folder, max_commits } = await readBody(req);

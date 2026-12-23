@@ -139,6 +139,18 @@ function printSurvey(s: import("../contracts/examination.ts").Survey): void {
   console.log("");
 }
 
+/** Finds secrets that were ever committed to git history. */
+async function secretsCmd(options: string[]): Promise<number> {
+  const folder = options.find((o) => !o.startsWith("--"));
+  const root = realFolder(resolve(process.env.INIT_CWD ?? process.cwd(), folder ?? "."));
+  const max = Number(options.find((o) => o.startsWith("--max="))?.slice(6)) || 300;
+  const { scanHistory } = await import("./agent/secret-history.ts");
+  const { secrets, note } = scanHistory(root, max);
+  console.log(note);
+  for (const s of secrets) console.log(`  ${s.kind} in ${s.file} — commit ${s.commit} by ${s.author} on ${s.date} [${s.masked}]`);
+  return secrets.length ? 1 : 0;
+}
+
 /** Finds the commit where the project's own check started failing. */
 async function bisectCmd(options: string[]): Promise<number> {
   const folder = options.find((o) => !o.startsWith("--"));
@@ -261,6 +273,7 @@ try {
   else if (command === "examine") process.exitCode = await look(process.argv.slice(3));
   else if (command === "survey") process.exitCode = await surveyCmd(process.argv.slice(3));
   else if (command === "bisect") process.exitCode = await bisectCmd(process.argv.slice(3));
+  else if (command === "secrets") process.exitCode = await secretsCmd(process.argv.slice(3));
   else if (command === "health") process.exitCode = await health(process.argv.slice(3));
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
@@ -274,7 +287,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | bisect [<folder>] [--max=12] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | bisect [<folder>] [--max=12] | secrets [<folder>] [--max=300] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {
