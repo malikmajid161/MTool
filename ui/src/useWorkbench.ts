@@ -1,3 +1,4 @@
+import { bundledShop } from './bundled';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Check, CheckListItem, ProgressEvent, Project } from '../../contracts/evidence';
 import { ApiFailure, request } from './api';
@@ -43,6 +44,11 @@ export function useWorkbench(onNavigate: () => void) {
       if (token !== generation.current) return;
       setHistory(list);
       setProject(nextProject); setBuild(previous => previous || nextProject.builds[0]?.id || '');
+      if (bundledShop(nextProject)) {
+        if (currentId()) window.history.replaceState(null, '', '?trace');
+        setHistory([]); setCheck(null); setLoading(false);
+        return;
+      }
       const id = currentId();
       if (id) {
         await openCheck(id, false);

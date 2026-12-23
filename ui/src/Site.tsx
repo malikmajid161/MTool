@@ -1,3 +1,4 @@
+import {hasBundledShop} from './bundled';
 import {InvestigationView, InvestigationList} from './InvestigationView';
 import { Globe } from './Globe';
 import { Landing } from './Landing';
@@ -14,8 +15,25 @@ import './workspace.css';
 const endpoint = '/api/site-checks';
 const params = new URLSearchParams(location.search);
 
+function SavedInvestigation({id}:{id:string}) {
+  const [demo,setDemo]=useState<boolean>();
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    const stop=new AbortController();
+    hasBundledShop(stop.signal).then(found=>{
+      if(stop.signal.aborted)return;
+      if(found)window.history.replaceState(null,'','?trace');
+      setDemo(found);
+    }).catch(()=>{if(!stop.signal.aborted)setFailed(true)});
+    return ()=>stop.abort();
+  },[]);
+  if(failed)return <p role="alert">Could not load the project. <a href="?trace">Open projects</a></p>;
+  if(demo===undefined)return <p role="status">Loading project…</p>;
+  return demo?<App/>:<InvestigationView id={id}/>;
+}
+
 export function Home() {
-  if(params.has('investigation')) return params.get('investigation')?<InvestigationView id={params.get('investigation')!}/>:<InvestigationList/>;
+  if(params.has('investigation')) return params.get('investigation')?<SavedInvestigation id={params.get('investigation')!}/>:<InvestigationList/>;
   if (params.has('trace') || params.has('check')) return <App />;
   return (
     <div className={params.has('site') ? 'workbench site desk' : 'workbench site'}>

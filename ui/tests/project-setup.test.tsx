@@ -78,7 +78,7 @@ it('explains unsupported projects without offering to run commands', async () =>
   expect(screen.queryByText('Review setup')).toBeNull();
 });
 it('opens folder selection directly without the bundled shop or its history', async () => {
-  window.history.replaceState(null, '', '/?trace');
+  window.history.replaceState(null, '', '/?check=old-demo');
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
     Response.json(
       url === '/api/project'
@@ -95,7 +95,10 @@ it('opens folder selection directly without the bundled shop or its history', as
     ),
   );
   render(<App />);
+  expect(await screen.findByText('Select folder')).toBeVisible();
+  fireEvent.click(screen.getByText('Project setup'));
   expect(await screen.findByText('Inspect folder')).toBeVisible();
+  expect(location.search).toBe('?trace');
   expect(screen.queryByText(/Demo shop/i)).toBeNull();
   expect(screen.queryByText('Run check')).toBeNull();
   expect(screen.queryByText('Check history')).toBeNull();
