@@ -141,15 +141,71 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     const name = p.normalize(s.folder.slice(root.length + 1).replaceAll("\\", "/")) || ".", file = `${name === "." ? "" : `${name}/`}${s.app.split(":")[0]!.replaceAll(".", "/")}.py`;
     add({ id: `needs:${name}`, name: "Does the project say what it needs?", why: "A Python service without requirements.txt", tools: ["Mtool"], looks: (f) => f.endsWith(".py"), extra: s.imports.join(), runs: false, work: async () => ({ message: "requirements.txt is missing", area: { area: "delivery", status: "problems", message: "requirements.txt is missing" }, problems: [{ area: "delivery", severity: "problem", title: "Nobody can install this service, because requirements.txt is missing", why: "It works only on a computer where the packages happen to be there.", fix: `Write requirements.txt with these lines, taken from the imports: ${s.imports.join(", ")}`, place: placeAt(files, file, 1), evidence: [`Imported packages: ${s.imports.join(", ")}`], more_places: [] }] }) });
   }
-  for (const site of u.sites) add({ id: `site:${site.name}`, name: `The pages in ${site.name === "." ? "the project" : site.name} in a real browser`, why: "The project has HTML pages without a build", tools: ["Playwright", "axe"], looks: (f) => /\.(html|css|js)$/.test(f), runs: true, work: async () => {
-    const app = await serveFolder(join(await copy(), site.name));
-    try {
-      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); }), all = check.findings.length;
-      check.findings = check.findings.filter((f) => f.category !== "failed_request");
-      if (check.findings.length < all) limits.push(`${site.name}: ${plural(all - check.findings.length, "failed request")} not counted, because the pages were opened without their server`);
-      return fromArea(interfaceReport(check, "", files, root));
-    } finally { await app.stop(); }
-  } });
+  for (const site of u.sites) {
+    // Match an explicit Flask static directory to its own entry point, never an unrelated service.
+    const owners = u.services.filter(s => {
+      if (s.kind !== "Flask") return false;
+      const entry = join(s.folder, s.app.split(":")[0]!.replaceAll(".", "/") + ".py");
+      const source = files.find(f => resolve(root, f.file) === entry)?.text ?? "";
+      const directory = /\bFlask\s*\([^)]*?\bstatic_folder\s*=\s*["']([^"']+)["']/.exec(source)?.[1];
+      return directory && resolve(entry, "..", directory) === site.folder &&
+        /@\w+\.(?:route|get)\(\s*["']\/["']/.test(source);
+    });
+    const owner = owners.length === 1 ? owners[0] : undefined;
+    add({
+      id: `site:${site.name}`, name: `The pages in ${site.name === "." ? "the project" : site.name} in a real browser`,
+      why: owner ? "Flask serves this folder" : "The project has HTML pages without a build",
+      tools: ["Playwright", "axe"], looks: any, runs: true,
+      work: async () => {
+        const c = await copy();
+        let app: Awaited<ReturnType<typeof serveFolder>>;
+        if (owner) {
+          if (owner.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: "The Flask service uses a fixed database. The browser check was not run." };
+          const python = await pythonFor(owner);
+          if ("blocked" in python) return { problems: [], area: null, message: "", reason: "missing_packages", blocked: python.blocked };
+          app = await startService(owner, join(c, owner.folder.slice(root.length + 1)), python.python);
+        } else {
+          app = await serveFolder(join(c, site.name));
+        }
+        try {
+          const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] });
+          const check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), e => { if (e.type === "progress") say(e.step); });
+          const first = check.pages[0];
+          const requests = check.pages.reduce((total, page) => total + page.metrics.requests, 0);
+          const context = `${owner ? "Flask" : "Static files"} · ${plural(requests, "browser request")}`;
+          if (check.status !== "finished" || !first || first.error || !first.status)
+            return { problems: [], area: null, message: "", reason: "failed", blocked: `${context}. The browser could not complete the page check.` };
+          if (owner && (first.status === 401 || first.status === 403 || /\/(?:login|sign[-_]?in)(?:\/|$)/i.test(new URL(first.url).pathname))) {
+            const blocked = `${context}. Sign-in required. ${first.status === 401 || first.status === 403 ? "Access denied" : "The browser reached the login page"} (HTTP ${first.status}). Protected pages and their API calls were not tested.`;
+            return { problems: [], area: { area: "interface", status: "not_checked", message: blocked }, message: blocked, blocked, reason: "unsupported" };
+          }
+          let incomplete = "";
+          if (!owner) {
+            // A static host can establish a missing local asset, but cannot answer application requests.
+            const all = check.findings.length;
+            check.findings = check.findings.filter(f => {
+              if (f.category !== "failed_request") return true;
+              const url = f.evidence[0]?.text.split(/:\s/)[0];
+              if (!url || !URL.canParse(url)) return false;
+              const target = new URL(url);
+              return target.origin === new URL(app.url).origin && !/^\/api(?:\/|$)/i.test(target.pathname) &&
+                /\.(?:css|[cm]?js|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|avif|html?)$/i.test(target.pathname);
+            });
+            if (all > check.findings.length) incomplete = `${plural(all - check.findings.length, "request failure")} on a static server. These requests were not verified against an application server.`;
+          }
+          const report = await fromArea(interfaceReport(check, "", files, root));
+          report.message = `${context}. ${report.message}`;
+          if (incomplete) {
+            report.blocked = report.message + " " + incomplete;
+            report.reason = "unsupported";
+            if (report.area && report.area.status === "good") report.area.status = "not_checked";
+          }
+          if (report.area) report.area.message = report.blocked ?? report.message;
+          return report;
+        } finally { await app.stop(); }
+      },
+    });
+  }
   for (const n of u.nodeServices) {
     const name = n.name, inside = (f: string) => name === "." || f.startsWith(`${name}/`);
     add({ id: `node:${name}`, name: `Attacks on ${name === "." ? "the service" : name}, each one proven`, why: `The project has a Node service${n.database ? ` with ${n.database}` : ""}. Mtool proves a weakness with two answers before it reports it`, tools: ["Mtool prober"], looks: inside, runs: true, work: async () => {
@@ -214,7 +270,7 @@ export async function runOneStep(folder: string, stepId: string, runs: boolean, 
     if (step.runs && !runs) return { found: false, blocked: "This step needs permission to run code", problems: [] };
     let result: Result;
     try { result = await step.work(); } catch (error) { return { found: false, blocked: (error as Error).message, problems: [] }; }
-    if (result.blocked) return { found: false, blocked: result.blocked, problems: [] };
+    if (result.blocked) return { found: false, blocked: result.blocked, problems: result.problems };
     const joined = joinCauses(result.problems.map((problem) => ({ step: stepId, problem })), root, files, u.packages.map((x) => x.name).filter(Boolean));
     return { found: true, blocked: null, problems: joined.map((j) => j.problem) };
   } finally { if (made && !baseCopy) await made.remove(); }
@@ -240,7 +296,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
       if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; shown.reason = "stopped"; continue; }
       if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; shown.reason = "needs_permission"; e.limits.push(`${step.name}: not run`); continue; }
       let result: Result;
-      if (old && old.key === key && !options.fresh) { Object.assign(shown, { status: "reused", message: old.message, duration_ms: 0 }); e.saved_ms += old.duration_ms; result = old; }
+      if (old && old.key === key && !options.fresh && !step.id.startsWith("site:")) { Object.assign(shown, { status: "reused", message: old.message, duration_ms: 0 }); e.saved_ms += old.duration_ms; result = old; }
       else {
         shown.status = "running"; say(step.name);
         const started = performance.now();
@@ -248,7 +304,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
         shown.duration_ms = Math.round(performance.now() - started);
         shown.status = result.blocked || result.area?.status === "not_checked" ? "blocked" : "done"; shown.message = result.blocked ?? result.message;
         // Something that was missing can be there next time, so only a real result is kept.
-        if (shown.status === "done") memory.steps[step.id] = { key, problems: result.problems, area: result.area, message: result.message, tools: step.tools, duration_ms: shown.duration_ms };
+        if (shown.status === "done" && !step.id.startsWith("site:")) memory.steps[step.id] = { key, problems: result.problems, area: result.area, message: result.message, tools: step.tools, duration_ms: shown.duration_ms };
       }
       if (shown.status === "blocked") shown.reason = result.reason ?? "missing_packages";
       if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
@@ -281,9 +337,9 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     e.summary = `${plural(count("problem"), "problem")}, ${plural(count("warning"), "warning")}${count("note") ? `, ${plural(count("note"), "note")}` : ""}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} fixed since the last look` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
     const skipped = e.steps.filter((x) => x.status === "blocked" || x.status === "skipped").length;
     // A short look must not sound like a clean result.
-    if (skipped) { e.summary += `. ${skipped} of ${plural(e.steps.length, "step")} did not run`; if (e.verdict === "healthy") e.verdict = null; }
+    if (skipped) { e.summary += `. ${skipped} of ${plural(e.steps.length, "step")} ${e.steps.some(s => s.status === "blocked") ? "were skipped or blocked" : "did not run"}`; if (e.verdict === "healthy") e.verdict = null; }
     e.status = options.signal?.aborted ? "stopped" : "finished";
-    e.limits.push("Nothing found means that these steps found nothing. It does not prove that the project has no mistakes");
+    e.limits.push("Results cover only the checks that ran. Skipped and blocked checks remain untested.");
   } catch (error) { Object.assign(e, { status: "error", summary: "The project could not be examined", error: (error as Error).message }); }
   if (copied) await copied.then((c) => c.remove(), () => {});
   e.finished_at = new Date().toISOString();
