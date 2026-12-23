@@ -19,13 +19,20 @@ const PRUNE: Record<string, string | null> = {
   ".turbo": "build cache", ".cache": "cache", coverage: "coverage output", "mtool-output": "Mtool output", "site-packages": "installed packages",
 };
 
-/** Walks a project the way the companion sees it: everything except dependency and build folders, which it notes instead. */
-async function walkProject(root: string): Promise<{ all: string[]; pruned: { path: string; why: string }[] }> {
+/** The most files the companion will scan. Big enough for large monorepos, capped so one huge project cannot pin the server. */
+const MAX_FILES = 40_000;
+
+/** Walks a project the way the companion sees it: everything except dependency and build folders, which it notes instead.
+ * Yields to the event loop as it goes, so a long walk never freezes other requests. */
+async function walkProject(root: string): Promise<{ all: string[]; pruned: { path: string; why: string }[]; truncated: boolean }> {
   const all: string[] = [], pruned: { path: string; why: string }[] = [];
+  let truncated = false, since = 0;
   const walk = async (dir: string, left: number) => {
+    if (all.length >= MAX_FILES) { truncated = true; return; }
     let entries; try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (all.length > 8000) return;
+      if (all.length >= MAX_FILES) { truncated = true; return; }
+      if (++since >= 2000) { since = 0; await new Promise((r) => setImmediate(r)); } // give other requests a turn
       const full = join(dir, e.name);
       if (e.isDirectory()) {
         if (e.name in PRUNE) { const why = PRUNE[e.name]; if (why) pruned.push({ path: posix(relative(root, full)), why }); continue; }
@@ -33,8 +40,8 @@ async function walkProject(root: string): Promise<{ all: string[]; pruned: { pat
       } else if (e.isFile()) all.push(full);
     }
   };
-  await walk(root, 10);
-  return { all, pruned };
+  await walk(root, 12);
+  return { all, pruned, truncated };
 }
 
 /** Extension → language name. One place to read the whole landscape. */
@@ -147,7 +154,7 @@ const MANIFEST: { file: RegExp; deps: (text: string) => string[]; map: [RegExp, 
 
 /** Reads one folder and reports what it is made of. Never runs the project. */
 export async function survey(root: string): Promise<Survey> {
-  const { all, pruned } = await walkProject(root);
+  const { all, pruned, truncated } = await walkProject(root);
   const rel = (f: string) => posix(relative(root, f));
   const langCount: Record<string, { files: number; lines: number }> = {};
   const frameworks: Survey["frameworks"] = [];
@@ -156,11 +163,12 @@ export async function survey(root: string): Promise<Survey> {
   const byHash = new Map<string, { file: string; bytes: number }[]>();
   const extra: Survey["extra"] = [];
   const folders = new Set<string>();
-  let totalLines = 0, totalBytes = 0;
-  const referenced = new Set<string>(), sourceFiles: string[] = [];
-  const textOf = new Map<string, string>();
+  let totalLines = 0, totalBytes = 0, processed = 0;
+  // How many files mention each identifier (one count per file), and whether a source file mentions its own name.
+  const fileHits = new Map<string, number>(), selfStem = new Map<string, boolean>(), sourceFiles: string[] = [];
 
   for (const f of all) {
+    if (++processed % 1000 === 0) await new Promise((r) => setImmediate(r)); // keep other requests responsive
     const r = rel(f), ext = extOf(f), name = basename(f).toLowerCase();
     folders.add(dirname(r));
     let info; try { info = await stat(f); } catch { continue; }
@@ -181,27 +189,28 @@ export async function survey(root: string): Promise<Survey> {
         (byHash.get(h) ?? byHash.set(h, []).get(h)!).push({ file: r, bytes: info.size });
         if (lang || name === "package.json" || ext === "py") {
           const text = buf.toString("utf8");
-          textOf.set(r, text);
           const lines = text.split("\n").length;
           if (lang) { (langCount[lang] ??= { files: 0, lines: 0 }).files++; langCount[lang].lines += lines; totalLines += lines; }
           if (name === "package.json") { try { const p = JSON.parse(text); for (const dep of Object.keys({ ...p.dependencies, ...p.devDependencies })) for (const [re, label, kind] of BY_DEP) if (re.test(dep)) addFramework(label, kind, r); } catch { /* bad json */ } }
           if (ext === "py") for (const [re, label, kind] of PY_IMPORT) if (re.test(text)) addFramework(label, kind, r);
-          if (SOURCE.has(ext)) sourceFiles.push(r);
+          // Count each identifier once per file, so "referenced elsewhere" is one pass over all code, not a scan per file.
+          const tokens = new Set<string>(); for (const m of text.toLowerCase().matchAll(/[a-z_][\w-]{2,}/g)) tokens.add(m[0]);
+          for (const t of tokens) fileHits.set(t, (fileHits.get(t) ?? 0) + 1);
+          if (SOURCE.has(ext)) { sourceFiles.push(r); selfStem.set(r, tokens.has(basename(r).replace(/\.\w+$/, "").toLowerCase())); }
         }
       }
     } else if (info.size >= 5_000_000 && !clutter && !/\.(png|jpe?g|gif|webp|mp4|mov|pdf|zip|woff2?|ttf|ico|svg)$/i.test(name)) {
       extra.push({ file: r, why: `large file (${Math.round(info.size / 1e6)} MB) — is it meant to be in the repository?`, bytes: info.size });
     }
   }
-  // Which basenames are referenced somewhere? (import/require/include by name, any language.)
-  for (const text of textOf.values()) for (const m of text.matchAll(/[./'"\s]([A-Za-z_][\w-]{2,})(?:['"./\s)]|$)/g)) referenced.add(m[1]!.toLowerCase());
+  // A source file is "possibly unused" when no OTHER file mentions its name. fileHits already counted that in one pass.
   const unreferenced: Survey["unreferenced"] = [];
   for (const f of sourceFiles) {
     const stem = basename(f).replace(/\.\w+$/, "").toLowerCase();
     if (/^(index|main|app|server|__init__|mod|lib|setup|conftest)$/.test(stem)) continue; // entry points are referenced by convention
     if (/(^|\/)(test|tests|spec|e2e|__tests__)(\/|$)/i.test(f) || /\.(test|spec)\./i.test(f)) continue; // tests run by the runner
-    let hits = 0; for (const [p, t] of textOf) if (p !== f && t.toLowerCase().includes(stem)) { hits++; if (hits) break; }
-    if (!hits) unreferenced.push({ file: f, why: `its name "${stem}" is not referenced by any other file` });
+    const others = (fileHits.get(stem) ?? 0) - (selfStem.get(f) ? 1 : 0);
+    if (others <= 0) unreferenced.push({ file: f, why: `its name "${stem}" is not referenced by any other file` });
   }
 
   const languages = Object.entries(langCount).map(([name, c]) => ({ name, files: c.files, lines: c.lines, share: 0 }))
@@ -228,5 +237,5 @@ export async function survey(root: string): Promise<Survey> {
     if (tracked) extra.push({ file: `${p.path}/`, why: `${p.why} committed to git — usually belongs in .gitignore`, bytes: 0 });
   }
 
-  return { languages, frameworks, structure, duplicates: duplicates.slice(0, 50), extra: extra.slice(0, 100), unreferenced: unreferenced.slice(0, 50), git, totals: { files: all.length, folders: folders.size, lines: totalLines, bytes: totalBytes } };
+  return { languages, frameworks, structure, duplicates: duplicates.slice(0, 50), extra: extra.slice(0, 100), unreferenced: unreferenced.slice(0, 50), git, totals: { files: all.length, folders: folders.size, lines: totalLines, bytes: totalBytes }, truncated };
 }

@@ -248,3 +248,17 @@ test("a folder of several projects suppresses misleading root-level README/chang
   assert.ok(e.limits.some((l) => /holds 2 separate projects/.test(l) && /alpha/.test(l) && /beta/.test(l)), `names the projects: ${e.limits.join(" / ")}`);
   await rm(col, { recursive: true, force: true });
 });
+
+test("a large project is surveyed without freezing the event loop (R012-1)", { timeout: 60_000 }, async () => {
+  const { survey } = await import("../src/agent/survey.ts");
+  const dir = await mkdtemp(join(tmpdir(), "mtool-big-"));
+  for (let g = 0; g < 60; g++) { const sub = join(dir, "app", `m${g}`); await mkdir(sub, { recursive: true }); const w = []; for (let i = 0; i < 100; i++) w.push(writeFile(join(sub, `f${i}.ts`), `export const v${g}_${i} = ${i};\nimport { helper } from "./f${(i + 1) % 100}";\n`)); await Promise.all(w); }
+  let maxLag = 0, last = Date.now();
+  const timer = setInterval(() => { const now = Date.now(); maxLag = Math.max(maxLag, now - last - 20); last = now; }, 20);
+  const s = await survey(dir);
+  clearInterval(timer);
+  assert.ok(s.totals.files >= 6000, `surveyed the files: ${s.totals.files}`);
+  assert.equal(s.truncated, false, "under the scan cap");
+  assert.ok(maxLag < 1500, `event loop stayed responsive during the survey (max lag ${maxLag}ms)`);
+  await rm(dir, { recursive: true, force: true });
+});

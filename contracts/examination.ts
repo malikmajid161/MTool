@@ -55,6 +55,8 @@ export interface Survey {
   /** The git remote and working state, when the folder is a git repository. */
   git: { remote: string | null; host: string | null; branch: string | null; uncommitted: number; last_commit: string | null } | null;
   totals: { files: number; folders: number; lines: number; bytes: number };
+  /** True when the project is larger than the scan limit, so the counts above cover only part of it. */
+  truncated: boolean;
 }
 export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
