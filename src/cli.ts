@@ -3,6 +3,7 @@ import { initProject } from "./init/init.ts";
 import type { Check } from "../contracts/evidence.ts";
 import { applyFix, undoFix } from "./investigate/apply.ts";
 import { createInterface } from "node:readline/promises";
+import { connectionFor, findAffected } from "./investigate/affected.ts";
 import { addProposal, verifyProposal } from "./investigate/verify.ts";
 import { newInvestigation, runInvestigation } from "./investigate/investigate.ts";
 import { investigationReport } from "./investigate/report.ts";
@@ -95,6 +96,19 @@ async function fix(id: string, proposalId: string, undo: boolean): Promise<numbe
   await applyFix(inv, p, manifest, CASES, p.plan.plan_id, (e) => { if (e.type === "progress") console.log(`  ${e.step}`); });
   console.log(`\n${p.applied!.status.toUpperCase()}: ${p.applied!.message}\nReport: ${join(CASES, id, `${p.id}-report.md`)}`);
   return p.applied!.status === "applied" ? 0 : 1;
+}
+
+/** Asks a real database which saved records the bug harmed. It is only read. */
+async function affected(id: string, proposalId: string, connection?: string): Promise<number> {
+  const inv = await new Store<Investigation>(CASES, "investigation.json").load(id), p = inv?.proposals.find((x) => x.id === proposalId);
+  if (!inv || p?.status !== "verified") throw new Error(`No tested change ${proposalId} in investigation ${id}`);
+  await findAffected(inv, p, (await loadManifest()).manifest, await connectionFor(connection), CASES, (e) => { if (e.type === "progress") console.error(`  ${e.step}`); });
+  const a = p.affected!;
+  console.log(`\n${a.error ?? a.summary}${a.difference === null ? "" : `. Difference in total: ${a.difference}`}`);
+  for (const g of a.groups.slice(0, 30)) console.log(`  ${g.result.padEnd(12)} ${String(g.records).padStart(6)}  ${Object.entries(g.values).map(([k, v]) => `${k} ${v}`).join(", ")}: saved ${g.saved}, fixed ${g.fixed_code}. ${g.reason}`);
+  if (a.query) console.log(`\n${a.query}`);
+  for (const l of a.limits) console.log(`- ${l}`);
+  return a.status === "error" ? 2 : 0;
 }
 
 async function init(folder: string): Promise<number> {
@@ -194,6 +208,7 @@ try {
   else if (command === "init" && argument) process.exitCode = await init(argument);
   else if (command === "team" && argument && process.argv[4] === "--allow-runs") process.exitCode = await team(argument);
   else if ((command === "fix" || command === "undo") && argument && process.argv[4]) process.exitCode = await fix(argument, process.argv[4], command === "undo");
+  else if (command === "affected" && argument && process.argv[4]) process.exitCode = await affected(argument, process.argv[4], process.argv[5]);
   else if (command === "recipe") process.exitCode = await recipe(argument, process.argv.slice(4));
   else if (command === "site" && argument) process.exitCode = await site(argument, process.argv.slice(4));
   else if (command === "tools") process.exitCode = await listTools();
@@ -202,7 +217,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
     process.exitCode = 2;
   }
 } catch (error) {

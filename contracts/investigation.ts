@@ -86,6 +86,42 @@ export interface Proposal {
   plan: FixPlan | null;
   /** Set when the developer approved the plan. */
   applied: AppliedFix | null;
+  /** Saved records that the bug may have harmed. Only read. Absent until the developer asks. */
+  affected?: AffectedRecords;
+}
+
+/**
+ * confirmed: the old code gives exactly the saved value and the fix gives another one. right: the fix gives the saved value.
+ * insufficient: neither version gives the saved value, or this combination could not be repeated.
+ */
+export interface AffectedGroup {
+  result: "confirmed" | "right" | "insufficient";
+  /** Values of the saved columns, for example {"quantity": 2, "coupon": "SAVE10"}. */
+  values: Record<string, Scalar>;
+  records: number;
+  saved: Scalar;
+  /** What the code gives for these inputs before and after the change. null when it could not be run. */
+  old_code: Scalar;
+  fixed_code: Scalar;
+  /** Up to ten keys. */
+  examples: Scalar[];
+  reason: string;
+}
+export interface AffectedRecords {
+  status: "running" | "finished" | "error";
+  table: string;
+  key: string;
+  column: string;
+  counts: { total: number; examined: number; confirmed: number; right: number; insufficient: number };
+  /** Sum of fixed value minus saved value over the confirmed records. null when the values are not numbers. */
+  difference: number | null;
+  groups: AffectedGroup[];
+  /** Finds the confirmed records. It only reads. */
+  query: string;
+  summary: string;
+  limits: string[];
+  error: string | null;
+  finished_at: string | null;
 }
 
 /** Everything that one approval allows. Any change to the file gives a new test and a new plan. */

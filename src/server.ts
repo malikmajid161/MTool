@@ -18,6 +18,7 @@ import { aiState } from "./team/client.ts";
 import { runTeam } from "./team/team.ts";
 import { newInvestigation, runInvestigation, save as saveInvestigation } from "./investigate/investigate.ts";
 import { applyFix, assertApproved, undoFix } from "./investigate/apply.ts";
+import { connectionFor, findAffected } from "./investigate/affected.ts";
 import { addProposal, verifyProposal } from "./investigate/verify.ts";
 import { Jobs } from "./jobs.ts";
 import { listRecipes, loadRecipe, runRecipe, saveRecipe } from "./recipes.ts";
@@ -248,6 +249,16 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       const proposal = findProposal(inv, pid!);
       await undoFix(inv, proposal, casesFolder);
       json(res, 200, proposal);
+    },
+    "POST investigations/:id/proposals/:pid/affected": async (req, res, [id, pid]) => {
+      const { connection } = await readBody(req);
+      const inv = await finishedCase(id!);
+      const proposal = findProposal(inv, pid!);
+      if (proposal.status !== "verified") throw new RequestError(400, "not_verified", "Test the change first. Only a change that passed shows which value is right");
+      const address = await connectionFor(connection);
+      const { manifest } = await loadManifest();
+      work(inv, showProposal(proposal.id, (p) => { if (p.affected) p.affected.status = "running"; }), (send) => findAffected(inv, proposal, manifest, address, casesFolder, send));
+      json(res, 202, {});
     },
     "GET investigations/:id/proposals/:pid/report": async (_req, res, [id, pid]) => {
       const proposal = findProposal(await findCase(id!), pid!);
