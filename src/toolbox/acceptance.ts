@@ -4,7 +4,7 @@
  * Services run where their address is given, such as MTOOL_TEST_LOKI=http://localhost:3100.
  */
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,7 +30,7 @@ const app = http.createServer((req, res) => {
   if (req.url === "/") return send(200, page, "text/html");
   if (req.url === "/good") return send(200, page.replace(/<button class="cart-icon">.*?<\/button>/, ""), "text/html");
   if (req.url === "/react") return send(200, `<!doctype html><html lang="en"><title>React</title><div id="root"></div><script src="/react.js"></script></html>`, "text/html");
-  if (req.url === "/react.js") return void execute(["node", "-e", ""], project, 5).then(async () => { const { readFile } = await import("node:fs/promises"); send(200, await readFile(join(project, "bundle.js"), "utf8").catch(() => ""), "text/javascript"); });
+  if (req.url === "/react.js") return void execute(["node", "-e", ""], project, 5).then(async () => { send(200, await readFile(join(project, "bundle.js"), "utf8").catch(() => ""), "text/javascript"); });
   if (req.url === "/api/orders" && req.method === "GET") return send(200, orders);
   if (req.url === "/api/orders" && req.method === "POST") { let t = ""; req.on("data", (d) => (t += d)).on("end", () => { let b: { quantity?: number }; try { b = JSON.parse(t); } catch { return send(400, { message: "Send JSON" }); } if (typeof b !== "object" || !b) return send(400, { message: "Send an order" }); if (typeof b.quantity === "number" && b.quantity > 1000) return send(500, { message: "crash" }); if (!Number.isInteger(b.quantity) || b.quantity! < 1) return send(400, { message: "Wrong quantity" }); send(201, { id: 2, quantity: b.quantity }); }); return; }
   if (req.url === "/slow") return void setTimeout(() => send(200, {}), 700);
@@ -194,7 +194,10 @@ try {
     for (const [name, value] of [["small", 0.7], ["large", 0.9]] as const) { const { run: { info: { run_id } } } = await api("runs/create", { experiment_id, run_name: name, start_time: Date.now() }); await api("runs/log-metric", { run_id, key: "accuracy", value, timestamp: Date.now() }); await api("runs/update", { run_id, status: name === "small" ? "FAILED" : "FINISHED", end_time: Date.now() }); }
     expect(await run("mlflow", { server, experiment: experiment_id }), "failed", (r) => /large with accuracy 0.9/.test(r.summary) && /small failed/.test(r.problems[0]!.title));
   }, !env("MLFLOW") && "no MLflow server");
-  for (const [id, why] of [["playwright-record", "needs a person at a screen"], ["sentry", "needs an account, tested against a test server in npm test"], ["langfuse", "needs an account, tested against a test server in npm test"]] as const) await test(id, async () => {}, why);
+  await test("playwright-record", async () => {
+    const r = expect(await run("playwright-record", { url: base }), "info", /browser window/); await until(async () => /page\.goto/.test(await readFile(join(box.output, r.run_id, "recorded.spec.js"), "utf8")), 20); await sessions.stop(r.session!.session_id);
+  }, !env("SCREEN") && "needs a screen");
+  for (const [id, why] of [["sentry", "needs an account, tested against a test server in npm test"], ["langfuse", "needs an account, tested against a test server in npm test"]] as const) await test(id, async () => {}, why);
 
   if (!only.length) {
     const check = parseCheck({ name: "Order flow", steps: [
@@ -213,5 +216,5 @@ try {
 
 console.log("");
 for (const t of TOOLS) { const r = results.get(t.id); if (r) console.log(`${String(t.number).padStart(2)}  ${t.id.padEnd(23)} ${r.state.padEnd(8)} ${r.notes.filter(Boolean).join("; ").slice(0, 160)}`); }
-const failed = [...results.values()].filter((r) => r.state === "FAILS").length, strict = process.env.MTOOL_TEST_ALL === "1" ? [...results].filter(([id, r]) => r.state === "not run" && !["playwright-record", "sentry", "langfuse"].includes(id)) : [];
+const failed = [...results.values()].filter((r) => r.state === "FAILS").length, strict = process.env.MTOOL_TEST_ALL === "1" ? [...results].filter(([id, r]) => r.state === "not run" && !["sentry", "langfuse"].includes(id)) : [];
 if (failed || strict.length) { console.log(`\n${failed} failed${strict.length ? `, not run: ${strict.map(([id]) => id).join(", ")}` : ""}`); process.exitCode = 1; }

@@ -183,8 +183,11 @@ const microcks: Tool = {
       c.say("Microcks is testing"); await new Promise((x) => setTimeout(x, 700));
     }
     if (r.inProgress) throw new ToolError("Microcks did not finish within 60 seconds");
-    const cases = r.testCaseResults ?? [];
-    return { outcome: r.success ? "passed" : "failed", summary: `${cases.filter((x) => x.success).length} of ${plural(cases.length, "operation")} keep the contract`, tables: [table("Operations", ["Operation", "Result", "Time (ms)"], cases.map((x) => [x.operationName, x.success ? "kept" : "broken", x.elapsedTime]))], problems: cases.filter((x) => !x.success).map((x) => problem({ title: `${x.operationName} breaks the contract`, why: "Programs that rely on the agreed API can fail.", fix: "Correct the answer of this operation, or publish a new version of the contract.", evidence: (x.testStepResults ?? []).filter((s) => !s.success).map((s) => `${s.requestName ?? ""}: ${s.message ?? ""}`.slice(0, 400)).slice(0, 5) })) };
+    const cases = r.testCaseResults ?? [], tested = cases.filter((x) => x.testStepResults?.length), broken = tested.filter((x) => !x.success), empty = cases.filter((x) => !x.testStepResults?.length);
+    return { outcome: broken.length ? "failed" : tested.length ? "passed" : "info", summary: `${tested.length - broken.length} of ${plural(tested.length, "tested operation")} keep the contract${empty.length ? `. ${empty.length} could not be tested` : ""}`, tables: [table("Operations", ["Operation", "Result", "Time (ms)"], cases.map((x) => [x.operationName, empty.includes(x) ? "no example" : x.success ? "kept" : "broken", x.elapsedTime]))], problems: [
+      ...broken.map((x) => problem({ title: `${x.operationName} breaks the contract`, why: "Programs that rely on the agreed API can fail.", fix: "Correct the answer of this operation, or publish a new version of the contract.", evidence: x.testStepResults!.filter((s) => !s.success).map((s) => `${s.requestName ?? ""}: ${s.message ?? ""}`.slice(0, 400)).slice(0, 5) })),
+      ...empty.map((x) => problem({ severity: "note", title: `${x.operationName} was not tested`, why: "Microcks needs an example with the same name for the request and the answer.", fix: "Add such an example to the OpenAPI file." })),
+    ] };
   },
 };
 

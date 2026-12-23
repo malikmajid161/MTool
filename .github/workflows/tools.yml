@@ -41,9 +41,10 @@ jobs:
           docker exec mysql mysql -h127.0.0.1 -uroot -ptest shop -e "CREATE TABLE orders(id INT, product TEXT); INSERT INTO orders VALUES (1,'Tea'),(2,'Milk')"
           docker exec ollama ollama pull smollm2:135m
           printf '#!/bin/sh\nchmod -R a+rX "$1/../.."\nexec docker run --rm --network host -v "$1:/flyway/sql" flyway/flyway -url=jdbc:postgresql://localhost:5433/postgres -user=postgres -password=test migrate\n' > "$HOME/programs/run-flyway" && chmod +x "$HOME/programs/run-flyway"
-      - run: npm run tools:acceptance
+      - run: xvfb-run -a npm run tools:acceptance
         env:
           MTOOL_TEST_ALL: "1"
+          MTOOL_TEST_SCREEN: "1"
           MTOOL_TEST_LOKI: http://localhost:3100
           MTOOL_TEST_JAEGER: http://localhost:16686
           MTOOL_TEST_MICROCKS: http://localhost:8585
