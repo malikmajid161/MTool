@@ -69,6 +69,7 @@ it('explains unsupported projects without offering to run commands', async () =>
   );
   render(<ProjectSetup />);
   fireEvent.click(await screen.findByText('LearnAI'));
+  fireEvent.click(await screen.findByText(/Why automatic database tracing/));
   expect(await screen.findByText(/No PostgreSQL/)).toBeVisible();
   expect(screen.getByText('Check a running website')).toHaveAttribute(
     'href',

@@ -1,3 +1,4 @@
+import {FolderReview} from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
 import type {
   FolderList,
@@ -196,18 +197,16 @@ export function ProjectSetup({
                 {info.notes.map((n, i) => (
                   <p key={i}>{n}</p>
                 ))}
-                {info.problem && <p role="status">{info.problem}</p>}
-                {!info.ready && !info.commands && (
+                {!info.ready && !info.commands ? (
                   <>
-                    <p>
-                      This folder cannot be set up for a local trace
-                      automatically. If the app has a separate server folder,
-                      inspect that folder. To check pages instead, enter the
-                      running app’s address.
-                    </p>
+                    <FolderReview key={info.folder} folder={info.folder}/>
+                    <h2>Live checks</h2>
+                    <p>For a running web app, check pages and test user flows at its local address.</p>
                     <a href="?site">Check a running website</a>
+                    <details><summary>Why automatic database tracing is unavailable</summary>
+                    <p>{info.problem}</p></details>
                   </>
-                )}
+                ) : info.problem && <p role="status">{info.problem}</p>}
                 {info.disabled.length > 0 && (
                   <p>Disabled during setup · {info.disabled.join(', ')}</p>
                 )}
