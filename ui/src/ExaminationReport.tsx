@@ -1,3 +1,4 @@
+import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
 import { FolderFixes } from './FolderFixes';
@@ -435,6 +436,7 @@ export function ExaminationReport({
           survey={data.survey}
         />
       )}
+      {!running && <HistoryScan key={'history-' + id} folder={data.folder} />}
       <h2 id="steps">Analysis steps</h2>
       {data.saved_ms > 0 && (
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
@@ -453,6 +455,10 @@ export function ExaminationReport({
               {step.tools.join(', ')} · {step.found} findings ·{' '}
               {step.duration_ms} ms
             </small>
+            {!running && step.status === 'done' && step.found > 0 &&
+              (step.id.startsWith('check:') || step.id === 'tests') && (
+                <TraceCheck key={id} folder={data.folder} />
+              )}
           </div>
         </div>
       ))}

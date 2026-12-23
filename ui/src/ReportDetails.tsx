@@ -1,3 +1,4 @@
+import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
 function Finding({
@@ -32,6 +33,7 @@ function Finding({
           </small>
         )}
       </div>
+      {p.introduced && <LastChange change={p.introduced} />}
       {place && (
         <div className="reference">
           <code>

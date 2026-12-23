@@ -131,8 +131,8 @@ function MapView({ data: s }: { data: Survey }) {
         {quantity(s.totals.folders, 'folder')} ·{' '}
         {quantity(s.totals.lines, 'line')} · {size(s.totals.bytes)}
       </p>
-      {/* walkProject stops after 8,000 files plus one. Older reports have no truncation flag. */}
-      {s.totals.files === 8001 && (
+      {/* Legacy reports stopped at 8,001 files without a truncation flag. */}
+      {(s.truncated === true || (s.truncated == null && s.totals.files === 8001)) && (
         <p className="map-limit">
           This map reached the survey limit. Some folders may be missing.
           Choose a smaller folder to check it separately.

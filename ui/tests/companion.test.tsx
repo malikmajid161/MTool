@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import { Companion } from '../src/Companion';
 const survey = {
+  truncated: false,
   languages: [{ name: 'Rust', lines: 90, files: 2, share: 100 }],
   frameworks: [{ name: 'Cargo', kind: 'build' as const, where: 'Cargo.toml' }],
   structure: [{ path: 'src', files: 2, role: 'source' }],
@@ -73,7 +74,28 @@ it('omits git credentials from the JSON report export', async () => {
   );
 });
 it('explains possible omissions at the survey limit', () => {
-  const capped = { ...survey, totals: { ...survey.totals, files: 8001 } };
-  render(<Companion folder="/work" survey={capped} />);
+  const capped = {
+    ...survey,
+    truncated: undefined,
+    totals: { ...survey.totals, files: 8001 },
+  };
+  render(<Companion folder="/work" survey={JSON.parse(JSON.stringify(capped))} />);
   expect(screen.getByText(/survey limit/i)).toBeVisible();
+});
+it('uses explicit coverage on new maps even when the limit changes', () => {
+  const { rerender } = render(
+    <Companion folder="/work" survey={{ ...survey, truncated: true }} />,
+  );
+  expect(screen.getByText(/survey limit/i)).toBeVisible();
+  rerender(
+    <Companion
+      folder="/work"
+      survey={{
+        ...survey,
+        truncated: false,
+        totals: { ...survey.totals, files: 8001 },
+      }}
+    />,
+  );
+  expect(screen.queryByText(/survey limit/i)).toBeNull();
 });
