@@ -1,6 +1,16 @@
 import { createHash } from "node:crypto";
 import type { FieldKind, Rule, Scalar, StageId, StageRule } from "../contracts/evidence.ts";
 
+/**
+ * Where something is on the page: a data-testid, or "css=" and a CSS selector.
+ * Labels of fields and buttons work the same way, with their visible text instead of a data-testid.
+ */
+export type Place = string;
+/** "number" reads 1,250.50 from a text such as "Total: Rs 1,250.50". */
+export type Shown = Place | { at: Place; take: "number" };
+/** A path reads a nested value of the response, such as "order.total". */
+export type ApiField = string | { name: string; path: string };
+
 export type Step =
   | { action: "goto"; path: string }
   | { action: "fill"; label: string; value: string }
@@ -10,15 +20,23 @@ export interface Case { role: "working" | "failing"; label: string; inputs: Reco
 
 export interface Manifest {
   name: string;
-  app: { start: string[]; ready_path: string };
-  reset: string[];
+  /** env may use {port}, {database_url}, {db_host}, {db_port}, {db_user}, {db_password} and {db_name}. */
+  app: { start: string[]; ready_path: string; env?: Record<string, string> };
+  /** Prepares the empty database once, before the app starts. SQL files first, then commands. */
+  setup_sql?: string[];
+  setup?: string[][];
+  /** Command that restores the test data before each run. Without it Mtool restores the state after the start. */
+  reset?: string[];
   builds: { id: string; label: string; env: Record<string, string> }[];
   cases: Case[];
   flow: Step[];
-  /** Values are data-testid names. */
-  browser: { outcome: string; fields: Record<string, string> };
-  api: { method: string; path: string; fields: string[] };
-  database: { sql: string; param: string };
+  browser: { outcome: Place; fields: Record<string, Shown> };
+  api: { method: string; path: string; fields: ApiField[] };
+  database: {
+    sql: string; param: string;
+    /** Where the values of the query live. Without it Mtool finds the column by comparing values, which needs several cases. */
+    saved_in?: { table: string; key: string; columns: Record<string, string> };
+  };
   link_field: string;
   kinds: Record<string, FieldKind>;
   /** In data-flow order. */
@@ -31,11 +49,13 @@ export interface Manifest {
   neutral: Record<string, Scalar>;
   /** More inputs with their correct values. They widen an investigation and guard a fix. */
   known_cases: { label: string; inputs: Record<string, Scalar>; expected: Record<string, Scalar> }[];
-  timeouts: { step_ms: number; database_wait_ms: number; settle_ms: number };
+  timeouts: { step_ms: number; database_wait_ms: number; settle_ms: number; start_ms?: number };
 }
 
+const outside = (path: string) => /^([\\/]|[a-z]:)|(^|[\\/])\.\.([\\/]|$)/i.test(path);
+
 const REQUIRED: [string, "string" | "number" | "list" | "object"][] = [
-  ["name", "string"], ["app.start", "list"], ["app.ready_path", "string"], ["reset", "list"], ["builds", "list"], ["cases", "list"],
+  ["name", "string"], ["app.start", "list"], ["app.ready_path", "string"], ["builds", "list"], ["cases", "list"],
   ["flow", "list"], ["browser.outcome", "string"], ["browser.fields", "object"], ["api.method", "string"], ["api.path", "string"],
   ["api.fields", "list"], ["database.sql", "string"], ["database.param", "string"], ["link_field", "string"], ["kinds", "object"],
   ["stage_rules", "list"], ["primary_rule", "string"],
@@ -74,11 +94,15 @@ export function parseManifest(text: string): Manifest {
   if (new Set(manifest.stage_rules.map((r) => r.id)).size !== manifest.stage_rules.length) throw bad("stage_rules", "has a repeated id");
   const primary = manifest.stage_rules.find((r) => r.id === manifest.primary_rule);
   if (!primary || primary.left.source === "expected") throw bad("primary_rule", "must be the id of a stage rule that compares two stages");
+  const texts = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x);
+  if (manifest.reset !== undefined && !texts(manifest.reset)) throw bad("reset", "must be a command, such as [\"node\", \"reset.js\"]");
+  if (manifest.setup !== undefined && !(Array.isArray(manifest.setup) && manifest.setup.every(texts))) throw bad("setup", "must be a list of commands");
+  if (manifest.setup_sql !== undefined && !(Array.isArray(manifest.setup_sql) && manifest.setup_sql.every((f) => typeof f === "string" && /\.sql$/i.test(f) && !outside(f)))) throw bad("setup_sql", "must list .sql files inside this project");
   for (const c of manifest.cases) c.expected ??= {};
   manifest.source ??= [];
   manifest.neutral ??= {};
   manifest.known_cases ??= [];
-  if (!Array.isArray(manifest.source) || manifest.source.some((s) => typeof s !== "string" || !s || /^([\\/]|[a-z]:)|(^|[\\/])\.\.([\\/]|$)/i.test(s))) throw bad("source", "must list folders inside this project");
+  if (!Array.isArray(manifest.source) || manifest.source.some((s) => typeof s !== "string" || !s || outside(s))) throw bad("source", "must list folders inside this project");
   const inputs = Object.keys(manifest.cases[0]!.inputs).sort().join();
   if (!Array.isArray(manifest.known_cases)) throw bad("known_cases", "must be a list");
   manifest.known_cases.forEach((c, i) => {

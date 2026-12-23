@@ -22,7 +22,7 @@ BEGIN
   RETURN NULL;
 END $fn$;
 DO $do$ DECLARE t record; BEGIN
-  FOR t IN SELECT schemaname, tablename FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema', 'mtool_audit') LOOP
+  FOR t IN SELECT schemaname, tablename FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema', 'mtool_audit', 'mtool_snapshot') LOOP
     EXECUTE format('CREATE TRIGGER mtool_record AFTER INSERT OR UPDATE OR DELETE ON %I.%I FOR EACH ROW EXECUTE FUNCTION mtool_audit.record()', t.schemaname, t.tablename);
   END LOOP;
 END $do$;`;
@@ -35,10 +35,17 @@ async function withClient<T>(url: string, work: (c: pg.Client) => Promise<T>): P
 
 export const installAudit = (url: string) => withClient(url, async (c) => void (await c.query(INSTALL)));
 
-/** Writes to rows that carry this ID, oldest first. */
-export const readWrites = (url: string, id: Scalar): Promise<RawWrite[]> => withClient(url, async (c) => {
+export interface SavedIn { table: string; key: string }
+
+/**
+ * Writes to rows that carry this ID, oldest first. A small number such as 3 is also a quantity or another row's ID,
+ * so a known table counts only by its key, and other tables only by a column with the name of the link, such as order_id.
+ */
+export const readWrites = (url: string, id: Scalar, link?: string, home?: SavedIn): Promise<RawWrite[]> => withClient(url, async (c) => {
   const { rows } = await c.query(
     `SELECT at, operation, table_name AS "table", transaction_id, application, statement, before, after FROM mtool_audit.writes w
-     WHERE EXISTS (SELECT 1 FROM jsonb_each_text(coalesce(w.after, w.before)) e WHERE e.value = $1) ORDER BY w.id`, [String(id)]);
+     WHERE EXISTS (SELECT 1 FROM jsonb_each_text(coalesce(w.after, w.before)) e WHERE e.value = $1
+       AND ($2::text IS NULL OR (w.table_name = $2 AND e.key = $3) OR (w.table_name <> $2 AND lower(replace(e.key, '_', '')) = lower(replace($4, '_', ''))))) ORDER BY w.id`,
+    [String(id), home?.table ?? null, home?.key ?? null, link ?? null]);
   return rows.map((r) => ({ ...r, at: (r.at as Date).toISOString() }) as RawWrite);
 });

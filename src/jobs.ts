@@ -14,8 +14,9 @@ export class Jobs {
   assertFree() {
     const job = this.#current;
     if (!job) return;
-    if (job.kind === "check") throw new RequestError(409, "check_running", `Check ${job.id} is still running`, job.id);
-    throw new RequestError(409, "busy", `Mtool is still working on ${job.kind === "site" ? "a website check" : job.kind === "recipe" ? "a recipe run" : "an investigation"}. Wait until it finishes`);
+    const link = { kind: job.kind, id: job.id };
+    if (job.kind === "check") throw new RequestError(409, "check_running", `Check ${job.id} is still running`, job.id, link);
+    throw new RequestError(409, "busy", `Mtool is still working on ${job.kind === "site" ? "a website check" : job.kind === "recipe" ? "a recipe run" : "an investigation"}. Wait until it finishes`, undefined, link);
   }
 
   /** Reserves the slot at once. The work must send a "done" event only through its return. */

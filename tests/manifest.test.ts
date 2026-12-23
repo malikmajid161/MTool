@@ -6,7 +6,7 @@ import { parseManifest } from "../src/manifest.ts";
 const text = readFileSync(new URL("../mtool.manifest.json", import.meta.url), "utf8");
 
 test("demo manifest is valid", () => assert.equal(parseManifest(text).builds.length, 4));
-for (const path of ["app.start", "reset", "stage_rules", "primary_rule", "database.sql", "api.path", "link_field", "timeouts.settle_ms"]) {
+for (const path of ["app.start", "flow", "stage_rules", "primary_rule", "database.sql", "api.path", "link_field", "timeouts.settle_ms"]) {
   test(`1.4 missing ${path} is named`, () => {
     const m = JSON.parse(text);
     const keys = path.split(".");

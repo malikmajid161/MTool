@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Investigation } from "../../contracts/investigation.ts";
-import { ROOT } from "../check.ts";
+import { PROJECT } from "../project.ts";
 
 const MAX_FILE = 12_000;
 
@@ -14,7 +14,7 @@ export async function describeEvidence(inv: Investigation) {
     experiments: inv.experiments.map((e) => ({ id: e.id, inputs: e.inputs, outcome: e.outcome, message: e.message })),
     writes: inv.writes.map((w) => ({ id: w.id, operation: w.operation, table: w.table, statement: w.statement, changes: w.changes, wrote_wrong_value: w.wrote_wrong_value })),
     located_code: inv.code.map((c) => ({ id: c.id, file: c.file, lines: [c.start_line, c.end_line], match: c.match })),
-    files: await Promise.all(files.map(async (file) => ({ file, text: (await readFile(join(ROOT, file), "utf8")).slice(0, MAX_FILE) }))),
+    files: await Promise.all(files.map(async (file) => ({ file, text: (await readFile(join(PROJECT, file), "utf8")).slice(0, MAX_FILE) }))),
   };
 }
 

@@ -1,11 +1,11 @@
 import { writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
-import { chromium, type Browser, type Page, type Response } from "playwright-core";
+import { chromium, type Browser, type Locator, type Page, type Response } from "playwright-core";
 import type { DatabaseReading, DatabaseStage, Run, Scalar } from "../contracts/evidence.ts";
 import type { Environment } from "./environment.ts";
 import { emptyRun } from "./evidence.ts";
-import type { Case, Manifest, Step } from "./manifest.ts";
+import type { ApiField, Case, Manifest, Place, Shown, Step } from "./manifest.ts";
 
 const now = () => new Date().toISOString();
 const firstLine = (e: unknown) => (e as Error).message.split("\n")[0]!;
@@ -20,15 +20,40 @@ export async function openBrowser(): Promise<Browser> {
   throw new Error("No browser found. Install Chrome or Edge, or set MTOOL_BROWSER to a Chromium executable.");
 }
 
-async function perform(page: Page, step: Step, inputs: Record<string, Scalar>, baseUrl: string) {
+const isCss = (place: Place) => place.startsWith("css=");
+export const locate = (page: Page, place: Place): Locator => (isCss(place) ? page.locator(place) : page.getByTestId(place));
+
+/** The first number of a text, without currency and thousands separators. */
+export function firstNumber(text: string): string | null {
+  const m = /-?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|-?\d+(?:\.\d+)?/.exec(text);
+  return m ? m[0].replace(/,/g, "") : null;
+}
+
+async function readShown(page: Page, shown: Shown): Promise<string | null> {
+  const element = locate(page, typeof shown === "string" ? shown : shown.at);
+  if (!(await element.count())) return null;
+  const text = (await element.first().innerText()).trim();
+  return typeof shown === "string" ? text : firstNumber(text);
+}
+
+export function readApi(body: unknown, field: ApiField): { name: string; value: unknown } {
+  const { name, path } = typeof field === "string" ? { name: field, path: field } : field;
+  return { name, value: path.split(".").reduce<unknown>((o, key) => (o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined), body) };
+}
+
+export async function perform(page: Page, step: Step, inputs: Record<string, Scalar>, baseUrl: string) {
   if (step.action === "goto") await page.goto(baseUrl + step.path);
-  else if (step.action === "click") await page.getByRole("button", { name: step.button, exact: true }).click();
+  else if (step.action === "click") await (isCss(step.button) ? page.locator(step.button) : page.getByRole("button", { name: step.button, exact: true })).click();
   else {
     const value = step.value.replace(/\{(\w+)\}/g, (_, key: string) => {
       if (!(key in inputs)) throw new Error(`Case has no input "${key}"`);
       return String(inputs[key]);
     });
-    await page.getByLabel(step.label, { exact: true }).fill(value);
+    const field = isCss(step.label) ? page.locator(step.label) : page.getByLabel(step.label, { exact: true });
+    const kind = await field.evaluate((e) => (e instanceof HTMLSelectElement ? "select" : e instanceof HTMLInputElement && e.type === "checkbox" ? "checkbox" : "text"));
+    if (kind === "select") await field.selectOption(value);
+    else if (kind === "checkbox") await field.setChecked(value === "true");
+    else await field.fill(value);
   }
 }
 
@@ -93,16 +118,24 @@ export async function captureRun(o: CaptureOptions): Promise<Run> {
       if (r.request().method() === manifest.api.method && new URL(r.url()).pathname === manifest.api.path) responses.push(r);
     });
 
-    o.onStep("Placing the order in the browser");
+    o.onStep("Performing the steps in the browser");
     try {
       for (const step of manifest.flow) await perform(page, step, testCase.inputs, env.baseUrl);
-      const outcome = page.getByTestId(manifest.browser.outcome);
+      // The element may already show an older text, so the answer of the API comes first.
+      for (const end = Date.now() + 3000; !responses.length && Date.now() < end;) await sleep(50);
+      await responses[0]?.finished();
+      const outcome = locate(page, manifest.browser.outcome).first();
       await outcome.waitFor();
-      run.browser.outcome = await outcome.innerText();
-      for (const [field, id] of Object.entries(manifest.browser.fields)) {
-        const element = page.getByTestId(id);
-        run.browser.fields[field] = (await element.count()) ? await element.innerText() : null;
+      const read = async () => ({ outcome: (await outcome.innerText()).trim(), fields: Object.fromEntries(await Promise.all(Object.entries(manifest.browser.fields).map(async ([k, v]) => [k, await readShown(page, v)]))) as Record<string, Scalar> });
+      let seen = await read();
+      for (let i = 0; i < 10; i++) {
+        await sleep(100);
+        const next = await read();
+        const same = JSON.stringify(next) === JSON.stringify(seen);
+        seen = next;
+        if (same) break;
       }
+      Object.assign(run.browser, seen);
       run.browser.captured = true;
     } catch (e) { run.problems.push(`Browser step failed: ${firstLine(e)}`); }
     run.browser.observed_at = now();
@@ -112,17 +145,16 @@ export async function captureRun(o: CaptureOptions): Promise<Run> {
     } catch (e) { run.problems.push(`Screenshot failed: ${firstLine(e)}`); }
 
     o.onStep("Reading the API response");
-    if (responses.length > 1) run.problems.push(`The browser sent ${responses.length} order requests; the first one was used`);
+    if (responses.length > 1) run.problems.push(`The browser sent ${responses.length} matching requests; the first one was used`);
     const response = responses[0];
     if (!response) run.problems.push(`The browser sent no ${manifest.api.method} ${manifest.api.path} request`);
     else {
       const request = response.request();
       const body = parseJson(await response.text().catch(() => null));
-      const values = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
       run.api = {
         captured: true, observed_at: now(), method: request.method(), path: manifest.api.path, status: response.status(),
         request_body: parseJson(request.postData()), response_body: body,
-        fields: Object.fromEntries(manifest.api.fields.map((f) => [f, scalar(values[f])])),
+        fields: Object.fromEntries(manifest.api.fields.map((f) => readApi(body, f)).map(({ name, value }) => [name, scalar(value)])),
       };
       if (!response.ok()) {
         const line = env.logs.slice(logStart).find((l) => l.trim());

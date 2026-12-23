@@ -5,7 +5,7 @@ import type { Check, Run, Scalar } from "../../contracts/evidence.ts";
 import type { DatabaseWrite, Experiment, EvidenceRef, Investigation, InvestigationEvent, Suspect } from "../../contracts/investigation.ts";
 import { sameAmount } from "../analyze.ts";
 import { openBrowser } from "../capture.ts";
-import { ROOT } from "../check.ts";
+import { PROJECT } from "../project.ts";
 import { startEnvironment, type Environment } from "../environment.ts";
 import { RequestError } from "../errors.ts";
 import type { Manifest } from "../manifest.ts";
@@ -91,7 +91,7 @@ export async function runInvestigation(inv: Investigation, check: Check, manifes
     inv.suspects = suspects.map((s) => s.suspect);
 
     step("Starting a fresh database and the app");
-    env = await startEnvironment(manifest, inv.build, ROOT);
+    env = await startEnvironment(manifest, inv.build, PROJECT);
     browser = await openBrowser();
     const runner = { browser, env, manifest, folder, url: screenshotUrl(inv.investigation_id) };
     const samples: { writes: RawWrite[]; value: Scalar }[] = [];
@@ -154,7 +154,7 @@ export async function runInvestigation(inv: Investigation, check: Check, manifes
 
       step("Reading the recorded database writes");
       const dbRule = manifest.stage_rules.find((r) => r.right.source === "database");
-      const column = dbRule ? judgedColumn(samples) : null;
+      const column = dbRule ? manifest.database.saved_in?.columns[dbRule.right.field] ?? judgedColumn(samples) : null;
       const confirmed = dbRule && failingRun ? failingRun.run.stage_results.find((s) => s.rule_id === dbRule.id)!.left : null;
       inv.writes = toWrites(failingRun?.writes ?? [], inv.observed_at === "database" ? column : null, confirmed);
       const wrong = inv.writes.filter((w) => w.wrote_wrong_value);
@@ -172,8 +172,12 @@ export async function runInvestigation(inv: Investigation, check: Check, manifes
       step("Looking for the code");
       if (manifest.source.length) {
         const stage = inv.observed_at;
-        const fields = [rule.right.field, ...(stage === "browser" ? [manifest.browser.fields[rule.right.field] ?? ""] : []), ...(stage === "api" ? [manifest.api.path] : [])].filter(Boolean);
-        inv.code = await findStatement(ROOT, manifest.source, wrong[0]?.statement ?? "", fields);
+        const api = manifest.api.fields.map((f) => (typeof f === "string" ? { name: f, path: f } : f)).find((f) => f.name === rule.right.field);
+        const shown = manifest.browser.fields[rule.right.field];
+        const place = (typeof shown === "string" ? shown : shown?.at ?? "").replace(/^css=/, "");
+        // The code may use the page's element or the last part of a nested name instead of the name in the rule.
+        const fields = [rule.right.field, ...(stage === "browser" ? [place.match(/[\w-]{3,}/g)?.at(-1) ?? ""] : []), ...(stage === "api" ? [manifest.api.path, api?.path.split(".").at(-1) ?? ""] : [])].filter(Boolean);
+        inv.code = await findStatement(PROJECT, manifest.source, wrong[0]?.statement ?? "", fields);
         if (inv.code.length && inv.code[0]!.match === "mention") inv.limits.push("The exact code was not located. The listed lines only share a name with the evidence");
       } else inv.limits.push('Add "source" to the manifest to locate code and test a fix');
 

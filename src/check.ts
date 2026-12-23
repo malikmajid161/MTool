@@ -1,20 +1,20 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright-core";
 import type { Check, ProgressEvent, RunId } from "../contracts/evidence.ts";
 import { analyze } from "./analyze.ts";
 import { captureRun, openBrowser } from "./capture.ts";
 import { startEnvironment, type Environment } from "./environment.ts";
+import { MANIFEST, OUTPUT, PROJECT } from "./project.ts";
 import { newId } from "./store.ts";
 import { hashManifest, parseManifest, toRule, type Manifest } from "./manifest.ts";
 import { markdownReport } from "./report.ts";
 
-export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-export const OUTPUT = join(ROOT, "mtool-output");
 
 export async function loadManifest(): Promise<{ manifest: Manifest; hash: string }> {
-  const text = await readFile(join(ROOT, "mtool.manifest.json"), "utf8");
+  const text = await readFile(join(PROJECT, MANIFEST), "utf8").catch((e: NodeJS.ErrnoException) => {
+    throw e.code === "ENOENT" ? new Error(`${PROJECT} has no ${MANIFEST}. Create it with: npm run init -- "${PROJECT}"`) : e;
+  });
   return { manifest: parseManifest(text), hash: hashManifest(text) };
 }
 
@@ -45,7 +45,7 @@ export async function runCheck(check: Check, manifest: Manifest, onProgress: (e:
   try {
     await mkdir(folder, { recursive: true });
     report(null, "Starting PostgreSQL and the app");
-    env = await startEnvironment(manifest, check.build, ROOT);
+    env = await startEnvironment(manifest, check.build, PROJECT);
     browser = await openBrowser();
     const working = manifest.cases.find((c) => c.role === "working")!;
     const failing = manifest.cases.find((c) => c.role === "failing")!;

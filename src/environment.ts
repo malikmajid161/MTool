@@ -1,12 +1,16 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
 import net from "node:net";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { parseEnv } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import type { Manifest } from "./manifest.ts";
+import { PROJECT } from "./project.ts";
+import { runSql, takeSnapshot } from "./snapshot.ts";
 
 export interface Environment {
   baseUrl: string;
@@ -27,9 +31,39 @@ function freePort(): Promise<number> {
   });
 }
 
+/** npm and npx are scripts. Running them through Node needs no shell on any system. */
+export function program(command: string[]): [string, string[]] {
+  const [name, ...args] = command as [string, ...string[]];
+  if (name === "node") return [process.execPath, args];
+  if (name === "npm" || name === "npx") {
+    const places = [process.env.npm_execpath && dirname(process.env.npm_execpath), join(dirname(process.execPath), "node_modules", "npm", "bin"), join(dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin")];
+    const script = places.map((p) => p && join(p, `${name}-cli.js`)).find((p) => p && existsSync(p));
+    if (script) return [process.execPath, [script, ...args]];
+  }
+  return [name, args];
+}
+
+/** Commands such as "npm start" begin further programs. On Linux and macOS a group of their own lets all of them be stopped. */
+const running = new Set<ChildProcess>();
+const ownGroup = process.platform !== "win32";
 function launch(command: string[], root: string, env: Record<string, string>): ChildProcess {
-  const [program, ...args] = command as [string, ...string[]];
-  return spawn(program === "node" ? process.execPath : program, args, { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(MTOOL_|GROQ_API_KEY$|npm_|INIT_CWD$)/i.test(name)));
+  const [file, args] = program(command);
+  const child = spawn(file, args, { cwd: root, env: { ...own, ...env }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: ownGroup });
+  running.add(child);
+  child.once("close", () => running.delete(child));
+  return child;
+}
+function kill(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM") {
+  if (!child.pid) return;
+  if (ownGroup) try { process.kill(-child.pid, signal); } catch { /* the group has already ended */ }
+  else spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+}
+process.once("exit", () => { for (const child of running) kill(child, "SIGKILL"); });
+
+/** The project's own .env values are passed on in memory. They are never stored or shown. */
+async function projectEnv(): Promise<Record<string, string>> {
+  try { return parseEnv(await readFile(join(PROJECT, ".env"), "utf8")) as Record<string, string>; } catch { return {}; }
 }
 
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
@@ -81,11 +115,11 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
   let databaseStarted = false;
 
   const stop = async () => {
-    if (app && !exited(app)) {
-      const closed = new Promise((resolve) => app!.once("exit", resolve));
-      app.kill();
-      await Promise.race([closed, sleep(5000)]);
-      if (!exited(app)) app.kill("SIGKILL");
+    if (app) {
+      const closed = new Promise((resolve) => app!.once("close", resolve));
+      const over = exited(app) && !running.has(app);
+      kill(app);
+      if (!over && (await Promise.race([closed.then(() => true), sleep(5000, false)])) === false) kill(app, "SIGKILL");
     }
     if (byPgCtl) {
       if (detached.has(data) && (await pgCtl(stopArgs(data)) || await pgCtl(stopArgs(data, "immediate")))) detached.delete(data);
@@ -114,23 +148,36 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
     } catch (error) { throw why(error, log); }
     const admin = new pg.Client({ connectionString: `postgres://mtool:mtool@127.0.0.1:${dbPort}/postgres` });
     await admin.connect();
-    try { await admin.query("CREATE DATABASE shop"); } finally { await admin.end(); }
-    const databaseUrl = `postgres://mtool:mtool@127.0.0.1:${dbPort}/shop`;
+    try { await admin.query("CREATE DATABASE app"); } finally { await admin.end(); }
+    const databaseUrl = `postgres://mtool:mtool@127.0.0.1:${dbPort}/app`;
 
-    const reset = async () => {
-      const child = launch(manifest.reset, root, { DATABASE_URL: databaseUrl });
+    const values: Record<string, string> = { database_url: databaseUrl, db_host: "127.0.0.1", db_port: String(dbPort), db_user: "mtool", db_password: "mtool", db_name: "app" };
+    const fromProject = await projectEnv();
+    const variables = (extra: Record<string, string>) => ({
+      ...fromProject, DATABASE_URL: databaseUrl, PGHOST: "127.0.0.1", PGPORT: String(dbPort), PGUSER: "mtool", PGPASSWORD: "mtool", PGDATABASE: "app",
+      ...Object.fromEntries(Object.entries(manifest.app.env ?? {}).map(([k, v]) => [k, v.replace(/\{(\w+)\}/g, (all, name: string) => ({ ...values, port: extra.PORT ?? "0" })[name] ?? all)])),
+      ...extra,
+    });
+    const run = async (command: string[], what: string) => {
+      const child = launch(command, root, variables({}));
       let output = "";
       child.stdout!.on("data", (d) => (output += d));
       child.stderr!.on("data", (d) => (output += d));
       const code = await new Promise((resolve, reject) => child.once("error", reject).once("close", resolve));
-      if (code !== 0) throw new Error(`Reset command failed with code ${code}: ${output.trim().slice(-500)}`);
+      if (code !== 0) throw new Error(`${what} "${command.join(" ")}" failed with code ${code}: ${output.trim().slice(-500)}`);
     };
-    await reset();
+    for (const file of manifest.setup_sql ?? []) {
+      await runSql(databaseUrl, await readFile(join(root, file), "utf8")).catch((e: Error) => { throw new Error(`${file} could not be run: ${e.message}`); });
+    }
+    for (const command of manifest.setup ?? []) await run(command, "Setup command");
+    let restore: (() => Promise<void>) | undefined;
+    const reset = () => (manifest.reset ? run(manifest.reset, "Reset command") : restore!());
+    if (manifest.reset) await reset();
 
     const port = await freePort();
     const baseUrl = `http://127.0.0.1:${port}`;
     const logs: string[] = [];
-    app = launch(manifest.app.start, root, { ...build.env, PORT: String(port), DATABASE_URL: databaseUrl });
+    app = launch(manifest.app.start, root, variables({ ...build.env, PORT: String(port) }));
     let startError: Error | undefined;
     app.once("error", (e) => (startError = e));
     for (const stream of [app.stdout!, app.stderr!]) {
@@ -142,14 +189,16 @@ export async function startEnvironment(manifest: Manifest, buildId: string, root
       });
     }
 
-    const deadline = Date.now() + 15_000;
+    const patience = manifest.timeouts.start_ms ?? 15_000;
+    const deadline = Date.now() + patience;
     while (true) {
       if (startError || exited(app)) throw new Error(`App did not start: ${startError?.message ?? logs.find((l) => /^\w*error:/i.test(l)) ?? logs.at(-1) ?? "it exited without output"}`);
       const ready = await fetch(baseUrl + manifest.app.ready_path).then((r) => r.ok, () => false);
       if (ready) break;
-      if (Date.now() > deadline) throw new Error(`App did not answer at ${manifest.app.ready_path} within 15 seconds`);
+      if (Date.now() > deadline) throw new Error(`App did not answer at ${manifest.app.ready_path} within ${patience / 1000} seconds`);
       await sleep(100);
     }
+    if (!manifest.reset) restore = await takeSnapshot(databaseUrl);
     return { baseUrl, databaseUrl, logs, reset, stop };
   } catch (error) {
     await stop().catch(() => {});

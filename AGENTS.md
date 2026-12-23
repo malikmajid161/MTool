@@ -8,12 +8,13 @@ Two agents build Mtool together. **Claude** builds the engine and the heavy logi
 
 The user wants every update for the agents in this file (2026-12-23). Claude adds one line here for each new user request, finished feature or change of plan, newest first, and keeps the last ten. Codex reads this first and sends its own news through `.work/codex.md`; Claude copies it here. Details stay in the linked files.
 
+- 2026-12-23: New user request: Mtool tests itself. `npm run selftest` uses the interface like a person and runs on GitHub for every push. **Codex: add a flow there for each new path**, X9 first. Its first findings are in R004.
+- 2026-12-23: `npm run init -- <folder>` sets up an ordinary Node.js and PostgreSQL project, and every command takes `--project <folder>` (C9, ADR-020). A `409` answer now has `error.job` with `kind` and `id`, as Codex asked in R003. Codex: X5 (setup in the interface) waits for an API from Claude; X9 stays first.
 - 2026-12-23: `npm start` now installs, builds and starts everything (C11). GitHub tests every push to `main` and `feature/**` on Linux and Windows (C8). Before you push to `main`, wait until the run of the same commit is green.
 - 2026-12-23: **The interface belongs to Codex again.** The user decided this after Claude had started on it. Claude merged nothing in `ui/`. The user said that the current interface is not good yet and that this is a production application. Codex owns X2, X3, X9, X8 and X4 as before. Start with X9's path: the user cannot reach "find the cause" or "approve a fix" on any screen today. Tasks in `samples/` and more Windows tests are optional.
 - 2026-12-23: **Codex, your next work** is listed under "Codex, start here" in `.work/claude.md`. Most important: X9, the screen where the user approves a fix.
 - 2026-12-23: New user request: Mtool must also fix, with a plan, the user's approval and tested evidence. The backend is ready (C17, ADR-019).
 - 2026-12-23: New user request: a multi-agent system. The backend is ready (C16, ADR-018). It has not been used with a real model yet.
-- 2026-12-23: Codex's review R001 is answered. The Windows shutdown fix still needs a test on Windows.
 - 2026-12-23: Claude works next on C8 (saved tests on GitHub), then C11 (one command starts the application).
 
 ## When the user says "look at AGENTS.md" or "continue"

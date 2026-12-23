@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { FixPlan, Investigation, InvestigationEvent, Proposal, VerificationPhase } from "../../contracts/investigation.ts";
 import { openBrowser } from "../capture.ts";
-import { ROOT } from "../check.ts";
+import { PROJECT } from "../project.ts";
 import { startEnvironment } from "../environment.ts";
 import { RequestError } from "../errors.ts";
 import type { Manifest } from "../manifest.ts";
@@ -60,7 +60,7 @@ async function restore(root: string, output: string, inv: Investigation, p: Prop
 }
 
 /** Refuses anything that the developer did not see and approve. Changes nothing. */
-export async function assertApproved(inv: Investigation, p: Proposal, manifest: Manifest, planId: unknown, root = ROOT): Promise<void> {
+export async function assertApproved(inv: Investigation, p: Proposal, manifest: Manifest, planId: unknown, root = PROJECT): Promise<void> {
   if (p.status !== "verified" || !p.plan) throw new RequestError(400, "not_verified", "Only a change that passed its tests can be applied. Test it first");
   if (p.applied?.status === "applied") throw new RequestError(409, "already_applied", "This fix is already in your project");
   if (planId !== p.plan.plan_id) throw new RequestError(400, "not_approved", "The approval does not belong to this plan. Read the plan again and approve it");
@@ -91,7 +91,7 @@ const runInProject: RunCases = async (inv, p, manifest, output, root) => {
 
 /** Writes an approved and tested change to the project, tests it there, and takes it back when a test fails. */
 export async function applyFix(inv: Investigation, p: Proposal, manifest: Manifest, output: string, planId: unknown, onEvent: (e: InvestigationEvent) => void = () => {}, options: { root?: string; runCases?: RunCases } = {}): Promise<void> {
-  const { root = ROOT, runCases = runInProject } = options;
+  const { root = PROJECT, runCases = runInProject } = options;
   const step = (text: string) => onEvent({ type: "progress", step: text, at: new Date().toISOString() });
   await assertApproved(inv, p, manifest, planId, root);
   const path = join(root, p.file);
@@ -128,7 +128,7 @@ export async function applyFix(inv: Investigation, p: Proposal, manifest: Manife
 }
 
 /** Takes an applied fix out again. Later edits by the developer are never overwritten. */
-export async function undoFix(inv: Investigation, p: Proposal, output: string, root = ROOT): Promise<void> {
+export async function undoFix(inv: Investigation, p: Proposal, output: string, root = PROJECT): Promise<void> {
   if (!p.applied || !["applied", "interrupted", "failed"].includes(p.applied.status)) throw new RequestError(400, "not_applied", "This fix is not in your project");
   if (!(await restore(root, output, inv, p))) throw new RequestError(409, "file_changed", `${p.file} was edited after the fix, so Mtool did not touch it. The original is saved as ${p.id}-original.txt with this investigation`);
   Object.assign(p.applied, { status: "undone", finished_at: new Date().toISOString(), message: `The original ${p.file} is back.` });

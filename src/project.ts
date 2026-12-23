@@ -1,0 +1,25 @@
+import { createHash } from "node:crypto";
+import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Folder of Mtool itself. */
+export const HOME = fileURLToPath(new URL("..", import.meta.url));
+
+function chosen(): string {
+  const i = process.argv.indexOf("--project");
+  // Removed, so that the other arguments keep their places.
+  const [, value] = i > 0 ? process.argv.splice(i, 2) : [];
+  if (i > 0 && !value) throw new Error("--project needs a folder");
+  // npm changes the working folder and keeps the original one here.
+  const path = value ?? process.env.MTOOL_PROJECT;
+  return path ? resolve(process.env.INIT_CWD ?? process.cwd(), path) : resolve(HOME);
+}
+
+/** The project under test. Without a choice it is the demo shop inside Mtool. */
+export const PROJECT = chosen();
+export const MANIFEST = "mtool.manifest.json";
+
+/** Results stay in Mtool's own folder, so that a tested project gets no files that nobody asked for. */
+export const outputFor = (project: string) => resolve(project) === resolve(HOME) ? join(HOME, "mtool-output")
+  : join(HOME, "mtool-output", "projects", `${basename(project).replace(/[^\w.-]/g, "_")}-${createHash("sha256").update(resolve(project)).digest("hex").slice(0, 8)}`);
+export const OUTPUT = outputFor(PROJECT);

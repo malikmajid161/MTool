@@ -17,6 +17,14 @@ export function describeCase(m: Manifest, inputs: Inputs): { label: string; expe
   return known ?? { label: Object.entries(inputs).map(([k, v]) => `${k} ${v === "" ? "empty" : v}`).join(", "), expected: {} };
 }
 
+/**
+ * Neighbours of a failing case. They catch a change that only handles the tested numbers.
+ * Used when the manifest has no further cases. An input that the app refuses is dropped before the change is judged.
+ */
+export function nearby(inputs: Inputs): Inputs[] {
+  return Object.entries(inputs).filter(([, v]) => typeof v === "number" && Number.isInteger(v)).slice(0, 2).flatMap(([name, v]) => [1, 3].map((step) => ({ ...inputs, [name]: (v as number) + step })));
+}
+
 export interface CaseRunner { browser: Browser; env: Environment; manifest: Manifest; folder: string; url: (name: string) => string }
 
 /** Places one order from a fresh state and judges it. Records the writes when asked. */
@@ -29,7 +37,7 @@ export async function runCase(r: CaseRunner, name: string, role: Run["role"], in
   });
   judge(run, r.manifest.stage_rules, r.manifest.primary_rule, r.manifest.link_field);
   const id = run.api.fields[r.manifest.link_field] ?? null;
-  return { run, writes: track && id !== null ? await readWrites(r.env.databaseUrl, id) : [] };
+  return { run, writes: track && id !== null ? await readWrites(r.env.databaseUrl, id, r.manifest.link_field, r.manifest.database.saved_in) : [] };
 }
 
 /** Result of one rule. Evidence from different records never counts. */

@@ -207,3 +207,13 @@ Two findings shape this project:
   2. **Open a branch or pull request** - Pros: review tools exist | Cons: needs a clean Git state. Can be added later
 - **Decision:** Option 1. The approval names a plan ID made from the file content and the change, so an old approval cannot be reused for another change.
 - **Consequences:** Mtool keeps the original, offers undo, and never commits, pushes or deploys.
+
+## ADR-020: Setup observes the app instead of guessing from its code
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context:** A manifest written by hand keeps everybody out who did not build Mtool. Names in code do not show which values belong together.
+- **Options Considered:**
+  1. **Run the app with a temporary database, use its form three times, and connect equal values** - Pros: every suggestion comes from evidence | Cons: needs an app that starts
+  2. **A model reads the code and writes the manifest** - Pros: works for more projects | Cons: can invent fields, needs a key, sends code away
+- **Decision:** Option 1. The developer confirms every rule and works out the correct value alone. Mtool shows the bug case next to the working case, but never decides which one is right.
+- **Consequences:** The database variables of the project always point to the temporary database. A connection that is fixed in the code stops the setup. Secrets are replaced by name. After each run Mtool restores the rows itself, so the project needs no reset command. Results stay in Mtool's folder.

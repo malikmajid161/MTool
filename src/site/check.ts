@@ -73,7 +73,8 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
     const visit = async (url: string) => {
       say(`Checking ${url}`);
       const { page, links } = await visitPage({ context, url, id: `p${check.pages.length + 1}`, folder, screenshotUrl, findings });
-      visited.add(page.url);
+      // A page can change its own address, so the asked and the final address both count as visited.
+      visited.add(url).add(page.url);
       check.pages.push(page);
       for (const href of links) {
         let link: URL;
@@ -134,7 +135,7 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
 
     refresh();
     const unvisited = [...probes].filter(([, p]) => p.html && p.status !== null && p.status < 400 && new URL(p.url).origin === origin && !visited.has(p.url)).length;
-    if (unvisited) check.limits.push(`${unvisited} more pages were found but not opened, because the limit is ${check.max_pages} pages`);
+    if (unvisited && check.pages.length >= check.max_pages) check.limits.push(`${unvisited} more pages were found but not opened, because the limit is ${check.max_pages} pages`);
     if (risky.size) check.limits.push(`Skipped because opening them could change something: ${[...risky].slice(0, 10).join(", ")}`);
     if (refused.size) check.limits.push(`${refused.size} links to other sites refused the automated request, so they are not reported as broken: ${[...refused].slice(0, 5).join(", ")}`);
     if (droppedLinks) check.limits.push(`${droppedLinks} similar or extra links were left out`);

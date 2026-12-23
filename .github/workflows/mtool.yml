@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +30,8 @@ jobs:
         working-directory: ui
         run: npm ci && npm run build && npm test
         shell: bash
+      - name: Mtool uses its own interface
+        run: npm run selftest
       - name: Every known bug is found at its own stage
         run: npm run acceptance
       - name: Saved tests pass on the fixed build
