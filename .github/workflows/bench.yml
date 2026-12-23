@@ -1,0 +1,33 @@
+name: Bench
+# MtoolBench: on seeded projects with known bugs, Mtool must prove each one at runtime.
+# Bandit and Semgrep run on the same code for comparison. Anyone can reproduce this with `npm run bench`.
+on:
+  push:
+    paths: ["bench/**", "src/agent/**", "src/toolbox/tools/**", ".github/workflows/bench.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Comparison tools
+        run: pipx install bandit && pipx install semgrep
+      - name: A browser, in case a seeded project serves pages
+        run: npx playwright-core install chromium
+      - name: Run the benchmark
+        run: npm run bench
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtoolbench-results
+          path: bench/RESULTS.md
+          retention-days: 30
