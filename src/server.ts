@@ -1,7 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ApiError, Check, CheckListItem, ProgressEvent, Project } from "../contracts/evidence.ts";
 import type { Investigation, InvestigationEvent, InvestigationListItem, NewProposal } from "../contracts/investigation.ts";
 import type { SiteCheck, SiteCheckListItem, SiteEvent } from "../contracts/site.ts";
@@ -325,6 +325,28 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       const text = await readFile(reviews.path(id!, "health.md"), "utf8").catch(() => { throw missing("report"); });
       res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", "Content-Disposition": 'attachment; filename="health-review.md"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
       res.end(text);
+    },
+    // Setup plan for a review's missing types/lint: exact files + dev deps + commands, bound to the folder.
+    "POST health-reviews/:id/setup-plans": async (req, res, [id]) => {
+      if (!(await reviews.load(id!))) throw missing("health review");
+      const { area, folder } = await readBody(req);
+      if (area !== "types" && area !== "lint") throw new RequestError(400, "bad_area", "Set area to 'types' or 'lint'");
+      const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+      if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of the reviewed project folder");
+      const { setupPlan } = await import("./agent/setup-plan.ts");
+      const out = await setupPlan(path, area, healthFolder);
+      if ("blocked" in out) throw new RequestError(400, "cannot_setup", out.blocked);
+      json(res, 200, out.plan);
+    },
+    // Apply an approved setup plan: create config, add dev deps, install, re-check, roll back on failure.
+    "POST health-reviews/:id/setup-plans/:plan_id/apply": async (req, res, [id, planId]) => {
+      if (!(await reviews.load(id!))) throw missing("health review");
+      const { folder } = await readBody(req);
+      const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+      if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of the reviewed project folder");
+      jobs.assertFree();
+      const { applySetupPlan } = await import("./agent/setup-plan.ts");
+      json(res, 200, await jobs.run("setup" as never, path, () => applySetupPlan(path, planId!, healthFolder)));
     },
     "GET recipes": async (_req, res) => json(res, 200, await listRecipes()),
     "POST recipes": async (req, res) => {
