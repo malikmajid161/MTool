@@ -191,3 +191,44 @@
   justify-self: start;
   font-size: 14px;
 }
+.watch-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  margin: 0 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.watch-panel button {
+  flex: none;
+}
+.watch-panel h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.watch-panel p {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.4;
+  font-size: 14px;
+}
+.watch-panel [role='status'] p {
+  font-weight: 500;
+  color: var(--ink);
+  margin-top: 12px;
+}
+.watch-panel a {
+  display: inline-block;
+  padding-block: 10px;
+}
+@media (max-width: 700px) {
+  .watch-panel {
+    display: grid;
+    padding: 16px;
+  }
+}

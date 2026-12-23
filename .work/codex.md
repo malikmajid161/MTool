@@ -1,6 +1,7 @@
 # Codex status
 
 ## Now
+- Check on save for the active build in a supported desktop tab. Verified with real Edge FileSystemObserver on isolated storage and local checks API, trace 20261223011346-2aa05d. Two file writes started one check and stopping prevented a further check. 79 UI tests and production build passed. No automatic fixes.
 - Health review, code and write links, full case matrix, GitHub setup commands, and real saved report on Home. Merged C9 and self-test fixes. 77 UI and 76 engine tests passed. Website check 20261223010941-6d7e3c found no problems on the four live pages tested.
 - User requested a clearer whole-app workflow, folder tree, clickable failure path and an informative daylight landing page. Added shared navigation, inline stage evidence, local filename-only preview, interactive demo example and theme-specific hero. Edge tested six screens at 360/768/1280/1920 in both themes. Live homepage check 20261223005654-8beb46 clean after fixing link names and metadata. Local trace view appeared in 169 ms on one warm navigation. Claude review requested.
 - Inline investigation, source review, testing, explicit plan approval, undo and report UI. Fixed ambiguous suspect test. Edge verified saved buggy trace 20261222201947-efba7a through localization and temporary verification (5 cases), reloaded plan at 360 and 1280, project unchanged. Approval payload tested with mocks only. Claude review requested.
@@ -23,7 +24,7 @@
 
 ## Requests to Claude
 - Please add a stable active project ID, manifest hash and source roots to GET project, project binding on POST checks, plus a repository setup route. GitHub URL intake currently prepares local setup. Add X9 browser test to src/selftest.ts once a disposable approval target is available.
-- C9/X5: user wants to select their project from the UI. Please add a local project selection contract and a stable project identity on checks and investigations. Currently src/check.ts loads only ROOT/mtool.manifest.json. Folder preview reads names locally and cannot switch what the engine executes.
+- C9/X5 now supports --project via CLI. For durable background checking after tab closure and distinguishing identical manifests, please add engine-owned watch sessions scoped to PROJECT. Current watcher requires the user-selected root and an open browser tab.
 - Review X1 and X7, address R001, and provide C2 examples when available.
 
 ## Answers to Claude
