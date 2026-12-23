@@ -32,7 +32,7 @@ jobs:
           docker run -d --name mlflow -p 5000:5000 ghcr.io/mlflow/mlflow mlflow server --host 0.0.0.0 --port 5000 --allowed-hosts '*'
           wait_for() { for i in $(seq 90); do if eval "$2" >/dev/null 2>&1; then echo "$1 is ready"; return; fi; sleep 2; done; echo "$1 did not start"; docker logs "$1" 2>&1 | tail -30; exit 1; }
           wait_for loki "curl -sf localhost:3100/ready"
-          wait_for jaeger "curl -sf localhost:16686/api/services"
+          wait_for jaeger "curl -sf localhost:16686/api/v3/services"
           wait_for microcks "curl -sf localhost:8585/api/health"
           wait_for mysql "docker exec mysql mysql -h127.0.0.1 -uroot -ptest shop -e 'select 1'"
           wait_for flywaydb "docker exec flywaydb pg_isready -h 127.0.0.1"

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { placeAt, readSource, type SourceFile } from "../../health/source.ts";
 import { findProgram } from "../install.ts";
 import { address, field, objects, plural, problem, table, ToolError, type Tool } from "../types.ts";
-import { service } from "./http.ts";
+import { send, service } from "./http.ts";
 
 const TOKEN = (help: string) => field("token", "Token", { type: "secret", required: true, help });
 const MINUTES = field("minutes", "Last minutes", { type: "number", default: "60" });
@@ -116,26 +116,29 @@ const loki: Tool = {
   },
 };
 
-interface JaegerSpan { traceID: string; spanID: string; operationName: string; startTime: number; duration: number; processID: string; references?: { spanID: string }[]; tags?: { key: string; value: unknown }[] }
 const jaeger: Tool = {
-  id: "jaeger", number: 25, name: "Slow and failed requests (Jaeger)", group: "logs", kind: "service", docs: "https://www.jaegertracing.io/docs/latest/apis/", what: "Shows which part of a request takes the time",
+  id: "jaeger", number: 25, name: "Slow and failed requests (Jaeger)", group: "logs", kind: "service", docs: "https://www.jaegertracing.io/docs/latest/architecture/apis/", what: "Shows which part of a request takes the time",
   fields: [field("server", "Jaeger address", { required: true, default: "http://localhost:16686" }), field("service", "Program", { help: "Leave empty to see the names" }), MINUTES, field("slow", "Slow from (ms)", { type: "number", default: "500" })],
   async run(c) {
-    const base = address(c.inputs.server, "Jaeger address"), names = ((await service("Jaeger", new URL("/api/services", base))) as { data: string[] | null }).data ?? [];
-    if (!c.inputs.service) return { outcome: "info", summary: `${plural(names.length, "program")} report to Jaeger`, tables: [table("Programs", ["Name"], names.map((n) => [n]))] };
-    if (!names.includes(c.inputs.service)) throw new ToolError(`Jaeger knows no program "${c.inputs.service}". It knows: ${names.join(", ") || "none"}`);
-    const url = new URL("/api/traces", base), now = Date.now() * 1000, slow = (Number(c.inputs.slow) || 500) * 1000;
-    for (const [k, v] of Object.entries({ service: c.inputs.service, start: String(now - minutes(c.inputs.minutes) * 60e6), end: String(now), limit: "100" })) url.searchParams.set(k, v);
-    const traces = ((await service("Jaeger", url)) as { data: { traceID: string; spans: JaegerSpan[]; processes: Record<string, { serviceName: string }> }[] | null }).data ?? [], problems = [], rows = [];
-    for (const t of traces) {
-      const root = t.spans.find((s) => !s.references?.length) ?? t.spans[0]!, bad = t.spans.filter((s) => s.tags?.some((x) => (x.key === "error" && String(x.value) === "true") || (x.key === "otel.status_code" && x.value === "ERROR")));
-      const own = t.spans.map((s) => ({ s, time: s.duration - t.spans.filter((x) => x.references?.some((r) => r.spanID === s.spanID)).reduce((n, x) => n + x.duration, 0) })).sort((a, b) => b.time - a.time)[0]!;
-      rows.push([root.operationName, Math.round(root.duration / 1000), own.s.operationName, bad.length, t.traceID]);
-      const who = (s: JaegerSpan) => t.processes[s.processID]?.serviceName ?? "?", link = `${base.origin}/trace/${t.traceID}`;
-      if (bad.length) problems.push(problem({ area: "reliability", title: `${root.operationName} failed in ${bad.at(-1)!.operationName}`, why: `The error began in ${who(bad.at(-1)!)}.`, fix: "Open the request in Jaeger and read the error of this part.", evidence: [link, ...bad.map((s) => String(s.tags?.find((x) => /message|description/.test(x.key))?.value ?? "")).filter(Boolean)].slice(0, 5) }));
-      else if (root.duration >= slow) problems.push(problem({ area: "reliability", severity: "warning", title: `${root.operationName} takes ${Math.round(root.duration / 1000)} ms`, why: `${Math.round((own.time / root.duration) * 100)} % of it is ${own.s.operationName} in ${who(own.s)}.`, fix: "Make this part faster first. The others matter less.", evidence: [link] }));
+    // Jaeger 2.21 removed the older addresses without "v3".
+    const base = address(c.inputs.server, "Jaeger address"), names = ((await service("Jaeger", new URL("/api/v3/services", base))) as { services?: string[] }).services ?? [], program = c.inputs.service;
+    if (!program) return { outcome: "info", summary: `${plural(names.length, "program")} ${names.length === 1 ? "reports" : "report"} to Jaeger`, tables: [table("Programs", ["Name"], names.map((n) => [n]))] };
+    if (!names.includes(program)) throw new ToolError(`Jaeger knows no program "${program}". It knows: ${names.join(", ") || "none"}`);
+    const url = new URL("/api/v3/traces", base), now = Date.now(), slow = Number(c.inputs.slow) || 500, from = new Date(now - minutes(c.inputs.minutes) * 60_000).toISOString(), to = new Date(now).toISOString();
+    // Older releases write these names with "_". A release ignores the names that it does not know.
+    for (const [k, v] of Object.entries({ serviceName: program, service_name: program, startTimeMin: from, start_time_min: from, startTimeMax: to, start_time_max: to, searchDepth: "100", num_traces: "100" })) url.searchParams.set(`query.${k}`, v);
+    const a = await send(url, { headers: { Accept: "application/json" } });
+    if (!a.ok && !(a.status === 404 && /no traces/i.test(a.text))) throw new ToolError(`Jaeger answered with status ${a.status}: ${a.text.slice(0, 200)}`);
+    const spans = a.ok ? readSpans(((a.json as { result?: OtlpBody } | undefined)?.result ?? a.json ?? {}) as OtlpBody) : [], problems = [], rows = [];
+    for (const trace of new Set(spans.map((s) => s.trace))) {
+      const own = spans.filter((s) => s.trace === trace), root = own.find((s) => !own.some((x) => x.id === s.parent)) ?? own[0]!, bad = own.filter((s) => s.failed);
+      const longest = own.map((s) => ({ s, time: s.ms - own.filter((x) => x.parent === s.id).reduce((n, x) => n + x.ms, 0) })).sort((x, y) => y.time - x.time)[0]!;
+      rows.push([root.name, Math.round(root.ms), longest.s.name, bad.length, trace]);
+      const link = `${base.origin}/trace/${trace}`, first = bad.find((s) => !bad.some((x) => x.parent === s.id));
+      if (first) problems.push(problem({ area: "reliability", title: `${root.name} failed in ${first.name}`, why: `The error began in ${first.service}.`, fix: "Open the request in Jaeger and read the error of this part.", evidence: [link, first.message].filter(Boolean) }));
+      else if (root.ms >= slow) problems.push(problem({ area: "reliability", severity: "warning", title: `${root.name} takes ${Math.round(root.ms)} ms`, why: `${Math.round((longest.time / root.ms) * 100)} % of it is ${longest.s.name} in ${longest.s.service}.`, fix: "Make this part faster first. The others matter less.", evidence: [link] }));
     }
-    return { outcome: problems.length ? "failed" : "passed", summary: `${plural(traces.length, "request")}, ${problems.length} failed or slow`, problems: problems.slice(0, 30), tables: [table("Requests", ["Request", "Time (ms)", "Longest part", "Errors", "Number"], rows)] };
+    return { outcome: problems.length ? "failed" : rows.length ? "passed" : "info", summary: `${plural(rows.length, "request")}, ${problems.length} failed or slow`, problems: problems.slice(0, 30), tables: [table("Requests", ["Request", "Time (ms)", "Longest part", "Errors", "Number"], rows)] };
   },
 };
 

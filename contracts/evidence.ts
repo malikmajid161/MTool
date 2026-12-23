@@ -191,10 +191,10 @@ export interface WatchState {
 }
 
 export interface Project {
-  /** Belongs to the folder. Two folders with the same settings have different IDs. */
-  project_id: string;
+  /** Belongs to the folder. Two folders with the same settings have different IDs. The server always sends it. */
+  project_id?: string;
   /** Full path, so that a person can see which copy is tested. */
-  folder: string;
+  folder?: string;
   name: string;
   rule: Rule;
   stage_rules: StageRule[];

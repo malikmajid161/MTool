@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
@@ -66,7 +67,10 @@ const close = (run: ToolRun, started: number) => Object.assign(run, { finished_a
 
 export class Toolbox {
   project: string; output: string; sessions: Sessions;
-  constructor(project: string, output: string, sessions: Sessions) { this.project = project; this.output = output; this.sessions = sessions; }
+  constructor(project: string, output: string, sessions: Sessions) {
+    // Windows also knows folders by a short name such as RUNNER~1. Tools report the long one.
+    this.project = realpathSync.native(project); this.output = output; this.sessions = sessions;
+  }
 
   async save(run: ToolRun) {
     await mkdir(join(this.output, run.run_id), { recursive: true });
