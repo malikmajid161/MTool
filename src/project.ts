@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 export const realFolder = (path: string) => { try { return realpathSync.native(path); } catch { return path; } };
 
 /** Folder of Mtool itself. */
-export const HOME = fileURLToPath(new URL("..", import.meta.url));
+export const HOME = realFolder(fileURLToPath(new URL("..", import.meta.url)));
 
 function chosen(): string {
   const i = process.argv.indexOf("--project");
