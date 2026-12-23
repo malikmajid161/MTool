@@ -50,8 +50,8 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
     // A CSP with frame-ancestors covers clickjacking, so X-Frame-Options is not also required then.
     if (header.name === "x-frame-options" && /frame-ancestors/i.test(csp)) continue;
     const v = h.get(header.name);
-    if (v === null) problems.push(problem({ severity: "warning", title: `Missing security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`GET ${baseUrl} returned no ${header.name} header`] }));
-    else if (header.ok && !header.ok(v)) problems.push(problem({ severity: "warning", title: `Weak security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`${header.name}: ${v.slice(0, 120)}`] }));
+    if (v === null) problems.push(problem({ severity: "warning", title: `Missing security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`GET ${baseUrl} returned no ${header.name} header`, `Repeat it: curl -sI ${baseUrl}`] }));
+    else if (header.ok && !header.ok(v)) problems.push(problem({ severity: "warning", title: `Weak security header: ${header.name}`, why: header.why, fix: header.fix, evidence: [`${header.name}: ${v.slice(0, 120)}`, `Repeat it: curl -sI ${baseUrl}`] }));
   }
 
   // CORS. The dangerous case is a server that REFLECTS any origin back with credentials — a browser does
@@ -59,8 +59,8 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
   // "*" together with credentials, so that combination is a misconfiguration, not a credentialed leak.
   const acao = h.get("access-control-allow-origin");
   const creds = /true/i.test(h.get("access-control-allow-credentials") ?? "");
-  if (acao === PROBE_ORIGIN && creds) problems.push(problem({ severity: "problem", title: "CORS reflected an untrusted origin with credentials", why: `Mtool sent an Origin it does not own (${PROBE_ORIGIN}) and the app echoed it back in Access-Control-Allow-Origin with Access-Control-Allow-Credentials: true. A server that reflects an arbitrary origin this way lets other sites read credentialed responses. Confirm the impact with a browser test using a logged-in session and real data.`, fix: "Echo back only an allow-list of trusted origins; never reflect the request's Origin when credentials are allowed.", evidence: [`Request Origin: ${PROBE_ORIGIN} → Access-Control-Allow-Origin: ${PROBE_ORIGIN}, Access-Control-Allow-Credentials: true`] }));
-  else if (acao === "*") problems.push(problem({ severity: "warning", title: "CORS allows any site (Access-Control-Allow-Origin: *)", why: "Any website can read this app's non-credentialed responses. Browsers block * together with credentials, so private data behind a login is not exposed by this alone, but public responses are open to every origin.", fix: "If the responses are not meant to be public, echo back only trusted origins instead of *.", evidence: ["Access-Control-Allow-Origin: *"] }));
+  if (acao === PROBE_ORIGIN && creds) problems.push(problem({ severity: "problem", title: "CORS reflected an untrusted origin with credentials", why: `Mtool sent an Origin it does not own (${PROBE_ORIGIN}) and the app echoed it back in Access-Control-Allow-Origin with Access-Control-Allow-Credentials: true. A server that reflects an arbitrary origin this way lets other sites read credentialed responses. Confirm the impact with a browser test using a logged-in session and real data.`, fix: "Echo back only an allow-list of trusted origins; never reflect the request's Origin when credentials are allowed.", evidence: [`Request Origin: ${PROBE_ORIGIN} → Access-Control-Allow-Origin: ${PROBE_ORIGIN}, Access-Control-Allow-Credentials: true`, `Repeat it: curl -sI -H 'Origin: ${PROBE_ORIGIN}' ${baseUrl}`] }));
+  else if (acao === "*") problems.push(problem({ severity: "warning", title: "CORS allows any site (Access-Control-Allow-Origin: *)", why: "Any website can read this app's non-credentialed responses. Browsers block * together with credentials, so private data behind a login is not exposed by this alone, but public responses are open to every origin.", fix: "If the responses are not meant to be public, echo back only trusted origins instead of *.", evidence: ["Access-Control-Allow-Origin: *", `Repeat it: curl -sI -H 'Origin: ${PROBE_ORIGIN}' ${baseUrl}`] }));
 
   // Cookie flags — read only the attributes after name=value, so a value containing "secure" cannot fool the check.
   for (const c of (typeof h.getSetCookie === "function" ? h.getSetCookie() : [h.get("set-cookie")].filter(Boolean) as string[])) {
@@ -68,7 +68,7 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
     const attrs = parts.slice(1).map((a) => a.trim().toLowerCase());
     const has = (flag: string) => attrs.some((a) => a === flag || a.startsWith(`${flag}=`));
     const miss = [!has("httponly") && "HttpOnly", https && !has("secure") && "Secure", !has("samesite") && "SameSite"].filter(Boolean) as string[];
-    if (name && miss.length) problems.push(problem({ severity: "warning", title: `Cookie ${name} is missing ${miss.join(", ")}`, why: "A cookie without these flags is easier to steal through scripts or sent on cross-site requests.", fix: `Set the cookie with ${miss.join(", ")}.`, evidence: [`Set-Cookie: ${name}=…`] }));
+    if (name && miss.length) problems.push(problem({ severity: "warning", title: `Cookie ${name} is missing ${miss.join(", ")}`, why: "A cookie without these flags is easier to steal through scripts or sent on cross-site requests.", fix: `Set the cookie with ${miss.join(", ")}.`, evidence: [`Set-Cookie: ${name}=…`, `Repeat it: curl -sI ${baseUrl}`] }));
   }
 
   // Secret files served by accident.
@@ -79,7 +79,7 @@ export async function checkHardening(baseUrl: string): Promise<{ problems: Found
     if (r.status !== 200) continue;
     const ct = r.headers.get("content-type") ?? "";
     const body = (await r.text().catch(() => "")).slice(0, 4000);
-    if (e.looksSecret(body, ct)) problems.push(problem({ severity: "problem", title: e.title, why: "Anyone can download this over the web; it should never be reachable.", fix: `Stop serving ${e.path}: move it out of the web root or block it at the server.`, evidence: [`GET ${e.path} returned 200`] }));
+    if (e.looksSecret(body, ct)) problems.push(problem({ severity: "problem", title: e.title, why: "Anyone can download this over the web; it should never be reachable.", fix: `Stop serving ${e.path}: move it out of the web root or block it at the server.`, evidence: [`GET ${e.path} returned 200`, `Repeat it: curl -s ${new URL(e.path, base).href}`] }));
   }
 
   return { problems, checked };
