@@ -92,7 +92,7 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
-          <p role="status" aria-live="polite" aria-atomic="true">{data.status === 'running' ? (progress || 'Review running. Results refresh automatically.') : data.summary}</p>
+          <p className={data.status === "running" ? "processing-status" : "result-status"} role="status" aria-live="polite" aria-atomic="true">{data.status === 'running' ? (progress || 'Review running. Results refresh automatically.') : data.summary}</p>
           {data.error && <p role="alert">{data.error}</p>}
           <div className="review-layout">
             <section>
@@ -110,7 +110,7 @@ export function SavedReview({ id }: { id: string }) {
               )}
               <Findings problems={data.problems} />
               
-              <h2 id="coverage">Coverage and limitations</h2>
+              <details className="report-group" id="coverage"><summary>Coverage and limitations</summary>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
               {data.areas.map((area) => (
                 <div key={area.area} className="step-row">
@@ -127,9 +127,10 @@ export function SavedReview({ id }: { id: string }) {
               {data.limits.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
+              </details>
               {!!data.experts.length && (
                 <>
-                  <h2>Review perspectives</h2>
+                  <details className="report-group"><summary>Review perspectives</summary>
                   <p>Automated checks grouped by role. Related findings link to their evidence. Questions still need human judgment.</p>
                   {data.experts.map((view) => (
                     <details key={view.role}>
@@ -145,6 +146,7 @@ export function SavedReview({ id }: { id: string }) {
                       ))}
                     </details>
                   ))}
+                  </details>
                 </>
               )}
             </section>

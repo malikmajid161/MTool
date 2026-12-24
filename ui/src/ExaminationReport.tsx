@@ -274,7 +274,7 @@ export function ExaminationReport({
         </div>
       )}
       {running && (
-        <section className="live-steps" aria-label="Analysis progress">
+        <section className="live-steps processing-panel" aria-label="Analysis progress">
           <div className="live-heading">
             <strong>
               {polling ? 'Checking for updates' : 'Analysis in progress'}
@@ -423,24 +423,25 @@ export function ExaminationReport({
       )}
       {data.parts.length > 0 && (
         <>
-          <h2>Project structure</h2>
+          <details className="report-group"><summary>Project structure</summary>
           {data.parts.map((part, i) => (
             <p key={i}>
               <b>{part.name}</b> · {part.kind} · {part.what}{' '}
               <code>{part.folder}</code>
             </p>
           ))}
+          </details>
         </>
       )}
       {(!running || data.survey) && (
-        <Companion
+        <details className="report-group"><summary>Explore project files</summary><Companion
           key={'companion-' + id}
           folder={data.folder}
           survey={data.survey}
-        />
+        /></details>
       )}
       {!running && <HistoryScan key={'history-' + id} folder={data.folder} />}
-      <h2 id="steps">Analysis steps</h2>
+      <details className="report-group" id="steps" open={running}><summary>Analysis steps</summary>
       {data.saved_ms > 0 && (
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
       )}
@@ -465,6 +466,7 @@ export function ExaminationReport({
           </div>
         </div>
       ))}
+      </details>
       {running && <Findings problems={data.problems} />}
       {data.risks.length > 0 && (
         <>
