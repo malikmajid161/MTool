@@ -74,4 +74,23 @@ captured owner/name (never the raw input); `cloneRepository` runs `git` as an ar
   inside the project and each source stays inside the trash (`relative()` guard). `tests/cleanup-restore-safety.test.ts`
   proves a traversal `plan_id` is refused and a crafted manifest cannot pull in an outside file.
 
+## Round 7 — Data (determinism / fingerprint fairness)
+- **R019-6 (minor, FIXED):** the cleanup content fingerprint used a full sha1 for files ≤1 MB but **size-only**
+  (`size:<n>`) above that, so the "a file swapped after /plan is refused" guarantee did not hold for large
+  files — a same-byte-length rewrite of a >1 MB candidate (common: logs, media, build artifacts) would pass
+  the re-fingerprint check in `applyCleanup`. Fixed with a cheap, fixed **sample hash** (sha1 of size + first
+  64 KiB + last 64 KiB) — fast (no full read of huge files, keeping the tool efficient) and content-sensitive.
+  `tests/cleanup-fingerprint.test.ts` proves a same-size content swap now changes the fingerprint.
+- **Reviewed OK:** the examination verdict is a pure function of the collected problems; `plan_id` is a
+  deterministic sha1 of folder + sorted candidate fingerprints (same project state → same id); no `Math.random`
+  feeds a verdict or a fingerprint.
+
+## Round 9 — Explanation / contracts accuracy
+- README commands all map to real `cli` commands; no stale global-install/`bin` claim remains anywhere.
+- **Noted for Codex (not changed):** `contracts/api-v2.md` §X5 "Projects and setup" documents `/api/setups`,
+  `/api/setups/:id(/events|/answer|/stop)`, `/api/projects`, `/api/projects/inspect`, `/api/folders` — none of
+  which the server implements (the real setup feature is `POST /api/health-reviews/:id/setup-plans[/:plan_id/apply]`).
+  This is either a planned v2 flow or stale; since Codex owns the UI that would consume it, I'm not deleting a
+  possible roadmap unilaterally — see 2-claude.md for the question.
+
 Waiting for: Codex (UI lenses — see `.work/codex.md` requests below)

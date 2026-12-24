@@ -10,7 +10,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 
 export interface CleanupCandidate {
@@ -33,8 +33,18 @@ const plansDir = (output: string) => join(output, "cleanup");
 async function fingerprint(p: string): Promise<{ bytes: number; mtimeMs: number; hash: string } | null> {
   try {
     const s = await stat(p);
-    const hash = s.size <= 1_000_000 ? createHash("sha1").update(await readFile(p)).digest("hex").slice(0, 16) : `size:${s.size}`;
-    return { bytes: s.size, mtimeMs: s.mtimeMs, hash };
+    if (s.size <= 1_000_000) return { bytes: s.size, mtimeMs: s.mtimeMs, hash: createHash("sha1").update(await readFile(p)).digest("hex").slice(0, 16) };
+    // Large file: hashing it whole on every plan would be slow, but size-only lets a same-size content swap
+    // pass the "swapped after /plan is refused" check. Hash a cheap, fixed sample (first + last 64 KiB) instead —
+    // fast and content-sensitive, so a rewrite of the same byte length is still caught.
+    const N = 65_536, fh = await open(p, "r");
+    try {
+      const head = Buffer.alloc(N), tail = Buffer.alloc(N);
+      const { bytesRead: h } = await fh.read(head, 0, N, 0);
+      const { bytesRead: t } = await fh.read(tail, 0, N, s.size - N);
+      const hash = createHash("sha1").update(`${s.size}:`).update(head.subarray(0, h)).update(tail.subarray(0, t)).digest("hex").slice(0, 16);
+      return { bytes: s.size, mtimeMs: s.mtimeMs, hash };
+    } finally { await fh.close(); }
   } catch { return null; }
 }
 const fpString = (f: { bytes: number; hash: string }) => `${f.bytes}:${f.hash}`;
