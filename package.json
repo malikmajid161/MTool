@@ -5,8 +5,17 @@
   "license": "MIT",
   "description": "Proof-based debugging agent: finds where a failure first shows, what triggers it, tests a fix, and applies it only after you approve the exact plan.",
   "author": "Muhammad Majid Ali",
-  "repository": { "type": "git", "url": "git+https://github.com/malikmajid161/MTool.git" },
-  "keywords": ["debugging", "developer-tools", "testing", "code-analysis", "agent"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malikmajid161/MTool.git"
+  },
+  "keywords": [
+    "debugging",
+    "developer-tools",
+    "testing",
+    "code-analysis",
+    "agent"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -36,7 +45,8 @@
     "affected": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts affected",
     "shortcut": "node src/shortcut.ts",
     "examine": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli.ts examine",
-    "bench": "node --disable-warning=ExperimentalWarning bench/run.ts"
+    "bench": "node --disable-warning=ExperimentalWarning bench/run.ts",
+    "mcp": "node --disable-warning=ExperimentalWarning src/mcp.ts"
   },
   "dependencies": {
     "ajv": "8.20.0",

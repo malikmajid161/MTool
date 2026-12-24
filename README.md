@@ -127,6 +127,20 @@ Mtool har purani record ko purane aur theek code se dobara chalata hai. Jawab te
 
 Codex: `ui/`. Claude: baaki sab. Usool `AGENTS.md` mein, faisle `.specs/decisions.md` mein, UI design `DESIGN.md` mein.
 
+## MCP — doosre tools/agents se connect
+
+Mtool ek MCP server bhi deta hai (stdio), taake koi bhi MCP client Mtool ki analysis direct use kar sake — koi
+code AI ko bheje bagair. Chalana:
+
+```sh
+npm run mcp
+```
+
+Read-only tools: `mtool_survey` (languages/layout/services), `mtool_context` (cross-file import graph: blast
+radius, orphans, cycles, hubs), `mtool_secrets` (git history mein committed secrets, masked). Har tool ko
+`folder` chahiye — project ka absolute path. Mutating cheezein (cleanup apply, fix) MCP par **nahi** hain; wo
+sirf approval-gated HTTP API par rehti hain.
+
 ## License
 
 MIT — dekhein [LICENSE](LICENSE). © 2026 Muhammad Majid Ali.
