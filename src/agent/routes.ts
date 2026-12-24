@@ -38,6 +38,15 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         const { survey } = await import("./survey.ts");
         json(res, 200, await survey(path));
       },
+      // Joined cross-file context: who imports whom, blast radius, orphans, cycles, hubs — built only from real
+      // import statements (read-only, nothing runs). The intelligence that lets critique rank by impact.
+      "POST context": async (req, res) => {
+        const { folder } = await readBody(req);
+        const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        const { contextGraph } = await import("./context-graph.ts");
+        json(res, 200, await contextGraph(path));
+      },
       // Scan recent git history for secrets that were ever committed (values are masked, never returned raw).
       "POST secrets": async (req, res) => {
         const { folder, max_commits } = await readBody(req);
