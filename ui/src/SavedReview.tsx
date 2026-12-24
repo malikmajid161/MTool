@@ -92,7 +92,7 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
-          {data.status === 'running' && <p role="status">{progress || 'Review running. Results refresh automatically.'}</p>}
+          <p role="status" aria-live="polite" aria-atomic="true">{data.status === 'running' ? (progress || 'Review running. Results refresh automatically.') : data.summary}</p>
           {data.error && <p role="alert">{data.error}</p>}
           <div className="review-layout">
             <section>
@@ -109,7 +109,7 @@ export function SavedReview({ id }: { id: string }) {
                 </details>
               )}
               <Findings problems={data.problems} />
-              {!data.problems.length && <p>{data.summary}</p>}
+              
               <h2 id="coverage">Coverage and limitations</h2>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
               {data.areas.map((area) => (
@@ -186,6 +186,7 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
 
 
 
