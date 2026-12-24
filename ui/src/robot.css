@@ -1,0 +1,5 @@
+.robot-companion{display:flex;align-items:center;gap:14px;padding:18px 22px;margin:0 0 24px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--accent)}
+.robot-companion span{flex:1;min-width:0}.robot-companion strong,.robot-companion small{display:block}.robot-companion strong{color:var(--ink)}.robot-companion small{color:var(--muted);margin-top:4px}.robot-companion button{font-size:12px;padding:6px 10px}
+.hub-main,.hub-aside{border-radius:14px}.hub-main .hub-content{padding-top:24px}.repo-url{row-gap:14px}
+@media(max-width:480px){.robot-companion{padding:14px;gap:10px;flex-wrap:wrap}.robot-companion button{margin-left:58px}}
+@media(prefers-reduced-motion:reduce){.robot-companion svg{transform:none!important}}

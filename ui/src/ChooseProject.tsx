@@ -1,3 +1,4 @@
+import { Robot } from './Robot';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthListItem } from '../../contracts/health';
 import { request } from './api';
@@ -246,6 +247,7 @@ export function ChooseProject() {
           Open toolbox →
         </a>
       </header>
+      <Robot />
       <div className="hub-layout">
         <section className="hub-main">
           <div className="hub-tabs" role="group" aria-label="Project source">
@@ -357,3 +359,4 @@ export function ChooseProject() {
     </div>
   );
 }
+

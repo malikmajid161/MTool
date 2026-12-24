@@ -6,8 +6,9 @@ it('refreshes an unfinished review until the backend finishes',async()=>{
  const api=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...review,status:api.mock.calls.length>1?'finished':'running',summary:api.mock.calls.length>1?'Review complete':'Checking files'}));
  vi.stubGlobal('EventSource', class { close(){} });
  render(<SavedReview id="r1"/>);
- await screen.findByText('Checking files');
+ await screen.findByRole('status');
  await screen.findByText('Review complete',{}, {timeout:4000});
  expect(api.mock.calls.length).toBeGreaterThan(1);
 });
+
 

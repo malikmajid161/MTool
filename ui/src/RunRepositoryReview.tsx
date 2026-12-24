@@ -16,7 +16,7 @@ export function RunRepositoryReview({project,onStarted}:{project:string;onStarte
  <p>Mtool will download a fresh copy and may run its configured tools and tests. Repository scripts can execute commands. Continue only if you trust this repository.</p>
  <p>Checks can still be blocked if their tools or dependencies are unavailable. Review the new report for actual coverage.</p>
  <div className="runtime-actions">
- <button type="button" disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button>
+ <button type="button" autoFocus disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button>
  <button type="button" disabled={busy} onClick={async()=>{
  setBusy(true);setError(false);
  try{
