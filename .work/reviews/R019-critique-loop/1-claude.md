@@ -49,4 +49,29 @@ Verify (both rounds): `tsc --noEmit` clean; full serial suite green (see commit 
   read-only heavy routes (`survey`, `secrets`, `cleanup/plan`, `cleanup/trash`) mutate nothing; concurrent
   reads are safe and blocking them would hurt the UI, so they stay unguarded by design.
 
+## Round 5 — Operations (resource leaks on error paths) — CLEAN
+Audited every temp dir, working copy, started service, cloned repo, browser and child process across
+`examine`, `site`, `bisect`, `command`, `observe`, `fix`, `repair`. All close on error: `examine` and
+`site/check` wrap work in `try { … } catch { set error }` and remove the (memoized, single) working copy /
+close the browser *after* the swallowing catch, so cleanup always runs; every started service is in a
+`finally { app.stop() }`; `bisect`/`command`/`repair` remove their temp copies in `finally`; `flow` closes
+its context in `finally`; `workingCopy` self-removes on a construction error. No fix needed.
+
+## Round 6 — Engine/Quality (input validation on remaining routes) — CLEAN
+`parseSiteRequest` validates the URL (string, ≤2000, http/https only, no embedded credentials, forces https
+for non-local), `max_pages` 1–50, ≤10 flows, each flow/step typed and same-origin. `parseRepository` matches
+only `github.com/owner/name[/tree/branch]` with constrained charsets and **rebuilds** the clone URL from the
+captured owner/name (never the raw input); `cloneRepository` runs `git` as an arg array (no shell) with
+`protocol.allow=never` + `protocol.https.allow=always`, `--depth 1`, `--no-recurse-submodules`,
+`GIT_TERMINAL_PROMPT=0`, `core.symlinks=false`. No injection surface. No fix needed.
+
+## Round 8 — Security (path traversal via client plan_id)
+- **R019-5 (major, FIXED):** `restoreCleanup` used the client-supplied `plan_id` directly in
+  `join(folder, ".mtool-trash", planId)` **without** the `^[0-9a-f]{16}$` check that `applyCleanup`/`loadPlan`
+  apply, and did not guard the restored `rel`/dest for `..` (while `applyCleanup` does). A crafted request
+  (`plan_id="../.."`, or a planted manifest with a `../` original/stored) could escape the trash dir and turn
+  restore into an arbitrary file move. Fixed: reject a non-hex `plan_id`; confirm each restore dest stays
+  inside the project and each source stays inside the trash (`relative()` guard). `tests/cleanup-restore-safety.test.ts`
+  proves a traversal `plan_id` is refused and a crafted manifest cannot pull in an outside file.
+
 Waiting for: Codex (UI lenses — see `.work/codex.md` requests below)

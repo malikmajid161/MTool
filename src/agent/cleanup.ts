@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 export interface CleanupCandidate {
   path: string;
@@ -97,15 +97,23 @@ export async function applyCleanup(folder: string, planId: string, paths: string
 
 /** Restores trashed items to their original paths, refusing any whose original path is now occupied. */
 export async function restoreCleanup(folder: string, planId: string, originals: string[]): Promise<{ restored: string[]; skipped: { path: string; reason: string }[] }> {
+  const restored: string[] = [], skipped: { path: string; reason: string }[] = [];
+  // plan_id is client-supplied and goes into a filesystem path — a bad one (e.g. "../..") must never escape the
+  // trash dir. It is always the 16-hex id that cleanupPlan minted, so reject anything else outright.
+  if (!/^[0-9a-f]{16}$/.test(planId)) return { restored, skipped: originals.map((path) => ({ path, reason: "invalid plan_id" })) };
   const bin = join(folder, ".mtool-trash", planId);
   const manifest: { original: string; stored: string; at: string }[] = JSON.parse(await readFile(join(bin, "manifest.json"), "utf8").catch(() => "[]"));
-  const restored: string[] = [], skipped: { path: string; reason: string }[] = [];
+  const inside = (base: string, target: string) => { const r = relative(base, target); return r === "" || (!r.startsWith("..") && !isAbsolute(r)); };
   for (const rel of originals) {
     const entry = [...manifest].reverse().find((m) => m.original === rel); // most recent trashing of this path
     if (!entry) { skipped.push({ path: rel, reason: "not in this trash" }); continue; }
-    const dest = join(folder, rel);
+    const dest = join(folder, rel), src = join(bin, entry.stored);
+    // Never restore to a path outside the project, nor move a file from outside the trash dir (a crafted
+    // manifest must not turn restore into an arbitrary file move).
+    if (rel.split(/[\\/]/).includes("..") || !inside(folder, dest)) { skipped.push({ path: rel, reason: "outside the project" }); continue; }
+    if (!inside(bin, src)) { skipped.push({ path: rel, reason: "outside the trash" }); continue; }
     if (existsSync(dest)) { skipped.push({ path: rel, reason: "the original path is occupied again" }); continue; }
-    try { await mkdir(join(dest, ".."), { recursive: true }); await rename(join(bin, entry.stored), dest); restored.push(rel); } catch (e) { skipped.push({ path: rel, reason: (e as Error).message }); }
+    try { await mkdir(join(dest, ".."), { recursive: true }); await rename(src, dest); restored.push(rel); } catch (e) { skipped.push({ path: rel, reason: (e as Error).message }); }
   }
   return { restored, skipped };
 }
