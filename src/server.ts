@@ -399,8 +399,15 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     });
   });
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
+  // Production safety net: request handlers already catch their own errors (see createServer above), but a stray
+  // rejection or exception from a timer, watcher or child-process callback must not take the whole server down.
+  // Log it loudly and keep serving — on a single-user local tool, surviving a background bug beats dying mid-session.
+  const onRejection = (reason: unknown) => console.error(`[mtool] unhandled rejection (server still up): ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
+  const onException = (err: Error) => console.error(`[mtool] uncaught exception (server still up): ${err.stack ?? err.message}`);
+  process.on("unhandledRejection", onRejection);
+  process.on("uncaughtException", onException);
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: async () => { watcher.stop(); agent.close(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
+    close: async () => { process.off("unhandledRejection", onRejection); process.off("uncaughtException", onException); watcher.stop(); agent.close(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
   };
 }

@@ -1,3 +1,4 @@
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning
 import { basename, join, resolve } from "node:path";
 import { initProject } from "./init/init.ts";
 import type { Check } from "../contracts/evidence.ts";
