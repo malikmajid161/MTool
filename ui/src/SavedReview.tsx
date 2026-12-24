@@ -2,7 +2,7 @@ import { ToolchainSetup } from './ToolchainSetup';
 import { ProjectSetup } from './ProjectSetup';
 import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { HealthReview } from '../../contracts/health';
 import { request } from './api';
 import { Findings } from './ReportDetails';
@@ -12,9 +12,10 @@ export function SavedReview({ id }: { id: string }) {
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
   const [progress, setProgress] = useState('');
+  const fetching = useRef(false);
   useEffect(() => {
     if (data?.review_id !== id || data.status !== 'running') return;
-    const timer = window.setInterval(() => retry(n => n + 1), 1500);
+    const timer = window.setInterval(() => { if (!fetching.current) retry(n => n + 1); }, 1500);
     const stream = new EventSource('/api/health-reviews/' + encodeURIComponent(id) + '/events');
     stream.onmessage = event => {
       try {
@@ -33,8 +34,10 @@ export function SavedReview({ id }: { id: string }) {
       setError('Invalid report address.');
       return;
     }
+    fetching.current = true;
     request<HealthReview>('/api/health-reviews/' + id, {
-      signal: controller.signal,
+      cache: 'no-store',
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
     })
       .then((review) => {
         if (controller.signal.aborted) return;
@@ -50,7 +53,7 @@ export function SavedReview({ id }: { id: string }) {
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(String(e));
-      });
+      }).finally(() => { fetching.current = false; });
     return () => controller.abort();
   }, [id, attempt]);
   return (
@@ -183,6 +186,8 @@ export function SavedReview({ id }: { id: string }) {
     </div>
   );
 }
+
+
 
 
 

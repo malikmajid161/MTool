@@ -102,7 +102,7 @@ export function Site({ id = '' }: { id?: string }) {
       const current = ++sequence;
       clearTimeout(timer);
       try {
-        const response = await fetch(path);
+        const response = await fetch(path, {cache: 'no-store', signal: AbortSignal.timeout(10000)});
         if (!response.ok) throw Error();
         const data: SiteCheck = await response.json();
         if (closed || current !== sequence) return;
@@ -201,3 +201,4 @@ export function Site({ id = '' }: { id?: string }) {
     </>
   );
 }
+
