@@ -31,6 +31,25 @@ import { parseSiteRequest } from "./site/request.ts";
 
 const [command, argument] = process.argv.slice(2);
 
+const USAGE = "Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | bisect [<folder>] [--max=12] | secrets [<folder>] [--max=300] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)";
+
+// Production CLI basics: a clear Node-version error, --version, and --help — handled before any command runs.
+// Set exitCode and skip the dispatch rather than process.exit(), so the registered cleanup exit-hooks run
+// quietly (process.exit() mid-startup prints a synchronous-termination warning on an otherwise clean --version).
+let handled = false;
+if (Number(process.versions.node.split(".")[0]) < 22) {
+  console.error(`Mtool needs Node.js 22.18 or newer. You are on ${process.versions.node}. Upgrade from https://nodejs.org and try again.`);
+  process.exitCode = 1;
+  handled = true;
+} else if (command === "--version" || command === "-v") {
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+  console.log(pkg.version);
+  handled = true;
+} else if (command === "--help" || command === "-h") {
+  console.log(USAGE);
+  handled = true;
+}
+
 async function check(build: string): Promise<Check> {
   const { manifest, hash } = await loadManifest();
   const result = await runCheck(newCheck(manifest, hash, build), manifest, (e) => {
@@ -264,7 +283,7 @@ async function site(url: string, flags: string[]): Promise<number> {
   return result.status === "error" ? 2 : result.counts.problems ? 1 : 0;
 }
 
-try {
+if (!handled) try {
   if (command === "check" && argument) {
     const { verdict } = await check(argument);
     process.exitCode = verdict === "PASS" ? 0 : verdict === "VIOLATION" ? 1 : 2;
@@ -288,7 +307,7 @@ try {
     const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
-    console.error("Usage: mtool check <build> | investigate <build> | verify <investigation> <change.json> | team <investigation> --allow-runs | fix <investigation> <change> | undo <investigation> <change> | affected <investigation> <change> [connection] | recipe save|run | site <address> --i-own-this-site [--pages=10] | init <folder> | examine [<folder>] [--allow-runs] [--fresh] | survey [<folder>] | bisect [<folder>] [--max=12] | secrets [<folder>] [--max=300] | health [<github address>] [--url=<address>] [--ai] [--allow-runs] | tools | tool <name> [field=value] | acceptance | serve   (add --project <folder> to test another project)");
+    console.error(USAGE);
     process.exitCode = 2;
   }
 } catch (error) {

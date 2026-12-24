@@ -1,15 +1,13 @@
 {
   "name": "mtool",
   "version": "1.0.0",
-  "private": false,
+  "private": true,
   "license": "MIT",
   "description": "Proof-based debugging agent: finds where a failure first shows, what triggers it, tests a fix, and applies it only after you approve the exact plan.",
   "author": "Muhammad Majid Ali",
   "repository": { "type": "git", "url": "git+https://github.com/malikmajid161/MTool.git" },
   "keywords": ["debugging", "developer-tools", "testing", "code-analysis", "agent"],
   "type": "module",
-  "bin": { "mtool": "src/cli.ts" },
-  "files": ["src", "contracts", "ui/dist", "README.md", "LICENSE"],
   "engines": {
     "node": ">=22.18"
   },

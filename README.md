@@ -14,17 +14,7 @@ npm start
 
 Yeh ek command packages install karti hai, interface banati hai, Mtool chalati hai aur browser khol deti hai. Dobara chalayein to sirf wahi karti hai jo badla ho. Rokne ke liye `Ctrl+C`.
 
-### Command ki tarah install (`mtool`)
-
-Source se chalane ke ilawa, Mtool ko ek command ki tarah bhi install kar sakte hain:
-
-```sh
-npm install -g .      # is folder se, system-wide
-mtool examine .       # ab kahin se bhi
-mtool serve           # local API: http://127.0.0.1:4317
-```
-
-Chahiye wahi: Node.js 22.18+. Server sirf `127.0.0.1` par sunta hai aur apne computer ke ilawa koi request nahi leta (Origin/Host check). `mtool` bina kisi argument ke saare commands ki list de deta hai.
+Mtool clone kar ke chalta hai (native TypeScript, koi build step nahi). Server sirf `127.0.0.1` par sunta hai aur apne computer ke ilawa koi request nahi leta (Origin/Host check). CLI ke liye `node src/cli.ts --help` saare commands ki list deta hai, `--version` version.
 
 | Command | Kaam |
 | --- | --- |
