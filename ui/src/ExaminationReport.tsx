@@ -274,7 +274,7 @@ export function ExaminationReport({
         </div>
       )}
       {running && (
-        <section className="live-steps" aria-label="Analysis progress">
+        <section className="live-steps processing-panel" aria-label="Analysis progress">
           <div className="live-heading">
             <strong>
               {polling ? 'Checking for updates' : 'Analysis in progress'}
@@ -440,7 +440,7 @@ export function ExaminationReport({
         />
       )}
       {!running && <HistoryScan key={'history-' + id} folder={data.folder} />}
-      <h2 id="steps">Analysis steps</h2>
+      <details className="report-group" id="steps" open={running}><summary>Analysis steps</summary>
       {data.saved_ms > 0 && (
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
       )}
@@ -465,6 +465,7 @@ export function ExaminationReport({
           </div>
         </div>
       ))}
+      </details>
       {running && <Findings problems={data.problems} />}
       {data.risks.length > 0 && (
         <>

@@ -505,3 +505,14 @@
 .fix-guide button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 @media(max-width:640px){.fix-steps{grid-template-columns:1fr}}
 dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:24px}dialog::backdrop{background:rgb(0 0 0 / .45)}.runtime-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:24px}dialog code{overflow-wrap:anywhere}
+.report-group{margin-block:18px;border:1px solid var(--line);border-radius:10px;padding:0 18px;background:var(--surface)}
+.report-group>summary{padding:16px 0;font-weight:650;cursor:pointer;min-height:52px}
+.report-group>details{border-top:1px solid var(--line)}
+.result-status{padding:16px;background:var(--pass-tint);border-radius:10px;color:var(--ink)}
+.processing-status{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+.processing-status::before,.processing-panel .live-heading::before{content:"";display:inline-block;flex-shrink:0;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:processing-turn 1s linear infinite}
+.processing-panel .live-heading{display:flex;align-items:center;gap:12px}
+.processing-panel [role=log]{max-height:180px;overflow:auto}
+.report-group .step-row{padding-block:12px}
+@keyframes processing-turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.processing-status::before,.processing-panel .live-heading::before{animation:none;border-style:dotted}}

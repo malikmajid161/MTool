@@ -72,6 +72,7 @@ it('shows the project agent first and separates browsing from read-only analysis
       .filter(([, o]) => o?.method === 'POST')
       .map(([, o]) => JSON.parse(String(o?.body))),
   ).toEqual([{ folder: report.folder, allow_runs: false, fresh: false }]);
+  fireEvent.click(screen.getAllByText('Analysis steps').find(el => el.tagName === 'SUMMARY')!);
   expect(screen.getByText('Missing server')).toBeVisible();
   expect(screen.getByText('No database')).toBeVisible();
   expect(screen.getByText('Returned')).toBeVisible();
@@ -450,3 +451,4 @@ it('explains the limit of a saved static scan without calling it a clean runtime
   expect(screen.getByText(/2 failed requests/)).toBeVisible();
   expect(screen.queryByText(/Nothing found means/)).toBeNull();
 });
+
