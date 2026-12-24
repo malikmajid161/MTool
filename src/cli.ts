@@ -15,7 +15,7 @@ import { Store } from "./store.ts";
 import { readFile } from "node:fs/promises";
 import type { Investigation, NewProposal } from "../contracts/investigation.ts";
 import { loadManifest, newCheck, runCheck } from "./check.ts";
-import { HOME, OUTPUT, PROJECT, realFolder } from "./project.ts";
+import { HOME, OUTPUT, PROJECT, readPort, realFolder } from "./project.ts";
 import { cloneRepository, parseRepository } from "./health/github.ts";
 import { healthReport } from "./health/report.ts";
 import { newReview, runReview } from "./health/review.ts";
@@ -304,7 +304,7 @@ if (!handled) try {
   else if (command === "tools") process.exitCode = await listTools();
   else if (command === "tool" && argument) process.exitCode = await runTool(argument, process.argv.slice(4));
   else if (command === "serve") {
-    const { url } = await startServer(Number(process.env.MTOOL_PORT ?? 4317));
+    const { url } = await startServer(readPort(4317));
     console.log(`Mtool API is running at ${url}`);
   } else {
     console.error(USAGE);

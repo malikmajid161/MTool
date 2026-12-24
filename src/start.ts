@@ -90,10 +90,10 @@ export async function start(first: number, startServer: (port: number) => Promis
 /** Runs Mtool for one project. "open" asks the program above for another project. */
 async function work() {
   const { startServer } = await import("./server.ts");
-  const { PROJECT, PROJECT_ID } = await import("./project.ts");
+  const { PROJECT, PROJECT_ID, readPort } = await import("./project.ts");
   let running: { close: () => Promise<void> } | undefined;
   const open = (folder: string) => void (async () => { await running?.close(); process.send!({ open: folder }, () => process.exit(0)); })();
-  const { url, already } = await start(Number(process.env.MTOOL_PORT ?? 4317), async (port) => { const s = await startServer(port, process.send ? { open } : {}); running = s; return s; }, PROJECT_ID);
+  const { url, already } = await start(readPort(4317), async (port) => { const s = await startServer(port, process.send ? { open } : {}); running = s; return s; }, PROJECT_ID);
   console.log(already ? `Mtool is already running at ${url}` : `Mtool is running at ${url}\nProject: ${PROJECT}\nPress Ctrl+C to stop`);
   await new Promise<void>((done) => process.send!({ ready: url, project: PROJECT }, () => done()));
   if (already) process.exit(0);

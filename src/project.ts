@@ -30,3 +30,13 @@ export const MANIFEST = "mtool.manifest.json";
 export const outputFor = (project: string) => resolve(project) === resolve(HOME) ? join(HOME, "mtool-output")
   : join(HOME, "mtool-output", "projects", `${basename(project).replace(/[^\w.-]/g, "_")}-${createHash("sha256").update(resolve(project)).digest("hex").slice(0, 8)}`);
 export const OUTPUT = outputFor(PROJECT);
+
+/** MTOOL_PORT as a valid TCP port, or the fallback. Throws a clear error on a bad value instead of letting
+ *  Number("foo")=NaN or Number("")=0 silently bind a random port. */
+export function readPort(fallback: number): number {
+  const raw = process.env.MTOOL_PORT?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`MTOOL_PORT must be a whole number between 1 and 65535 — got "${raw}".`);
+  return n;
+}
