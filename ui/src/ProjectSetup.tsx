@@ -1,5 +1,6 @@
 import { repository } from './RepositorySetup';
 import { Command } from './LocalTools';
+import { ProjectLive } from './ProjectLive';
 import { Companion } from './Companion';
 import { FolderReview } from './FolderReview';
 import { useEffect, useRef, useState } from 'react';
@@ -237,6 +238,7 @@ export function ProjectSetup({
               !guard && (
                 <>
                   <Companion key={path.trim()} folder={path.trim()} />
+                  <ProjectLive key={'live:' + path.trim()} folder={path.trim()} />
                   <Command key={'command:' + path.trim()} folder={path.trim()} />
                 </>
               )}

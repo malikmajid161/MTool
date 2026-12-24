@@ -1,0 +1,21 @@
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { it, expect, vi, afterEach } from 'vitest';
+import { ProjectLive } from '../src/ProjectLive';
+afterEach(() => vi.unstubAllGlobals());
+it('shows supplied impact, clears changed-file findings and closes the stream', () => {
+  let source: any;
+  const close = vi.fn();
+  vi.stubGlobal('EventSource', class { close = close; constructor(public url: string) { source = this; } });
+  const view = render(<ProjectLive folder="C:/project" />);
+  fireEvent.click(screen.getByText('Watch project files'));
+  expect(source.url).toBe('/api/live?folder=C%3A%2Fproject');
+  const emit = (event: object) => act(() => source.onmessage({ data: JSON.stringify(event) }));
+  emit({kind:'finding', finding:{file:'a.ts',line:2,title:'Unsafe query',why:'Input joins SQL',fix:'Bind values',severity:'problem',impact:{importers:3}}});
+  expect(screen.getByText(/3 files depend/)).toBeTruthy();
+  emit({kind:'clear',file:'a.ts'});
+  expect(screen.queryByText('Unsafe query')).toBeNull();
+  emit({kind:'finding',finding:{impact:{importers:'wrong'}}});
+  expect(screen.getByRole('alert').textContent).toContain('Invalid');
+  expect(close).toHaveBeenCalled();
+  view.unmount();
+});

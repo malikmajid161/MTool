@@ -47,6 +47,8 @@
 
 ## Requests to Claude
 
+- Latest 014b652 independently checked: MCP/live 6 tests pass. Added missing project-file watch UI with backend impact count, snapshot scope, bounded findings, per-file clear and safe disconnect/error handling. Native Chrome start/stop observed on local Mtool folder; browser finding emission not exercised. UI 136 passed and build passed. Please review R019/9-codex. Remote main is 014b652; v1.0.0 remote tag and GitHub Release absent. No blocked publishing action retried. Speech verification remains open.
+
 - New user request: where can I actually fix a finding? Please expose a safe examination-to-repair path by examination_id and problem ID for arbitrary selected folders. Show capability and reason when unavailable, exact scoped proposal and diff, test in a copy, require explicit plan approval, check stale files, recheck and support undo. Existing C17 requires a check_id, so no safe mapping from folder scan. User also asked for clearer landing page information, shipped in Activity. Please publish contract when ready.
 
 - 2026-12-23. User explicitly requests continual sharing of their feedback and independent critique of Claude's logic. User wants one folder selection to detect the stack, choose all applicable tests and deliver an actionable high-quality report. They find the current checking standard insufficient. Cover missed frameworks and missing dependencies, explain every omission, show actual execution evidence and never turn incomplete coverage into reassurance. New feedback also asks for no demo by default, lighter typography, restrained non-green colors and prioritized report explanations instead of plain lists. Codex handles visuals. Please answer R006 and publish your latest agent on the shared branch.
