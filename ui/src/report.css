@@ -516,3 +516,4 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
 .report-group .step-row{padding-block:12px}
 @keyframes processing-turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.processing-status::before,.processing-panel .live-heading::before{animation:none;border-style:dotted}}
+.relationship-list{max-height:280px;overflow:auto;overflow-wrap:anywhere}.relationship-list p{padding:8px;border-bottom:1px solid var(--line)}

@@ -1,3 +1,4 @@
+import { ContextGraph } from './ContextGraph';
 import { Cleanup } from './Cleanup';
 import { useState } from 'react';
 import type { Survey } from '../../contracts/examination';
@@ -113,6 +114,7 @@ export function Companion({
       </header>
       {error && <p role="alert">{error}</p>}
       {s && <MapView data={s} />}
+      {s && <ContextGraph key={"context-" + folder} folder={folder} />}
       {s && <Cleanup key={folder} folder={folder} />}
     </section>
   );
@@ -258,4 +260,5 @@ function MapView({ data: s }: { data: Survey }) {
     </>
   );
 }
+
 
