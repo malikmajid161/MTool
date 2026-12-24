@@ -89,8 +89,10 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
         if (typeof plan_id !== "string") throw new RequestError(400, "no_plan", "Send the plan_id of the approved plan");
         if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string") || !paths.length) throw new RequestError(400, "no_paths", "Send the paths the user approved to move to trash");
+        // Reserve the single-flight slot: moving files must not race a running examination/health/site that
+        // reads the same folder, nor a second cleanup. assertFree() inside run() makes it mutually exclusive.
         const { applyCleanup } = await import("./cleanup.ts");
-        json(res, 200, await applyCleanup(path, plan_id, paths as string[], output));
+        json(res, 200, await jobs.run("cleanup", path, () => applyCleanup(path, plan_id, paths as string[], output)));
       },
       // Restore trashed items to their original paths (refuses an occupied target). Lists trash with GET.
       "POST cleanup/restore": async (req, res) => {
@@ -99,7 +101,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
         if (typeof plan_id !== "string" || !Array.isArray(paths) || !paths.length) throw new RequestError(400, "no_paths", "Send the plan_id and the original paths to restore");
         const { restoreCleanup } = await import("./cleanup.ts");
-        json(res, 200, await restoreCleanup(path, plan_id, paths as string[]));
+        json(res, 200, await jobs.run("cleanup", path, () => restoreCleanup(path, plan_id, paths as string[])));
       },
       "POST cleanup/trash": async (req, res) => {
         const { folder } = await readBody(req);

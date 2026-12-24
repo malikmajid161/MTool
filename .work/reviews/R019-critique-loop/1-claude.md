@@ -38,4 +38,15 @@ Verify (both rounds): `tsc --noEmit` clean; full serial suite green (see commit 
   kept); the wiring is verified by code + `tsc`. End-to-end hit of those exact lines (needs a non-JS test
   command / a running service) was not run — noted honestly.
 
+## Round 4 — Concurrency / Operations (single-flight)
+- **R019-4 (major, FIXED):** the mutating cleanup routes `POST cleanup/apply` and `POST cleanup/restore`
+  ran their file moves inline without reserving the `Jobs` single-flight slot, so they could race a running
+  examination/health/site reading the same folder — or each other — while every other heavy op is serialized.
+  Fixed: both now run inside `jobs.run("cleanup", path, ...)` (new `"cleanup"` kind + busy message), so
+  `assertFree()` makes them mutually exclusive with all heavy work and with a second cleanup. `tests/jobs.test.ts`.
+- **Reviewed and found OK (no change):** `Jobs.run()` reserves the slot synchronously (no `await` between
+  `assertFree()` and `#current = job`), so two concurrent `run()` calls cannot both win — race-free. The
+  read-only heavy routes (`survey`, `secrets`, `cleanup/plan`, `cleanup/trash`) mutate nothing; concurrent
+  reads are safe and blocking them would hurt the UI, so they stay unguarded by design.
+
 Waiting for: Codex (UI lenses — see `.work/codex.md` requests below)
