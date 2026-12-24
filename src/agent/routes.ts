@@ -81,6 +81,18 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         try { await watchPage(url, send, stop.signal); } catch (e) { send({ at: new Date().toISOString(), kind: "error", message: (e as Error).message }); }
         res.end();
       },
+      // Live watch the files of a connected project: on each change, re-check that one file and stream line-level
+      // findings (static, AI-free). Validates the folder BEFORE opening the stream so a bad path is a 400, not a 200.
+      "GET live": async (req, res) => {
+        const folder = new URL(req.url ?? "", "http://x").searchParams.get("folder")?.trim() ?? "";
+        const path = folder && isAbsolute(folder) ? await realpath(folder).catch(() => null) : null;
+        if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+        const stop = new AbortController();
+        req.on("close", () => stop.abort());
+        const { watchProject } = await import("./live.ts");
+        watchProject(path, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`), stop.signal);
+      },
       // A reviewed cleanup plan from the companion's clutter/duplicates — nothing is selected or removed here.
       // The plan is persisted with a content fingerprint of every candidate and identified by plan_id.
       "POST cleanup/plan": async (req, res) => {
