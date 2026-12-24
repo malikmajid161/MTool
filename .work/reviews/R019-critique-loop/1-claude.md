@@ -27,4 +27,15 @@ clean. The rubric is `.specs/critique-standard.md`. Each round below: finding �
 
 Verify (both rounds): `tsc --noEmit` clean; full serial suite green (see commit messages for counts).
 
+## Round 3 — Security (never display a key)
+- **R019-3 (major, FIXED):** `src/agent/examine.ts` built two findings' `evidence` from raw untrusted text
+  without redaction: the test command's output (line ~116) and the app's first-page response body (the
+  reliability finding, line ~149). Test failures and error pages routinely echo secrets — a DB connection
+  string with a password, a leaked env var, an API key in a stack trace — and this evidence is returned to
+  the client **and persisted to the output JSON** (and Mtool examines *other people's* repos via clone, where
+  a shared report would leak someone else's secret). Fixed: both wrapped in `redact()`. The masking is proven
+  by `tests/redact.test.ts` (R019-3 case: postgres URL password, AWS key, `sk-` key all masked, label/host
+  kept); the wiring is verified by code + `tsc`. End-to-end hit of those exact lines (needs a non-JS test
+  command / a running service) was not run — noted honestly.
+
 Waiting for: Codex (UI lenses — see `.work/codex.md` requests below)

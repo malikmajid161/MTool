@@ -8,6 +8,7 @@ import type { AreaResult } from "../../contracts/health.ts";
 import { interfaceReport } from "../health/interface.ts";
 import { database, delivery, documents, reliability, structure } from "../health/signals.ts";
 import { isTest, placeAt, readSource, type SourceFile } from "../health/source.ts";
+import { redact } from "./redact.ts";
 import { lint, packages, security, tests, types, type AreaReport, type Found } from "../health/tools.ts";
 import { startPage } from "../page-server.ts";
 import { realFolder } from "../project.ts";
@@ -113,7 +114,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     const r = await execute(check.command, where, 300);
     if (r.late) return { problems: [], area: null, message: "timed out", blocked: `The ${check.language} tests did not finish in 5 minutes`, reason: "failed_to_start" };
     const failed = r.code !== 0;
-    const problem: Found = { area: "tests", severity: "problem", title: `The project's own ${check.language} tests fail`, why: `Mtool ran ${check.command.join(" ")} in a copy and it exited with code ${r.code}`, fix: "Open the failing tests and fix what they report. A fix is proven when this command passes again.", place: null, evidence: [r.output.trim().split("\n").slice(-25).join("\n").slice(0, 1500)], more_places: [] };
+    const problem: Found = { area: "tests", severity: "problem", title: `The project's own ${check.language} tests fail`, why: `Mtool ran ${check.command.join(" ")} in a copy and it exited with code ${r.code}`, fix: "Open the failing tests and fix what they report. A fix is proven when this command passes again.", place: null, evidence: [redact(r.output.trim().split("\n").slice(-25).join("\n").slice(0, 1500))], more_places: [] };
     return { problems: failed ? [problem] : [], area: { area: "tests", status: failed ? "problems" : "good", message: failed ? `${check.language} tests fail (exit ${r.code})` : `${check.language} tests pass` }, message: failed ? "tests fail" : "tests pass" };
   } });
   for (const s of u.services) {
@@ -146,7 +147,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
       const python = await pythonFor(s); if ("blocked" in python) return { problems: [], area: null, message: "", blocked: python.blocked, reason: s.kind === "Django" ? "unsupported" : "missing_packages" };
       const app = await startService(s, join(await copy(), name), python.python).catch((e: Error) => e);
       if (app instanceof Error) return { problems: [], area: null, message: "", blocked: app.message, reason: "failed_to_start" };
-      try { const r = await fetch(app.url, { signal: AbortSignal.timeout(15_000), redirect: "manual" }), bad = r.status >= 500; return { problems: bad ? [{ area: "reliability", severity: "problem", title: `The first page of ${label} answers with ${r.status}`, why: "A visitor sees an error first.", fix: s.database ? `It was started without your ${s.database}. If the page needs it, show a clear message when the database is away.` : "Read the log of the service for this request.", place: null, evidence: [(await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300)], more_places: [] }] : [], area: { area: "reliability", status: bad ? "problems" : "good", message: `It starts and answers with ${r.status}` }, message: `It starts and answers with ${r.status}` }; } finally { await app.stop(); }
+      try { const r = await fetch(app.url, { signal: AbortSignal.timeout(15_000), redirect: "manual" }), bad = r.status >= 500; return { problems: bad ? [{ area: "reliability", severity: "problem", title: `The first page of ${label} answers with ${r.status}`, why: "A visitor sees an error first.", fix: s.database ? `It was started without your ${s.database}. If the page needs it, show a clear message when the database is away.` : "Read the log of the service for this request.", place: null, evidence: [redact((await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300))], more_places: [] }] : [], area: { area: "reliability", status: bad ? "problems" : "good", message: `It starts and answers with ${r.status}` }, message: `It starts and answers with ${r.status}` }; } finally { await app.stop(); }
     } });
   }
   for (const s of u.services.filter((x) => !x.requirements)) {
