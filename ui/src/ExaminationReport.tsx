@@ -94,7 +94,8 @@ export function ExaminationReport({
       window.clearTimeout(timer);
       try {
         const next = await request<Examination>(path, {
-          signal: controller.signal,
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         });
         if (controller.signal.aborted || ticket !== sequence) return;
         if (
@@ -495,4 +496,5 @@ export function ExaminationReport({
     </section>
   );
 }
+
 
