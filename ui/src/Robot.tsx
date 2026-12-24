@@ -2,24 +2,28 @@ import {useEffect,useRef,useState} from 'react';
 import {animate} from 'animejs';
 import './robot.css';
 export function Robot(){
- const art=useRef<SVGSVGElement>(null);
- const [motion,setMotion]=useState(true);
+ const body=useRef<HTMLDivElement>(null);
+ const [paused,setPaused]=useState(false);
+ const [working,setWorking]=useState(false);
+ useEffect(()=>{
+ const read=()=>setWorking(!!document.querySelector('main [aria-busy="true"],main .processing-status,main .processing-panel,main fieldset:disabled'));
+ const observer=new MutationObserver(read);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-busy','disabled']});read();
+ return ()=>observer.disconnect();
+ },[]);
  useEffect(()=>{
  const preference=matchMedia('(prefers-reduced-motion: reduce)');
  let animation:ReturnType<typeof animate>|undefined;
- function sync(){animation?.revert();if(motion&&!preference.matches&&art.current)animation=animate(art.current,{translateY:[0,-4,0],rotate:[0,-3,0],duration:1800,iterations:2,ease:'inOutSine'});}
+ function sync(){animation?.revert();if(!paused&&!preference.matches&&body.current)animation=animate(body.current,{translateX:working?[-7,7,-7]:[0,0],translateY:working?[0,-5,0]:[0,-2,0],rotate:working?[-5,5,-5]:[0,-2,0],duration:working?1400:2600,iterations:working?3:1,ease:'inOutSine'});}
  sync();preference.addEventListener('change',sync);
- return ()=>{animation?.revert();preference.removeEventListener('change',sync)};
- },[motion]);
- return <div className="robot-companion">
- <svg ref={art} viewBox="0 0 80 80" width="48" height="48" aria-hidden="true">
- <path d="M40 18V9" stroke="currentColor" strokeWidth="3"/><circle cx="40" cy="7" r="4" fill="#F4B860"/>
- <rect x="13" y="20" width="54" height="43" rx="17" fill="var(--surface)" stroke="currentColor" strokeWidth="3"/>
- <rect x="21" y="29" width="38" height="22" rx="9" fill="currentColor"/>
- <circle cx="31" cy="39" r="4" fill="var(--surface)"/><circle cx="49" cy="39" r="4" fill="var(--surface)"/>
- <path d="M33 56q7 5 14 0M23 66v6M57 66v6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
- </svg>
- <span><strong>Project companion</strong><small>Review. Approve. Recheck.</small></span>
- <button type="button" aria-pressed={!motion} onClick={()=>setMotion(v=>!v)}>{motion?'Pause motion':'Enable motion'}</button>
+ return()=>{animation?.revert();preference.removeEventListener('change',sync)};
+ },[working,paused]);
+ return <div className="robot-companion" data-working={working}>
+ <div className="robot-stage" aria-hidden="true"><div ref={body} className="robot-model">
+ <i className="robot-antenna"/><div className="robot-head"><i className="robot-ear left"/><i className="robot-ear right"/>
+ <div className="robot-visor"><i className="robot-eye"/><i className="robot-eye"/><i className="robot-smile"/></div><i className="robot-cheek left"/><i className="robot-cheek right"/></div>
+ <div className="robot-body"><i/></div><i className="robot-hand left"/><i className="robot-hand right"/><i className="robot-foot left"/><i className="robot-foot right"/>
+ </div><i className="robot-shadow"/></div>
+ <span><strong>Project companion</strong><small>{working?'Following your check…':'Ready when you are'}</small></span>
+ <button type="button" className="robot-motion" aria-label={paused?'Enable companion animation':'Pause companion animation'} aria-pressed={paused} title={paused?'Enable animation':'Pause animation'} onClick={()=>setPaused(v=>!v)}>{paused?'▷':'Ⅱ'}</button>
  </div>;
 }

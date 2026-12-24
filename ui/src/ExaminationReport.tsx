@@ -423,21 +423,22 @@ export function ExaminationReport({
       )}
       {data.parts.length > 0 && (
         <>
-          <h2>Project structure</h2>
+          <details className="report-group"><summary>Project structure</summary>
           {data.parts.map((part, i) => (
             <p key={i}>
               <b>{part.name}</b> · {part.kind} · {part.what}{' '}
               <code>{part.folder}</code>
             </p>
           ))}
+          </details>
         </>
       )}
       {(!running || data.survey) && (
-        <Companion
+        <details className="report-group"><summary>Explore project files</summary><Companion
           key={'companion-' + id}
           folder={data.folder}
           survey={data.survey}
-        />
+        /></details>
       )}
       {!running && <HistoryScan key={'history-' + id} folder={data.folder} />}
       <details className="report-group" id="steps" open={running}><summary>Analysis steps</summary>
