@@ -11,11 +11,12 @@ import { watch, type FSWatcher } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
 import { database, reliability, structure } from "../health/signals.ts";
+import { contextGraph, blastRadius } from "./context-graph.ts";
 import { redact } from "./redact.ts";
 import type { SourceFile } from "../health/source.ts";
 import type { Found } from "../health/tools.ts";
 
-export interface LiveFinding { file: string; line: number | null; severity: string; title: string; why: string; fix: string }
+export interface LiveFinding { file: string; line: number | null; severity: string; title: string; why: string; fix: string; impact?: { importers: number } }
 export interface LiveEvent { kind: "watching" | "clear" | "finding" | "count" | "error"; at: string; file?: string; finding?: LiveFinding; count?: number; message?: string }
 
 const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results", ".mtool-trash"]);
@@ -53,6 +54,10 @@ function checkOneFile(rel: string, text: string): LiveFinding[] {
 export function watchProject(root: string, onEvent: (e: LiveEvent) => void, signal: AbortSignal): void {
   const timers = new Map<string, NodeJS.Timeout>();
   let watcher: FSWatcher;
+  // Build the cross-file graph ONCE at watch start (not per change — minimal resources) so each finding can
+  // carry its blast radius: "this line is broken, and N files import this file". Approximate as of watch start.
+  let importers: Map<string, number> | null = null;
+  void contextGraph(root).then((g) => { importers = new Map(g.nodes.map((n) => [n, blastRadius(g, n)])); }).catch(() => { /* graph optional; findings still stream without impact */ });
   const stop = () => { for (const t of timers.values()) clearTimeout(t); timers.clear(); try { watcher?.close(); } catch { /* already closed */ } };
   if (signal.aborted) return;
   signal.addEventListener("abort", stop, { once: true });
@@ -70,6 +75,8 @@ export function watchProject(root: string, onEvent: (e: LiveEvent) => void, sign
     if (!info.isFile() || info.size >= 500_000) return;
     let text; try { text = await readFile(full, "utf8"); } catch { return; }
     const findings = checkOneFile(rel, text);
+    const imp = importers?.get(rel); // blast radius of the changed file, if the graph is ready
+    if (imp && imp > 0) for (const f of findings) f.impact = { importers: imp };
     onEvent({ kind: "clear", at: now(), file: rel });
     for (const f of findings) onEvent({ kind: "finding", at: now(), file: rel, finding: f });
     onEvent({ kind: "count", at: now(), file: rel, count: findings.length });

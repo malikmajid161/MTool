@@ -56,3 +56,20 @@ test("abort stops the watcher (no events after)", async () => {
   assert.equal(seen.length, before, "no events are emitted after abort");
   await rm(root, { recursive: true, force: true });
 });
+
+test("a finding on an imported file carries its blast radius (live + context join)", async () => {
+  const root = await mkdtemp(join(tmpdir(), "mtool-live4-"));
+  // core.js is imported by two files; a problem introduced in core.js should report importers >= 2
+  await writeFile(join(root, "a.js"), "import './core.js';\n");
+  await writeFile(join(root, "b.js"), "import './core.js';\n");
+  await writeFile(join(root, "core.js"), "export const ok = 1;\n");
+  await new Promise((r) => setTimeout(r, 400)); // let the context graph build at watch start
+  const events = collect(root, (es) => es.some((e) => e.kind === "finding" && e.file === "core.js"), 5000);
+  await new Promise((r) => setTimeout(r, 250));
+  await writeFile(join(root, "core.js"), "export const ok = 1;\ntry { x(); } catch (e) {}\n"); // introduce empty catch
+  const got = await events;
+  const finding = got.find((e) => e.kind === "finding" && e.file === "core.js");
+  assert.ok(finding, "a finding streamed for core.js");
+  assert.ok((finding!.finding!.impact?.importers ?? 0) >= 2, `blast radius attached (>=2), got ${finding!.finding!.impact?.importers}`);
+  await rm(root, { recursive: true, force: true });
+});
