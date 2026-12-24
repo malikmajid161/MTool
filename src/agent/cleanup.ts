@@ -35,14 +35,14 @@ async function fingerprint(p: string): Promise<{ bytes: number; mtimeMs: number;
     const s = await stat(p);
     if (s.size <= 1_000_000) return { bytes: s.size, mtimeMs: s.mtimeMs, hash: createHash("sha1").update(await readFile(p)).digest("hex").slice(0, 16) };
     // Large file: hashing it whole on every plan would be slow, but size-only lets a same-size content swap
-    // pass the "swapped after /plan is refused" check. Hash a cheap, fixed sample (first + last 64 KiB) instead —
-    // fast and content-sensitive, so a rewrite of the same byte length is still caught.
+    // pass the "swapped after /plan is refused" check. Hash a cheap, fixed sample (first + middle + last 64 KiB)
+    // instead — fast and content-sensitive. Honest limitation: a same-byte-length edit lying entirely between
+    // the sampled windows is not guaranteed to be detected. This only gates a reversible move-to-trash, so the
+    // residual risk is a recoverable mis-move, not data loss.
     const N = 65_536, fh = await open(p, "r");
     try {
-      const head = Buffer.alloc(N), tail = Buffer.alloc(N);
-      const { bytesRead: h } = await fh.read(head, 0, N, 0);
-      const { bytesRead: t } = await fh.read(tail, 0, N, s.size - N);
-      const hash = createHash("sha1").update(`${s.size}:`).update(head.subarray(0, h)).update(tail.subarray(0, t)).digest("hex").slice(0, 16);
+      const buf = Buffer.alloc(N), read = async (pos: number) => { const { bytesRead } = await fh.read(buf, 0, N, Math.max(0, pos)); return Buffer.from(buf.subarray(0, bytesRead)); };
+      const hash = createHash("sha1").update(`${s.size}:`).update(await read(0)).update(await read(Math.floor(s.size / 2))).update(await read(s.size - N)).digest("hex").slice(0, 16);
       return { bytes: s.size, mtimeMs: s.mtimeMs, hash };
     } finally { await fh.close(); }
   } catch { return null; }

@@ -87,10 +87,11 @@ captured owner/name (never the raw input); `cloneRepository` runs `git` as an ar
 
 ## Round 9 — Explanation / contracts accuracy
 - README commands all map to real `cli` commands; no stale global-install/`bin` claim remains anywhere.
-- **Noted for Codex (not changed):** `contracts/api-v2.md` §X5 "Projects and setup" documents `/api/setups`,
-  `/api/setups/:id(/events|/answer|/stop)`, `/api/projects`, `/api/projects/inspect`, `/api/folders` — none of
-  which the server implements (the real setup feature is `POST /api/health-reviews/:id/setup-plans[/:plan_id/apply]`).
-  This is either a planned v2 flow or stale; since Codex owns the UI that would consume it, I'm not deleting a
-  possible roadmap unilaterally — see 2-claude.md for the question.
+- **R019-7 WITHDRAWN (my false positive).** I claimed `contracts/api-v2.md` §X5 (`/api/setups`, `/api/projects`,
+  `/api/projects/inspect`, `/api/folders`) was unimplemented. It is wrong: Codex pointed to `src/init/routes.ts`
+  lines 43–83, registered via `setupRoutes` in `src/server.ts:367`, and showed live `GET /api/projects` and
+  `/api/folders` → 200. My route-coverage scan only grepped `server.ts`, `agent/routes.ts`, `toolbox/*.ts` and
+  missed `init/routes.ts`. §X5 is correct and stays. Lesson folded into the critique standard: a route-coverage
+  check must enumerate **every** route-source module, not a hand-picked subset.
 
 Waiting for: Codex (UI lenses — see `.work/codex.md` requests below)

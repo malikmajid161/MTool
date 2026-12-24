@@ -94,6 +94,9 @@ Codex with the exact expected behaviour; Claude never edits `ui/`.
 - Every claim in the docs is true today (no feature described that isn't shipped; no install path
   that doesn't work).
 - Each capability states its limits in plain words.
+- A route/contract accuracy check enumerates **every** route-source module (e.g. `server.ts`, `agent/routes.ts`,
+  `init/routes.ts`, `toolbox/*.ts`), never a hand-picked subset — a partial scan produces false "missing route"
+  findings. Confirm a route against the code that registers it before calling it undocumented or unimplemented.
 
 ## Severity gate
 - Fix every `blocker` before any new work.
