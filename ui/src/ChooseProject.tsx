@@ -241,13 +241,15 @@ export function ChooseProject() {
     );
   return (
     <div className="project-hub">
-      <header>
-        <h1>Projects</h1>
+      <header className="project-title">
+        <div>
+          <h1>Projects</h1>
+          <p>Inspect a codebase or pick up a previous review.</p>
+        </div>
         <a className="tools-link" href="?tools">
           Open toolbox →
         </a>
       </header>
-      <Robot />
       <div className="hub-layout">
         <section className="hub-main">
           <div className="hub-tabs" role="group" aria-label="Project source">
@@ -269,7 +271,7 @@ export function ChooseProject() {
               </button>
             ))}
           </div>
-          <div hidden={tab !== 'Scan folder'}>
+          <div className="source-pane" hidden={tab !== 'Scan folder'}>
             <Inventory />
           </div>
           {tab === 'Analyze' && (
@@ -294,6 +296,7 @@ export function ChooseProject() {
           ) : null}
         </section>
         <aside>
+          <Robot />
           <div className="recent-heading">
             <h2>{all ? 'Report history' : 'Recent reports'}</h2>
             {rows.length > latest.length && (

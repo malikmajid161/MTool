@@ -45,7 +45,7 @@ export function Header() {
     [
       'Website check',
       '?site',
-      'Website',
+      'Web',
       'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM2.5 12h19M12 2.5C6.5 8 6.5 16 12 21.5 17.5 16 17.5 8 12 2.5Z',
     ],
     [
@@ -57,9 +57,11 @@ export function Header() {
     [
       'Investigations',
       '?investigation',
-      'Investigate',
+      'Cases',
       'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5L21 21M8 10.5h5M10.5 8v5',
     ],
+    ['Recipes', '?recipes', 'Recipes', 'M5 4h14v17H5zM8 2v4m8-4v4M9 11h6m-6 4h4'],
+    ['Toolbox', '?tools', 'Tools', 'M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4'],
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
@@ -106,7 +108,6 @@ export function Header() {
       <header className="topbar">
         {brand}
         {navigation}
-        <a href="?recipes" aria-current={params.has('recipes')?'page':undefined}>Recipes</a>
         <label className="theme-control">
           Theme
           <select

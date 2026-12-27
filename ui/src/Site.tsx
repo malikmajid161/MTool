@@ -39,7 +39,7 @@ function SavedInvestigation({id}:{id:string}) {
 export function Home() {
   if(params.has('recipes'))return <Recipes/>;
   if(params.has('tools'))return <Toolbox/>;
-  if(!params.has('site')&&!params.has('trace')&&!params.has('check')&&!params.has('investigation')&&!params.has('activity'))return <div className="workbench trace desk"><Header/><main id="main"><ChooseProject/></main></div>;
+  if(!params.has('site')&&!params.has('trace')&&!params.has('check')&&!params.has('investigation')&&!params.has('activity'))return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to content</a><Header/><main id="main"><ChooseProject/></main></div>;
   if(params.has('investigation')) return params.get('investigation')?<SavedInvestigation id={params.get('investigation')!}/>:<InvestigationList/>;
   if (params.has('trace') || params.has('check')) return <App />;
   return (

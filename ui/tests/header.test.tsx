@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { Header } from '../src/Header';
 
 it.each([
+  ['/?recipes', 'Recipes'],
+  ['/?tools', 'Toolbox'],
   ['/', 'Home'],
   ['/?activity', 'Activity'],
   ['/?site=report', 'Website check'],
