@@ -154,6 +154,7 @@ export function SiteReport({ check }: { check: SiteCheck }) {
               <p>
                 {page.url} · HTTP {page.status ?? 'unavailable'} {page.error}
               </p>
+              <p className="capture-note">Saved screenshots from the check started <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
               <div className="shots">
                 <Shot label="Desktop" src={page.screenshots.desktop} />
                 <Shot label="Mobile" src={page.screenshots.mobile} />

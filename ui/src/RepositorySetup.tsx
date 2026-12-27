@@ -1,3 +1,4 @@
+import { ReviewStream, useReview } from './ReviewStream';
 import { post } from './api';
 import { useState } from 'react';
 
@@ -40,6 +41,7 @@ export function RepositorySetup() {
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState('');
   const [failure, setFailure] = useState('');
+  const stream = useReview(review, true);
   const path = '../mtool-' + repo.replace('/', '-');
   return (
     <>
@@ -53,7 +55,7 @@ export function RepositorySetup() {
           event.preventDefault();
           const field = event.currentTarget.elements.namedItem('repository') as HTMLInputElement;
           const value = repository(field.value);
-          setRepo(value ?? '');
+          setRepo(repo ? '' : value ?? '');
           setError(!value);
           if (!value) field.value = '';
         }}
@@ -66,30 +68,32 @@ export function RepositorySetup() {
           spellCheck={false}
           placeholder="https://github.com/owner/repo"
           required
-          maxLength={200} disabled={busy}
+          maxLength={200} disabled={busy || stream.active}
           onChange={() => {
             setError(false); setReview(''); setFailure('');
             setRepo('');
           }}
         />
-        <button type="button" disabled={busy} onClick={async event => {
+        <button className="primary" type="button" disabled={busy || stream.active} onClick={async event => {
           const field = event.currentTarget.form?.elements.namedItem('repository') as HTMLInputElement;
           const value = repository(field.value);
           setError(!value); setReview(''); setFailure('');
           if (!value) return;
+          setRepo('');
           setBusy(true);
           try {
             const result = await post<{review_id:string}>('/api/health-reviews', {
               repository: 'https://github.com/' + value, allow_runs: false,
             });
-            if (!/^[\w-]+$/.test(result.review_id)) throw Error('Invalid report identifier');
+            if (typeof result.review_id !== 'string' || !/^[\w-]+$/.test(result.review_id)) throw Error('Invalid report identifier');
             setReview(result.review_id);
           } catch { setFailure('Could not check this repository. Check that it is public and the backend is available, then retry.'); }
           finally { setBusy(false); }
         }}>{busy ? 'Checking repository…' : 'Check repository'}</button>
-        <button type="submit" disabled={busy}>Show setup</button>
+        <button type="submit" disabled={busy || stream.active} aria-expanded={!!repo}>{repo ? 'Hide setup' : 'Show setup'}</button>
       </form>
-      {review && <p role="status"><a href={'?review=' + encodeURIComponent(review)}>Open repository report</a></p>}
+      {busy && <p role="status" className="processing-status">Requesting repository review…</p>}
+      {review && <ReviewStream key={review} review={stream} id={review} inline />}
       {failure && <p role="alert">{failure}</p>}
       {error && (
         <p role="alert">
@@ -101,16 +105,19 @@ export function RepositorySetup() {
           <a target="_blank" rel="noopener noreferrer" href={'https://github.com/' + repo}>
             {repo}
           </a>
+          <h3>1. Clone locally</h3>
           <p>
             From the Mtool directory, clone into a new sibling folder. If cloning fails, stop and check the
             destination.
           </p>
           <Command text={'git clone -- "https://github.com/' + repo + '.git" "' + path + '"'} />
+          <h3>2. Initialize the project</h3>
           <p>
             Review the code and its setup instructions first. Initializing runs project code and writes a
             manifest after you confirm the rules. Skip this step if already configured.
           </p>
           <Command text={'npm run init -- "' + path + '"'} />
+          <h3>3. Start Mtool</h3>
           <p>Stop the current Mtool server, then start it with that checkout.</p>
           <Command text={'npm start -- --project "' + path + '"'} />
         </div>

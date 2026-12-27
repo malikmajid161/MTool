@@ -1,3 +1,4 @@
+import { ReviewStream, useReview } from './ReviewStream';
 import { repository } from './RepositorySetup';
 import { Command } from './LocalTools';
 import { ProjectLive } from './ProjectLive';
@@ -48,6 +49,7 @@ export function ProjectSetup({
   const [list, setList] = useState<FolderList>();
   const [recent, setRecent] = useState<KnownProject[]>([]);
   const [page, setPage] = useState(0);
+  const [direction, setDirection] = useState('next');
   const [filter, setFilter] = useState('');
   const folders =
     list?.folders.filter((f) =>
@@ -55,6 +57,7 @@ export function ProjectSetup({
     ) ?? [];
   const [path, setPath] = useState(initialFolder ?? '');
   const [repositoryReport, setRepositoryReport] = useState('');
+  const stream = useReview(repositoryReport, true);
   const remoteInput = /^https?:\/\//i.test(path.trim());
   async function checkInput() {
     if (!remoteInput) return inspect(path.trim());
@@ -190,7 +193,7 @@ export function ProjectSetup({
 
   return (
     <div className="setup-flow">
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || stream.active}>
         <legend className={onFolder ? 'sr-only' : undefined}>
           {info ? 'Selected folder' : 'Choose a project'}
         </legend>
@@ -230,7 +233,7 @@ export function ProjectSetup({
               </button>
             </form>
             {remoteInput && <p>This GitHub repository will be downloaded for a source review without running its code.</p>}
-            {repositoryReport && <p role="status"><a href={'?review=' + encodeURIComponent(repositoryReport)}>Open repository report</a></p>}
+            {repositoryReport && <ReviewStream key={repositoryReport} review={stream} id={repositoryReport} inline />}
             {onFolder &&
               !initialFolder &&
               !remoteInput && path.trim() &&
@@ -295,7 +298,7 @@ export function ProjectSetup({
                     }}
                   />
                 )}
-                <div className="setup-folders">
+                <div className="setup-folders" data-direction={direction} data-paged={folders.length > 5} key={page}>
                   {folders.slice(page * 5, page * 5 + 5).map((f) => (
                     <div key={f.path}>
                       <button
@@ -340,19 +343,22 @@ export function ProjectSetup({
                   <div className="compact-pager">
                     <button
                       disabled={page === 0}
-                      onClick={() => setPage(page - 1)}
+                      onClick={() => { setDirection('previous'); setPage(page - 1); }}
                     >
-                      Previous
-                    </button>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 5l-7 7 7 7"/></svg>Previous
+                </button>
                     <small aria-live="polite">
                       {page + 1} / {Math.ceil(folders.length / 5)}
+                      <span aria-hidden="true" className="page-track">
+                        <i style={{transform: 'translateX(' + (300 * page / Math.max(1,Math.ceil(folders.length / 5)-1)) + '%)'}} />
+                      </span>
                     </small>
                     <button
                       disabled={(page + 1) * 5 >= folders.length}
-                      onClick={() => setPage(page + 1)}
+                      onClick={() => { setDirection('next'); setPage(page + 1); }}
                     >
-                      Next
-                    </button>
+                  Next<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
                   </div>
                 )}
               </>
@@ -508,7 +514,7 @@ export function ProjectSetup({
         {switching
           ? 'Switching projects…'
           : busy
-            ? 'Loading…'
+            ? remoteInput ? 'Requesting repository review…' : 'Loading…'
             : setup?.status === 'running'
               ? 'Setting up…'
               : ''}

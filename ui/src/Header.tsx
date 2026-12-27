@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+const ReportChat = lazy(() => import('./ReportChat').then(m=>({default:m.ReportChat})));
 type Theme = 'system' | 'light' | 'dark';
 export function Header() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [chat,setChat] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem('mtool-theme');
@@ -24,8 +27,15 @@ export function Header() {
     }
     return () => media.removeEventListener('change', apply);
   }, [theme]);
+  const [wide,setWide] = useState(() => matchMedia('(min-width: 1150px)').matches);
+  useEffect(() => {
+    const media = matchMedia('(min-width: 1150px)');
+    const sync = () => setWide(media.matches);
+    media.addEventListener('change',sync);
+    return () => media.removeEventListener('change',sync);
+  }, []);
   const params = new URLSearchParams(location.search);
-  const current = params.has('recipes') ? '?recipes' : params.has('tools') ? '?tools' : params.has('investigation')
+  const current = ['projects','review','examination'].some(k=>params.has(k)) ? '?projects' : params.has('recipes') ? '?recipes' : params.has('tools') ? '?tools' : params.has('investigation')
     ? '?investigation'
     : params.has('check') || params.has('trace')
       ? '?trace'
@@ -38,50 +48,48 @@ export function Header() {
     [
       'Home',
       '/',
-      'Home',
       'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
     ],
-    ['Activity', '?activity', 'Activity', 'M2 12h5l3-8 4 16 3-8h5'],
+    ['Projects', '?projects', 'M3 5h6l3 3h9v12H3zM3 11h18'],
+    ['Activity', '?activity', 'M2 12h5l3-8 4 16 3-8h5'],
     [
       'Website check',
       '?site',
-      'Web',
       'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM2.5 12h19M12 2.5C6.5 8 6.5 16 12 21.5 17.5 16 17.5 8 12 2.5Z',
     ],
     [
       'Local trace',
       '?trace',
-      'Trace',
       'M5 8v8M8 5h7a4 4 0 0 1 4 4v7M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
     ],
     [
       'Investigations',
       '?investigation',
-      'Cases',
       'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5L21 21M8 10.5h5M10.5 8v5',
     ],
-    ['Recipes', '?recipes', 'Recipes', 'M5 4h14v17H5zM8 2v4m8-4v4M9 11h6m-6 4h4'],
-    ['Toolbox', '?tools', 'Tools', 'M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4'],
+    ['Recipes', '?recipes', 'M5 4h14v17H5zM8 2v4m8-4v4M9 11h6m-6 4h4'],
+    ['Toolbox', '?tools', 'M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4'],
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
       <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-        <path
-          fill="currentColor"
-          d="M1 27V5l6 3v19zm9 0V9l6 3v15zm9 0V12l6-3v18zm9 0V8l4-2v21z"
-        />
+        <g fill="currentColor">
+          <path d="M1 27V5l6 3v19z"/>
+          <path d="M10 27V9l6 3v15z"/>
+          <path d="M19 27V12l6-3v18z"/>
+          <path d="M28 27V8l4-2v21z"/>
+        </g>
       </svg>
       Mtool
     </a>
   );
   const navigation = (
-    <nav className="primary-nav" aria-label="Workbench">
-      {pages.map(([name, url, short, icon]) => (
+    <nav id="destinations" popover={wide ? undefined : 'auto'} className="destinations" aria-label="Workbench">
+      {pages.map(([name, url, icon]) => (
         <a
           key={url}
           href={url}
           title={name}
-          aria-label={name}
           aria-current={current === url ? 'page' : undefined}
         >
           <svg
@@ -97,28 +105,59 @@ export function Header() {
           >
             <path d={icon} />
           </svg>
-          <span className="wide-label">{name}</span>
-          <span className="compact-label">{short}</span>
+          <span>{name}</span>
         </a>
       ))}
     </nav>
   );
   return (
     <>
-      <header className="topbar">
-        {brand}
+      <header className="app-bar">
+        {wide && brand}
+        {!wide && <button type="button" className="nav-trigger" aria-label="Navigation"
+          popoverTarget="destinations" aria-controls="destinations">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>
+          </svg>
+        </button>}
         {navigation}
-        <label className="theme-control">
-          Theme
-          <select
-            value={theme}
-            onChange={(event) => setTheme(event.target.value as Theme)}
-          >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        {!wide && brand}
+        <button className="chat-launch" type="button" aria-label="Report search" title="Report search"
+          onClick={()=>{setChat(true);dialog.current?.showModal()}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M5 4h14q3 0 3 3v8q0 3-3 3H9l-6 4V7q0-3 2-3ZM7 9h11M7 13h7"/>
+          </svg>
+        </button>
+        <dialog className="report-chat" aria-labelledby="chat-title" ref={dialog} onClose={()=>setChat(false)}>
+          <div className="chat-title"><h2 id="chat-title">Report search</h2>
+            <button aria-label="Close report search" onClick={()=>dialog.current?.close()}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+          </div>
+          {chat && <Suspense fallback={<p role="status">Opening search...</p>}><ReportChat/></Suspense>}
+        </dialog>
+        <fieldset className="appearance">
+          <legend>Theme</legend>
+          <div>
+            {(['system','light','dark'] as const).map((value, index) => {
+              const name = ['System','Light','Dark'][index];
+              return (
+                <label key={value} title={name}>
+                  <input type="radio" name="appearance" value={value}
+                    checked={theme === value} onChange={() => setTheme(value)} />
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+                    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                    <path d={[
+                      'M3 4h18v13H3zM12 17v4m-4 0h8',
+                      'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+                      'M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12Z'
+                    ][index]} />
+                  </svg>
+                  <span>{name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
       </header>
     </>
   );

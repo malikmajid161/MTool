@@ -94,7 +94,7 @@ export function FolderReview({ folder }: { folder: string }) {
           )}
         </>
       )}
-      <a href="/">Open project workspace</a>
+      <a href="?projects">Open project workspace</a>
       <button onClick={() => reload((n) => n + 1)}>Refresh report</button>
     </div>
   );

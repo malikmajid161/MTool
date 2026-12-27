@@ -104,3 +104,17 @@ it('opens folder selection directly without the bundled shop or its history', as
   expect(screen.queryByText('Check history')).toBeNull();
 });
 import { App } from '../src/App';
+
+it('keeps folder navigation in place and distinguishes forward and back', async () => {
+  const folders = Array.from({length: 6}, (_,i)=>({name:'Folder '+i,path:'/work/'+i,is_project:false}));
+  vi.spyOn(globalThis,'fetch').mockImplementation(async url =>
+    Response.json(String(url).includes('/folders') ? {path:'/work', parent:null, folders} : []));
+  render(<ProjectSetup/>);
+  const next = await screen.findByRole('button',{name:'Next'});
+  fireEvent.click(next);
+  expect(screen.getByText('Folder 5').closest('.setup-folders')).toHaveAttribute('data-direction','next');
+  expect(next).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Previous'}));
+  expect(screen.getByText('Folder 0').closest('.setup-folders')).toHaveAttribute('data-direction','previous');
+  expect(screen.getByRole('button',{name:'Next'})).toBe(next);
+});

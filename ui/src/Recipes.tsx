@@ -25,11 +25,16 @@ export function Recipes() {
   },[revision]);
   return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to recipes</a><Header/><main id="main" className="recipes">
     <div className="section-heading"><div><p className="eyebrow">Repeatable checks</p><h1>Recipes</h1></div><button disabled={loading||running} onClick={()=>setRevision(n=>n+1)}>Refresh recipes</button></div>
-    <p>Replay saved failure and control cases without AI. A run starts the selected build and tests its configured rules.</p>
+    <div className="recipe-intro"><svg className="recipe-art" aria-hidden="true" viewBox="0 0 116 90" fill="var(--surface)" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <rect x="24" y="18" width="64" height="60" rx="10" transform="rotate(-12 56 48)" opacity=".5"/>
+      <rect x="30" y="10" width="64" height="60" rx="10"/>
+      <path d="M44 27h34m-34 9h20M45 51l6 6 11-12" fill="none"/>
+    </svg><div><p>Replay saved failure and control cases without AI. A run starts the selected build and tests its configured rules.</p>
     {project&&<p className="muted">Active project · {project.folder||project.name}</p>}
+    </div></div>
     {loading&&<p role="status">Loading recipes…</p>}
     {error&&<p role="alert">{error}</p>}
-    {!loading&&!error&&project&&bundledShop(project)?<p><a href="/">Choose your project</a> to use saved recipes.</p>:!loading&&!error&&<>
+    {!loading&&!error&&project&&bundledShop(project)?<p><a href="?projects">Choose your project</a> to use saved recipes.</p>:!loading&&!error&&<>
       {!recipes.length&&<p>No saved recipes yet.</p>}
       <p>Save a recipe from a <a href="?investigation">verified investigation</a> to keep its cases and proof.</p>
       {recipes.map(recipe=><RecipeDetails key={`${revision}-${recipe.recipe_id}`} recipe={recipe} project={project} locked={running} onRunning={setRunning}/>)}

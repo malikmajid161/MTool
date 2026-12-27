@@ -1,65 +1,17 @@
+import { ReviewStream, useReview } from './ReviewStream';
 import { ToolchainSetup } from './ToolchainSetup';
 import { ProjectSetup } from './ProjectSetup';
 import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
-import { useState, useEffect, useRef } from 'react';
-import type { HealthReview } from '../../contracts/health';
-import { request } from './api';
 import { Findings } from './ReportDetails';
 
 export function SavedReview({ id }: { id: string }) {
-  const [data, setData] = useState<HealthReview>();
-  const [error, setError] = useState('');
-  const [attempt, retry] = useState(0);
-  const [progress, setProgress] = useState('');
-  const fetching = useRef(false);
-  useEffect(() => {
-    if (data?.review_id !== id || data.status !== 'running') return;
-    const timer = window.setInterval(() => { if (!fetching.current) retry(n => n + 1); }, 1500);
-    const stream = new EventSource('/api/health-reviews/' + encodeURIComponent(id) + '/events');
-    stream.onmessage = event => {
-      try {
-        const update = JSON.parse(event.data);
-        if (typeof update.step === 'string') setProgress(update.step);
-        if (update.type === 'done') { stream.close(); retry(n => n + 1); }
-      } catch { /* Polling recovers from an unreadable event. */ }
-    };
-    stream.onerror = () => stream.close();
-    return () => { window.clearInterval(timer); stream.close(); };
-  }, [id, data?.status, data?.review_id]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    if (!/^[\w-]+$/.test(id)) {
-      setError('Invalid report address.');
-      return;
-    }
-    fetching.current = true;
-    request<HealthReview>('/api/health-reviews/' + id, {
-      cache: 'no-store',
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
-    })
-      .then((review) => {
-        if (controller.signal.aborted) return;
-        if (
-          review.review_id !== id ||
-          typeof review.project !== 'string' ||
-          ![review.areas, review.problems, review.limits, review.experts].every(
-            Array.isArray,
-          )
-        )
-          throw Error('Unknown report format.');
-        setData(review);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(String(e));
-      }).finally(() => { fetching.current = false; });
-    return () => controller.abort();
-  }, [id, attempt]);
+  const review = useReview(id);
+  const {data, error, retry} = review;
   return (
     <div className="project-hub saved-report">
       <div className="report-toolbar">
-        <a href="/">← Projects</a>
+        <a href="?projects">← Projects</a>
         {data && data.status !== 'running' && (
           <div>
             <button onClick={() => window.print()}>Print / Save PDF</button>
@@ -73,7 +25,7 @@ export function SavedReview({ id }: { id: string }) {
           </div>
         )}
       </div>
-      {error ? (
+      {error && !data ? (
         <p role="alert">
           {error} <button onClick={() => retry((n) => n + 1)}>Retry</button>
         </p>
@@ -92,7 +44,8 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
-          <p className={data.status === "running" ? "processing-status" : "result-status"} role="status" aria-live="polite" aria-atomic="true">{data.status === 'running' ? (progress || 'Review running. Results refresh automatically.') : data.summary}</p>
+          {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
+            <p className="result-status" role="status">{data.summary}</p>}
           {data.error && <p role="alert">{data.error}</p>}
           <div className="review-layout">
             <section>

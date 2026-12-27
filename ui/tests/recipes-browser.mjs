@@ -35,7 +35,7 @@ try {
     await page.setViewportSize({width,height:900});
     await page.goto(`http://127.0.0.1:${server.address().port}/?recipes`);
     await page.getByRole('heading',{name:recipe.name}).waitFor();
-    await page.getByRole('combobox',{name:/Theme/}).selectOption(theme);
+    await page.getByRole('radio',{name:new RegExp(theme,'i')}).check();
     assert.equal(await page.getByRole('button',{name:'Run recipe'}).isDisabled(),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${theme} ${width} overflow`);
     const before=posts;

@@ -16,11 +16,11 @@ it('offers both workflows and resumes a real check by id', async () => {
     ]),
   );
   render(<Landing />);
-  expect(screen.getByRole('link', { name: 'Check a website' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: /^Check a website/ })).toHaveAttribute(
     'href',
     '?site',
   );
-  expect(screen.getByRole('link', { name: 'Trace a failure' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: /^Trace a failure/ })).toHaveAttribute(
     'href',
     '?trace',
   );
@@ -134,9 +134,9 @@ it('explains the scope of each check and links to folders, tools and evidence', 
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([]));
   render(<Landing />);
   expect(
-    screen.getByRole('link', { name: 'Analyze a folder' }),
-  ).toHaveAttribute('href', '/');
-  expect(screen.getByRole('link', { name: 'Open toolbox' })).toHaveAttribute(
+    screen.getByRole('link', { name: /^Analyze a folder/ }),
+  ).toHaveAttribute('href', '?projects');
+  expect(screen.getByRole('link', { name: /^Open toolbox/ })).toHaveAttribute(
     'href',
     '?tools',
   );

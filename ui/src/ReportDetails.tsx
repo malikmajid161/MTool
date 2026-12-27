@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
@@ -105,6 +106,15 @@ function Finding({
   );
 }
 export function Findings({ problems }: { problems: HealthProblem[] }) {
+  useEffect(()=>{
+    if (!location.hash.startsWith('#finding-')) return;
+    const item = problems.find(p=>'#finding-'+encodeURIComponent(p.id)===location.hash);
+    if (!item) return;
+    const target=document.getElementById('finding-'+item.id);
+    const details=target?.querySelector(':scope > details');
+    if (details instanceof HTMLDetailsElement) details.open=true;
+    target?.scrollIntoView?.({block:'start'});
+  },[problems]);
   return (
     <div className="findings">
       {problems.length > 0 && (

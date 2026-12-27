@@ -32,7 +32,7 @@ function Inventory() {
   }
   return (
     <>
-      <div className="scan-box">
+      <div className="scan-box" data-scan={data ? 'inventory' : status.startsWith('Reading') ? 'loading' : status ? 'problem' : 'idle'}>
         <svg viewBox="0 0 128 94" aria-hidden="true" width="120" height="90">
           <path
             d="M14 19Q14 13 20 13H48L59 24H105Q112 24 112 30V77H14Z"
@@ -134,7 +134,7 @@ export function ChooseProject() {
     window.history.pushState(
       null,
       '',
-      next ? '?examination=' + encodeURIComponent(next) : '/',
+      next ? '?examination=' + encodeURIComponent(next) : '?projects',
     );
     setId(next);
     document.getElementById('main')?.scrollIntoView?.();
@@ -179,8 +179,8 @@ export function ChooseProject() {
         setSaved(
           list.filter(
             (r) =>
-              typeof r.project === 'string' &&
-              /^(?:[A-Za-z]:[\\/]|\/)/.test(r.project),
+              typeof r.project === 'string' && ( /^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(r.project) ||
+              /^(?:[A-Za-z]:[\\/]|\/)/.test(r.project)),
           ),
         );
       })
@@ -191,6 +191,7 @@ export function ChooseProject() {
   }, []);
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(0);
+  const [direction, setDirection] = useState('next');
   const rows = [
     ...(history ?? []).map((r) => ({
       id: r.examination_id,
@@ -246,6 +247,7 @@ export function ChooseProject() {
           <h1>Projects</h1>
           <p>Inspect a codebase or pick up a previous review.</p>
         </div>
+
         <a className="tools-link" href="?tools">
           Open toolbox →
         </a>
@@ -295,8 +297,8 @@ export function ChooseProject() {
             </div>
           ) : null}
         </section>
-        <aside>
-          <Robot />
+        <Robot task={tab} />
+        <aside className="previous-reviews">
           <div className="recent-heading">
             <h2>{all ? 'Report history' : 'Recent reports'}</h2>
             {rows.length > latest.length && (
@@ -310,6 +312,7 @@ export function ChooseProject() {
               </button>
             )}
           </div>
+          <div className="recent-grid" data-direction={direction} key={String(all)+page}>
           {visible.map((r) => (
             <button
               key={r.kind + r.id}
@@ -335,29 +338,56 @@ export function ChooseProject() {
               </small>
             </button>
           ))}
+          </div>
           {!visible.length && (
             <p>{error ? 'Reports unavailable.' : 'No recent projects.'}</p>
           )}
           {all && rows.length > 5 && (
             <div className="compact-pager">
-              <button disabled={!page} onClick={() => setPage(page - 1)}>
-                Previous
-              </button>
+              <button disabled={!page} onClick={() => { setDirection('previous'); setPage(page - 1); }}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 5l-7 7 7 7"/></svg>Previous
+                </button>
               <small>
                 {page + 1} / {Math.ceil(rows.length / 5)}
               </small>
               <button
                 disabled={(page + 1) * 5 >= rows.length}
-                onClick={() => setPage(page + 1)}
+                onClick={() => { setDirection('next'); setPage(page + 1); }}
               >
-                Next
-              </button>
+                  Next<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
             </div>
           )}
           <div className="hub-site">
             <a href="?activity">What can Mtool check? →</a>
           </div>
         </aside>
+        <nav aria-label="Quick actions" className="quick-actions">
+          <a href="?site">
+            <svg aria-hidden="true" viewBox="0 0 84 72">
+              <rect x="8" y="9" width="61" height="46" rx="8"/>
+              <path d="M8 21h61M15 15h2m5 0h2M19 31h18m-18 8h11"/>
+              <g><circle cx="54" cy="43" r="14"/><path d="M64 53l10 10m-26-20 4 4 8-9"/></g>
+            </svg>
+            <span><strong>Check a website</strong>Find broken links and page errors.</span>
+          </a>
+          <a href="?site#live-watch">
+            <svg aria-hidden="true" viewBox="0 0 84 72">
+              <rect x="8" y="10" width="68" height="48" rx="10"/>
+              <path d="M32 64h20m-10-6v6"/>
+              <path className="pulse-line" d="M15 36h12l7-14 9 25 7-17 5 6h14"/>
+            </svg>
+            <span><strong>Live watch</strong>Follow events from a local page.</span>
+          </a>
+          <a href="?recipes">
+            <svg aria-hidden="true" viewBox="0 0 84 72">
+              <rect x="16" y="12" width="43" height="50" rx="7" transform="rotate(-10 38 37)"/>
+              <g><rect x="24" y="7" width="43" height="51" rx="7"/>
+              <path d="M33 18h24M33 26h16M38 35l12 7-12 7z"/></g>
+            </svg>
+            <span><strong>Replay saved checks</strong>Review recipes and their evidence.</span>
+          </a>
+        </nav>
       </div>
     </div>
   );

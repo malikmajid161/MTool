@@ -1,3 +1,4 @@
+import { Signal } from './Signal';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   Investigation,
@@ -115,7 +116,7 @@ export function InvestigationList() {
       ) : !items ? (
         <p>Loading…</p>
       ) : !items.length ? (
-        <p className="pane">Open a failed local check and choose “Find the cause” to start.</p>
+        <section className="pane case-start"><Signal /><h2>Trace a failure</h2><p>Open a failed local check and choose “Find the cause” to start.</p><a href="?trace">View local checks</a></section>
       ) : (
         items.map((i) => (
           <a className="pane case-row" href={'?investigation=' + i.investigation_id} key={i.investigation_id}>

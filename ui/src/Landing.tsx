@@ -12,7 +12,7 @@ type Report = {
   started_at: string;
 };
 
-function Recent({
+export function Recent({
   local,
   onLatest,
 }: {
@@ -181,7 +181,7 @@ function Recent({
 const routes = [
   {
     name: 'Analyze a folder',
-    href: '/',
+    href: '?projects',
     description:
       'Check code and dependencies without running your app. Review the findings before starting tests.',
     icon: 'M3 19V5h7l2 3h9v11H3ZM3 10h18',
@@ -226,7 +226,7 @@ export function Landing() {
       <div className="overview-grid">
         <nav className="check-options" aria-label="Start a check">
           {routes.map((route) => (
-            <a key={route.href} href={route.href} aria-label={route.name}>
+            <a key={route.href} href={route.href}>
               <svg
                 aria-hidden="true"
                 width="22"
@@ -244,7 +244,11 @@ export function Landing() {
                 <strong>{route.name}</strong>
                 <span>{route.description}</span>
               </span>
-              <span aria-hidden="true">→</span>
+              <span className="go-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 5l7 7-7 7"/>
+                </svg>
+              </span>
             </a>
           ))}
         </nav>

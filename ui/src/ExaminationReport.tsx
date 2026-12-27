@@ -9,6 +9,28 @@ import { Findings, ReportExport, CoverageNotes } from './ReportDetails';
 import { request } from './api';
 import './report.css';
 
+function ReportIdentity({data}:{data:Examination}) {
+  const [copied,setCopied]=useState('');
+  const title = /(?:^|[\\/])temp[\\/]|^\/tmp\//i.test(data.folder)
+    ? data.project.replace(/-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i,'')
+    : data.project;
+  return <>
+    <h1>{title || data.project}</h1>
+    <div className="report-meta">
+      <span>Report ID</span><code>{data.examination_id}</code>
+      <button type="button" onClick={async()=>{
+        try {await navigator.clipboard.writeText(data.examination_id);setCopied('Copied')}
+        catch {setCopied('Select the ID to copy')}
+      }}>{copied || 'Copy ID'}</button>
+      <time dateTime={data.started_at}>{new Date(data.started_at).toLocaleString()}</time>
+    </div>
+    <details className="report-path"><summary>Project details</summary>
+      <p>Project <code>{data.project}</code></p>
+      <p>Folder <code>{data.folder}</code></p>
+    </details>
+  </>;
+}
+
 export const exams = '/api/examinations';
 export async function examine(
   folder: string,
@@ -184,15 +206,13 @@ export function ExaminationReport({
           <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
           {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
         </div>
-        <h1>{data.project}</h1>
+        <ReportIdentity key={data.examination_id} data={data}/>
         {receipt && (
           <p role="status">
             <strong>{receipt}</strong>
           </p>
         )}
-        <small>
-          {data.folder} · {new Date(data.started_at).toLocaleString()}
-        </small>
+
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
           {[

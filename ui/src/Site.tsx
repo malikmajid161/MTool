@@ -1,3 +1,4 @@
+import { Welcome } from './Welcome';
 import { LiveWatch } from './LocalTools';
 import {Recipes} from './Recipes';
 import {Toolbox} from './Toolbox';
@@ -17,7 +18,7 @@ import './site.css';
 import './workspace.css';
 
 const endpoint = '/api/site-checks';
-const params = new URLSearchParams(location.search);
+
 
 function SavedInvestigation({id}:{id:string}) {
   const [demo,setDemo]=useState<boolean>();
@@ -37,6 +38,8 @@ function SavedInvestigation({id}:{id:string}) {
 }
 
 export function Home() {
+  const params = new URLSearchParams(location.search);
+  if(!['projects','site','trace','check','investigation','activity','review','examination','tools','recipes'].some(key=>params.has(key)))return <Welcome/>;
   if(params.has('recipes'))return <Recipes/>;
   if(params.has('tools'))return <Toolbox/>;
   if(!params.has('site')&&!params.has('trace')&&!params.has('check')&&!params.has('investigation')&&!params.has('activity'))return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to content</a><Header/><main id="main"><ChooseProject/></main></div>;
@@ -152,10 +155,15 @@ export function Site({ id = '' }: { id?: string }) {
       {id ? (
         <>
           <div className="report-nav">
-            <a href="/">← Recent checks</a>
+            <a href="?activity">← Recent checks</a>
             <a href="?site">New website check →</a>
           </div>
           {!check && !error && <p role="status">Loading check…</p>}
+          {check?.status === 'running' && !progress && (
+            <div className="processing-status" role="status">Website check running. Waiting for page updates...
+              <div className="stream-track" aria-hidden="true"><i /></div>
+            </div>
+          )}
           {check?.status === 'running' && progress && (
             <p className="live" role="status">
               {progress.step} · {progress.pages_done} done · {progress.pages_found} found{' '}
@@ -183,13 +191,15 @@ export function Site({ id = '' }: { id?: string }) {
               <SiteForm start={start} busy={busy} />
               <LiveWatch />
             </div>
-            <div className="info-strip">
+            <aside className="site-guide" aria-label="How it works">
               <Globe />
               <h2>How it works</h2>
-              <p className="scope-note">
-                Mtool follows links on this site. Forms are only submitted by flows you add.
-              </p>
-            </div>
+              <ol>
+                <li><b>Discover pages</b><p>Mtool follows links within the site you enter.</p></li>
+                <li><b>Check each page</b><p>Look for broken links and page errors. Only flows you add can submit forms.</p></li>
+                <li><b>Review the evidence</b><p>Open the report to see affected pages and what to fix.</p></li>
+              </ol>
+            </aside>
           </div>
         </>
       )}

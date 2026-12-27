@@ -8,5 +8,6 @@ import { Home } from './Site';
 import './typography.css';
 import './motion.css';
 import './navigation.css';
+import './studio.css';
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Home /></React.StrictMode>);

@@ -51,6 +51,7 @@ it('shows the project agent first and separates browsing from read-only analysis
               : [],
       ),
     );
+  window.history.replaceState(null,'','/?projects');
   render(<Home />);
   const browse = await screen.findByText('Browse');
   expect(screen.queryByText('one')).toBeNull();
@@ -180,6 +181,7 @@ it('keeps recent projects compact and makes earlier runs available separately', 
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) =>
     Response.json(path === '/api/examinations' ? rows : []),
   );
+  window.history.replaceState(null,'','/?projects');
   render(<Home />);
   await screen.findByText('one');
   expect(screen.getAllByText('one')).toHaveLength(1);
@@ -333,6 +335,7 @@ it('opens Desktop as a chooser before any scan and lets the user pick a child', 
             : [],
     ),
   );
+  window.history.replaceState(null,'','/?projects');
   render(<Home />);
   fireEvent.change(await screen.findByPlaceholderText('Paste a folder path'), {
     target: { value: '/Desktop' },
@@ -452,3 +455,15 @@ it('explains the limit of a saved static scan without calling it a clean runtime
   expect(screen.queryByText(/Nothing found means/)).toBeNull();
 });
 
+
+it('keeps the backend report ID distinct from generated temporary folder names',async()=>{
+  const project='mtool-toolchain-ui-542beb23-6636-4d40-91b4-8b2e43c95201';
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({
+    ...report,project,folder:'/tmp/'+project,started_at:'2026-12-23T22:30:58Z'
+  }));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  expect(await screen.findByRole('heading',{name:'mtool-toolchain-ui'})).toBeVisible();
+  expect(screen.getByText('scan1')).toBeVisible();
+  fireEvent.click(screen.getByText('Project details'));
+  expect(screen.getByText('/tmp/'+project,{selector:'.report-path code'})).toBeVisible();
+});

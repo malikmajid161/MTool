@@ -230,6 +230,8 @@ export function LiveWatch() {
   }
   return (
     <details
+      id="live-watch"
+      open={location.hash === '#live-watch'}
       className="local-tool"
       onToggle={(e) => {
         if (!e.currentTarget.open) stop();
