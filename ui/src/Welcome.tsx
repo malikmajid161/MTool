@@ -1,5 +1,36 @@
+import {useState} from 'react';
 import {Header} from './Header';
 import {ProjectGuide} from './ProjectGuide';
+
+const stages = [
+  ['Browser','M3 4h18v16H3zM3 9h18M7 6.5h1','What did the user see?', 'Compare the displayed result with the response from the API.'],
+  ['API','M8 6l-6 6 6 6m8-12 6 6-6 6m-3-14-2 16','What did the server return?', 'Check the response fields against the values recorded in the database.'],
+  ['Database','M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0','What was saved?', 'Compare the stored value with the request to see where they differ.'],
+];
+
+function TraceMap(){
+  const [active,select]=useState(0);
+  return <section className="trace-map" aria-label="Explore trace stages">
+    <div className="trace-core" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 27V5l6 3v19zm9 0V9l6 3v15zm9 0V12l6-3v18zm9 0V8l4-2v21z"/></svg>
+      Mtool
+    </div>
+    <svg className="trace-wires" viewBox="0 0 600 78" preserveAspectRatio="none" aria-hidden="true">
+      {['M300 0C300 48 100 12 100 78','M300 0V78','M300 0C300 48 500 12 500 78'].map((path,i)=>
+        <g key={path}><path d={path}/>{i===active&&<><path className="route-line" d={path} pathLength="1"/><path className="route-dot" d={path} pathLength="100"/></>}</g>)}
+    </svg>
+    <div className="trace-choices">
+      {stages.map(([name,icon],index)=><button type="button" key={name} aria-pressed={index===active}
+        onClick={()=>select(index)} aria-controls="stage-answer">
+        <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>
+        {name}
+      </button>)}
+    </div>
+    <div id="stage-answer" aria-live="polite" aria-atomic="true">
+      <div key={active}><strong>{stages[active][2]}</strong><p>{stages[active][3]}</p></div>
+    </div>
+  </section>;
+}
 
 export function Welcome(){
   return <div className="workbench welcome">
@@ -8,7 +39,7 @@ export function Welcome(){
     <main id="main">
       <section className="welcome-hero">
         <div>
-          <span className="journey">Browser <i/> API <i/> Database</span>
+          <span className="journey">Mtool / Developer workbench</span>
           <h1>Find the failure.<br/>Test the fix.</h1>
           <p>Check a website, inspect a codebase or trace a failed request back through your app.</p>
           <div className="start-actions">
@@ -16,6 +47,7 @@ export function Welcome(){
             <a href="?site"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q3 12 12 21Q21 12 12 3"/></svg>Check a website</a>
           </div>
         </div>
+        <TraceMap/>
       </section>
       <div className="welcome-content">
         <h2>What would you like to check?</h2>

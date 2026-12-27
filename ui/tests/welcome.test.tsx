@@ -8,3 +8,13 @@ it('opens on a landing page with a separate workspace',()=>{
   expect(screen.getByRole('link',{name:'Open projects'})).toHaveAttribute('href','?projects');
   expect(screen.queryByPlaceholderText('Paste a folder path')).toBeNull();
 });
+
+it('lets readers explore the trace without starting a check',async()=>{
+  const {fireEvent}=await import('@testing-library/react');
+  render(<Home/>);
+  const database=screen.getByRole('button',{name:'Database'});
+  fireEvent.click(database);
+  expect(database).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByText(/stored value/)).toBeVisible();
+  expect(screen.getByRole('button',{name:'Browser'})).toHaveAttribute('aria-pressed','false');
+});

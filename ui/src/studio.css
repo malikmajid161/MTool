@@ -638,9 +638,54 @@
 /* The home route introduces the workflows before opening a workspace. */
 .workbench.welcome main { width:100%; margin:0; max-width:none; padding:0; }
 .welcome-hero {
-  display:grid; align-items:center; min-height:clamp(410px,35vw,620px);
-  background:linear-gradient(90deg,#f5eee5 0%,#f5eee5e6 22%,#f5eee580 40%,transparent 61%),url('./daylight.webp') center / cover;
-  color:#162846; padding:clamp(38px,4vw,70px) max(6vw,(100% - 1400px)/2);
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  gap:5vw; align-items:center; padding:clamp(38px,4vw,70px) max(6vw,(100% - 1400px)/2);
+  background-color:var(--surface);
+  background-image:radial-gradient(ellipse at 77% 35%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 48%),
+    linear-gradient(90deg,var(--grid-line) 1px,transparent 1px),linear-gradient(var(--grid-line) 1px,transparent 1px);
+  --grid-line:color-mix(in srgb,var(--line) 45%,transparent);
+  background-size:auto,38px 38px,38px 38px;
+  border-bottom:1px solid var(--line);
+}
+.trace-map {min-width:0;color:var(--ink)}
+.trace-core {
+  display:grid;place-content:center;justify-items:center;gap:2px;
+  margin:auto;width:104px;aspect-ratio:1;border-radius:50%;position:relative;
+  color:white;background:linear-gradient(150deg,#4487fa,#2049bd);
+  box-shadow:0 0 0 9px #4d8cff26,0 12px 32px #275dd038,inset 0 2px 3px #ffffff55;
+  font-size:16px;font-weight:650;
+}
+.trace-core svg {width:34px}
+.trace-wires {display:block;width:100%;height:68px;overflow:visible;}
+.trace-wires path {stroke:var(--control);stroke-width:1.4;vector-effect:non-scaling-stroke;fill:none}
+.trace-wires .route-line {stroke:var(--accent);stroke-width:2.4}
+.trace-wires .route-dot {stroke:var(--accent);stroke-linecap:round;stroke-dasharray:1 99;stroke-dashoffset:-90;stroke-width:8}
+.trace-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+.workbench .trace-choices button {
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  padding:16px 4px;margin:0 5%;border:1px solid var(--line);border-radius:15px;
+  background:var(--surface);color:var(--ink);box-shadow:0 5px 14px #1830540c;font-weight:600;
+}
+.trace-choices svg {width:32px;padding:6px;border-radius:10px;background:var(--wash);color:var(--accent)}
+.workbench .trace-choices button:is([aria-pressed=true],:hover) {border-color:var(--accent);color:var(--accent)}
+.workbench .trace-choices button[aria-pressed=true] {box-shadow:0 0 0 4px var(--wash),0 7px 18px #18305410}
+.trace-choices [aria-pressed=true] svg {background:var(--accent);color:var(--on-accent)}
+#stage-answer {margin:24px 1.66% 0;min-height:116px;}
+#stage-answer div {padding:18px 22px;border:1px solid var(--line);background:var(--surface);border-radius:6px 18px 18px 18px;box-shadow:var(--lift)}
+#stage-answer strong {font-size:16px;font-weight:620}
+#stage-answer p {margin:5px 0 0;font-size:14px;color:var(--muted);max-width:none}
+@media(max-width:1050px) {
+  .workbench .trace-choices button {flex-direction:column;font-size:13px;padding:10px 0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .trace-core {animation:theme-in .6s var(--settle)}
+  .trace-choices button {animation:card-land .62s .18s var(--settle) backwards}
+  .trace-choices button:nth-child(2) {animation-delay:.29s}
+  .trace-choices button:nth-child(3) {animation-delay:.4s}
+  .trace-choices button[aria-pressed=true] svg {animation:tap .4s var(--settle)}
+  .route-dot {animation:travel .85s ease-in-out 2}
+  @keyframes travel {from{stroke-dashoffset:0}to{stroke-dashoffset:-90}}
+  #stage-answer div {animation:settle .42s var(--settle)}
 }
 .welcome-hero h1 { font-size:clamp(44px,4.8vw,84px); font-weight:670; line-height:1.04; margin:22px 0 18px; letter-spacing:-.055em; }
 .welcome-hero p {font-size:clamp(16px,1.25vw,20px); line-height:1.55; max-width:min(42vw,470px); margin-bottom:24px;}
@@ -655,11 +700,12 @@
 .welcome-content h2 {font-size:24px;letter-spacing:-.035em;margin:0 0 18px}
 .welcome-content .quick-actions {margin-bottom:26px}
 .welcome-content .project-guide h2 {font-size:19px}
-[data-theme=dark] .welcome-hero {color:var(--ink);background-image:linear-gradient(90deg,#101624 0%,#101624ed 32%,#10162499 53%,#10162422),url('./daylight.webp')}
 @media(max-width:800px) {
- .welcome-hero {padding:36px 6% 0; background:#f4ece1; gap:22px}
- [data-theme=dark] .welcome-hero {background:var(--surface)}
- .welcome-hero::after {content:'';display:block;margin-inline:-6.81%;height:clamp(165px,46vw,270px); background:url('./daylight.webp') 85% center/cover}
+ .welcome-hero {padding:36px 6% 22px;grid-template-columns:minmax(0,1fr);gap:38px}
+ .trace-core {width:82px;font-size:13px}
+ .trace-core svg {width:27px}
+ .trace-wires {height:46px}
+ .workbench .trace-choices button {font-size:12px}
  .welcome-hero p {max-width:40ch}
  .welcome-hero h1 {font-size:clamp(36px,8.8vw,54px)}
  .welcome-content {margin-top:26px}
