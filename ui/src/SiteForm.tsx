@@ -1,4 +1,3 @@
-import { FileScope } from './FileScopePanel';
 import { DisclosureIcon } from './DisclosureIcon';
 import { repository } from './RepositorySetup';
 import { post } from './api';
@@ -85,7 +84,6 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
         </label>
       </div>
       {repo ? <section className="review-scope" aria-label="GitHub source review">
-        <FileScope remote/>
         <strong>GitHub · {repo}</strong>
         <p>Review source files in a temporary copy. Project scripts will not run. No changes will be pushed.</p>
         <button className="primary" disabled={busy || reviewing}>{reviewing ? 'Starting review…' : 'Check repository'}</button>

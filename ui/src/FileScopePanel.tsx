@@ -26,11 +26,9 @@ export function FileScope({remote=false}:{remote?:boolean}){
  const [result,set]=useState<Awaited<ReturnType<typeof inspect>>>();
  const [busy,wait]=useState(false);
  return <section className="review-scope" aria-label="Review coverage">
-   <strong>Before you scan</strong>
-   <p>Static checks cover selected web, Python, PHP, Ruby and SQL files under 500 KB. At most 5,000 files are read. Markdown, Go, Rust and Java are outside this source scan. {remote?'GitHub file types are unknown until download. Project code will not run.':'C# source reading requires a Unity project.'}</p>
-   <details><summary>Check file types and Markdown locally</summary>
-     <p>Eligible source extensions · js, mjs, cjs, ts, mts, tsx, jsx, vue, svelte, html, ejs, hbs, css, scss, json, sql, py, php, rb. Reading source does not run language tests.</p>
-     <p>Choose a project folder on this device. Only Markdown text is read here. Nothing is uploaded. Source eligibility is estimated by extension, before size and folder exclusions.</p>
+   <details><summary>Which files does Mtool read?</summary>
+     <p>Web files, Python, PHP, Ruby, Go, Rust, Java, Kotlin, C#, C, C++, Dart, Swift, SQL, shell scripts, JSON, YAML and TOML, up to 500 KB each and 5,000 files. In Markdown it checks links, commands and SKILL.md headers. {remote ? 'A repository is only read, its code is not run.' : 'The report lists every file that was read.'}</p>
+     <p>To see this for a folder before you connect it, choose it here. Nothing is uploaded.</p>
      <label>Local folder inventory<input type="file" {...{webkitdirectory:''}} multiple disabled={busy} onChange={async e=>{
        const files=Array.from(e.target.files??[]);
        set(undefined);wait(true);

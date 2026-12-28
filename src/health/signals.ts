@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import type { AreaResult, HealthArea } from "../../contracts/health.ts";
-import { ANY_CODE, foreign, isTest, placeAt, search, type SourceFile } from "./source.ts";
+import { ANY_CODE, foreign, isTest, markdownPages, placeAt, search, type SourceFile } from "./source.ts";
 import type { AreaReport, Found, Part } from "./tools.ts";
 
 const CODE = /\.[cm]?[jt]sx?$/;
@@ -133,23 +133,34 @@ export function reliability(files: SourceFile[]): AreaReport {
 }
 
 /** npm keeps one lock file for all packages of a workspace. */
+/** The folders that pnpm-workspace.yaml lists. */
+function pnpmPackages(folder: string): string[] {
+  const file = join(folder, "pnpm-workspace.yaml");
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, "utf8").split(/\r?\n/), at = lines.findIndex((l) => /^packages:/.test(l)), names: string[] = [];
+  for (const l of at < 0 ? [] : lines.slice(at + 1)) { const name = /^\s*-\s*['"]?([^'"#\s]+)/.exec(l)?.[1]; if (name) names.push(name); else if (/^\S/.test(l) && !l.startsWith("#")) break; }
+  return names;
+}
 function inWorkspace(all: Part[], part: Part): boolean {
   return all.some((top) => {
-    const own = (top.pkg as { workspaces?: string[] | { packages?: string[] } }).workspaces, list = Array.isArray(own) ? own : own?.packages ?? [];
+    const own = (top.pkg as { workspaces?: string[] | { packages?: string[] } }).workspaces, list = [...(Array.isArray(own) ? own : own?.packages ?? []), ...pnpmPackages(top.folder)];
     const path = part.folder.slice(top.folder.length + 1).replaceAll("\\", "/");
     return part !== top && part.folder.startsWith(top.folder) && list.some((w) => new RegExp(`^${w.replace(/^\.\//, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]+").replaceAll("\u0000", ".+")}$`).test(path));
   });
 }
 
+/** A library for others: its lock file never reaches the people who install it. */
+const published = (p: Part) => { const x = p.pkg as { name?: string; version?: string; private?: boolean; files?: unknown }; return !x.private && !!x.name && !!x.version && !!x.files; };
+
 export async function delivery(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const r = collect("delivery", "Tests run on every push and installs are repeatable");
   const flows = await readdir(join(root, ".github", "workflows")).catch(() => []);
   const elsewhere = [".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile", ".circleci"].some((f) => existsSync(join(root, f)));
-  if (!flows.length && !elsewhere) r.add({ severity: "warning", title: "No tests run when code is pushed", why: "A broken change reaches everybody before somebody notices.", fix: "Add a workflow in .github/workflows that installs, tests and builds." });
+  if (!flows.length && !elsewhere && (all.length || files.some(anyCode))) r.add({ severity: "warning", title: "No tests run when code is pushed", why: "A broken change reaches everybody before somebody notices.", fix: "Add a workflow in .github/workflows that installs, tests and builds." });
   for (const p of all) {
     const file = `${p.name ? `${p.name}/` : ""}package.json`, f = files.find((x) => x.file === file);
     const at = (text: string) => f ? placeAt(files, file, Math.max(1, f.lines.findIndex((l) => l.includes(text)) + 1)) : null;
-    if (Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length && !["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"].some((n) => existsSync(join(p.folder, n))) && !inWorkspace(all, p)) r.add({ severity: "warning", title: `${file} has no lock file`, why: "Two computers can get different versions, so a bug appears on only one of them.", fix: "Run npm install and commit package-lock.json.", place: at('"dependencies"') });
+    if (Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length && !["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock", "npm-shrinkwrap.json"].some((n) => existsSync(join(p.folder, n))) && !inWorkspace(all, p)) r.add({ severity: published(p) ? "note" : "warning", title: `${file} has no lock file`, why: "Two computers can get different versions, so a bug appears on only one of them.", fix: "Run npm install and commit package-lock.json.", place: at('"dependencies"') });
     for (const [name, v] of Object.entries(p.pkg.dependencies ?? {})) {
       if (/^(\*|latest)$/.test(v)) r.add({ severity: "warning", title: `${name} takes any version`, why: "The next install can bring a version that breaks the app.", fix: "Name a version, such as the one that is installed now.", place: at(`"${name}"`) });
       else if (/(alpha|beta|rc|canary|next)/.test(v)) r.add({ severity: "note", title: `${name} is an unfinished version (${v})`, why: "It can still change or have known faults.", fix: "Check whether a finished version exists. If not, write down why this one is needed.", place: at(`"${name}"`) });
@@ -159,19 +170,59 @@ export async function delivery(root: string, all: Part[], files: SourceFile[]): 
   return r.done();
 }
 
+/** Documentation sites leave out ".md", write ".html", and start addresses at their own top folder. */
+function pageExists(root: string, page: string, to: string): boolean {
+  const names = (at: string) => [at, at + ".md", at + ".mdx", at.replace(/\.html$/, ".md"), join(at, "index.md"), join(at, "README.md")].some((n) => existsSync(join(root, normalize(n))));
+  if (!to.startsWith("/")) return names(join(dirname(page), to));
+  // Without a file name it is an address of the published site, which the source cannot tell.
+  if (!/\.\w+$/.test(to)) return true;
+  for (let top = dirname(page); ; top = dirname(top)) { if (names(join(top, to)) || names(join(top, "public", to))) return true; if (top === ".") return false; }
+}
+const plain = (address: string) => { try { return decodeURIComponent(address); } catch { return address; } };
+/** What the head of a SKILL.md lacks. */
+function skillGaps(lines: string[]): string[] {
+  const end = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || end < 0) return ["name and description"];
+  return ["name", "description"].filter((key) => {
+    const at = lines.findIndex((l, i) => i > 0 && i < end && l.startsWith(key + ":")), value = at < 0 ? "" : lines[at]!.slice(key.length + 1).trim();
+    return !value || (/^[>|][-+]?$/.test(value) && !/^\s+\S/.test(lines[at + 1] ?? ""));
+  });
+}
+
+/** Some projects name the license in the README or in the package file only. */
+async function licenseNamed(root: string, readme: string): Promise<boolean> {
+  const read = (n: string) => readFile(join(root, n), "utf8").catch(() => "");
+  if (/\blicen[cs]ed under\b|open-sourced software licen[cs]ed|all rights reserved/i.test(await read(readme))) return true;
+  for (const n of ["package.json", "composer.json", "Cargo.toml", "pyproject.toml"]) if (/^\s*"?license"?\s*[:=]\s*["{\[]/m.test(await read(n))) return true;
+  return false;
+}
+
 export async function documents(root: string, all: Part[]): Promise<AreaReport> {
   const r = collect("documents", "The commands and links in the documents exist");
   const readme = (await readdir(root)).find((n) => /^readme(\.|$)/i.test(n));
   if (!readme) { r.add({ severity: "warning", title: "The project has no README", why: "A new developer cannot tell what it is or how to start it.", fix: "Add a README: what it does, for whom, how to start it, what it cannot do." }); return r.done(); }
-  if (!(await readdir(root)).some((n) => /^(?:licen[cs]e|copying|unlicense)/i.test(n))) r.add({ severity: "note", title: "The project has no license", why: "Others may read the code but may not legally use it.", fix: "Add a LICENSE file, or state in the README that all rights are reserved." });
+  if (!(await readdir(root)).some((n) => /^(?:licen[cs]e|copying|unlicense)/i.test(n)) && !(await licenseNamed(root, readme))) r.add({ severity: "note", title: "The project has no license", why: "Others may read the code but may not legally use it.", fix: "Add a LICENSE file, or state in the README that all rights are reserved." });
   const scripts = new Set(all.flatMap((p) => Object.keys(p.pkg.scripts ?? {})));
-  const pages = [readme, ...(await readdir(join(root, "docs")).catch(() => [])).filter((n) => n.endsWith(".md")).map((n) => `docs/${n}`)];
+  const pages = [...new Set([readme, ...(await markdownPages(root))])];
   for (const page of pages) {
-    const lines = (await readFile(join(root, page), "utf8")).split(/\r?\n/);
+    const text = await readFile(join(root, page), "utf8");
+    // A guide of a documentation site speaks about the reader's project. A template holds places to fill in.
+    if (text.length > 500_000 || /_TEMPLATE/i.test(page)) continue;
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/), main = page === readme || page.startsWith("docs/"), guide = page !== readme && existsSync(join(root, "docs", "package.json"));
+    const place = (i: number) => ({ file: page, line: i + 1, first_line: Math.max(1, i), lines: lines.slice(Math.max(0, i - 1), i + 2), certainty: "exact" as const });
+    if (/(^|\/)SKILL\.md$/.test(page)) for (const missing of skillGaps(lines)) r.add({ severity: "problem", title: `${page} has no ${missing}`, why: "An agent finds a skill by the name and description at the top of this file. Without them it is never used.", fix: "Start the file with ---, name:, description: and ---, each on its own line.", place: place(0) });
+    let fence = "";
     lines.forEach((l, i) => {
-      const place = { file: page, line: i + 1, first_line: Math.max(1, i), lines: lines.slice(Math.max(0, i - 1), i + 2), certainty: "exact" as const };
-      for (const m of l.matchAll(/npm run ([\w:-]+)/g)) if (!scripts.has(m[1]!)) r.add({ severity: "problem", title: `${page} names a command that does not exist: npm run ${m[1]}`, why: "A new developer fails at this step.", fix: "Correct the command or add the script to package.json.", place });
-      for (const m of l.matchAll(/\]\((?!https?:|#|mailto:)([^)\s#]+)/g)) if (!/^\/[^.]*$/.test(m[1]!) && !existsSync(join(root, normalize(join(dirname(page), decodeURI(m[1]!)))))) r.add({ severity: "problem", title: `${page} links to a missing file: ${m[1]}`, why: "The reader reaches nothing.", fix: "Correct or remove the link.", place });
+      if (main && !guide) for (const m of l.matchAll(/npm run ([\w:-]+)/g)) if (!scripts.has(m[1]!)) r.add({ severity: "problem", title: `${page} names a command that does not exist: npm run ${m[1]}`, why: "A new developer fails at this step.", fix: "Correct the command or add the script to package.json.", place: place(i) });
+      // A link inside a code example is an example.
+      const mark = /^\s*(`{3,}|~{3,})/.exec(l)?.[1];
+      if (mark) { if (!fence) fence = mark; else if (mark.startsWith(fence)) fence = ""; return; }
+      if (fence) return;
+      for (const m of l.replace(/`[^`]*`/g, "").matchAll(/\]\((?![a-z][a-z+.-]*:|#|<)([^)\s#?]+)/gi)) {
+        const to = m[1]!;
+        if (/[{}$]/.test(to) || pageExists(root, page, plain(to))) continue;
+        r.add({ severity: main ? "problem" : "warning", title: `${page} links to a missing file: ${to}`, why: "The reader reaches nothing.", fix: "Correct or remove the link.", place: place(i) });
+      }
     });
   }
   return r.done();
@@ -186,6 +237,11 @@ export function structure(files: SourceFile[]): AreaReport {
   const dense = every.map((f) => ({ f, long: f.lines.flatMap((l, i) => (l.length > LONG_LINE ? [i + 1] : [])) })).filter((x) => x.long.length >= 5).sort((a, b) => b.long.length - a.long.length);
   if (dense.length) r.add({ severity: "warning", title: `${dense.length} file${dense.length === 1 ? " has" : "s have"} many lines over ${LONG_LINE} characters`, why: "A reviewer cannot see the whole statement, and a change of one word marks the whole line.", fix: "Break long statements. A formatter such as Prettier does it for the whole project.", place: placeAt(files, dense[0]!.f.file, dense[0]!.long[0]!), more_places: dense.slice(1, 20).map((x) => ({ file: x.f.file, line: x.long[0]! })), evidence: dense.slice(0, 5).map((x) => `${x.f.file}: ${x.long.length} long lines`) });
   for (const p of search(files, /\b(?:it|test|describe)\.(only|skip)\(/, isTest)) r.add({ severity: "problem", title: /\.only\(/.test(p.lines.join("")) ? "Only one test runs, the others are switched off" : "A test is switched off", why: "The test run looks good although part of it did not run.", fix: "Remove .only or .skip, or delete the test with a reason.", place: p });
+  // Both marks in one file: a document about Git may show one of them.
+  for (const f of files.filter((x) => !isTest(x.file))) {
+    const at = f.lines.findIndex((l) => /^<{7} \S/.test(l));
+    if (at >= 0 && f.lines.some((l, i) => i > at && /^>{7} \S/.test(l))) r.add({ severity: "problem", title: `${f.file} contains an unfinished merge`, why: "Git left both versions in the file. The program cannot read it.", fix: "Keep the right version and delete the lines with <<<<<<<, ======= and >>>>>>>.", place: placeAt(files, f.file, at + 1) });
+  }
   const tested = files.filter((f) => isTest(f.file)).map((f) => f.text).join("\n");
   const untested = own.filter((f) => f.lines.length > 40 && /\bexport\s+(default|async|function|class|const)\b/.test(f.text) && !tested.includes(f.file.split("/").at(-1)!.replace(/\.[^.]+$/, "")));
   if (tested && untested.length) r.add({ severity: "warning", title: `${untested.length} source files are named in no test`, why: "A mistake in them is found by users first. They may still be covered through other files.", fix: "Begin with the file that handles money, access or deletion.", place: placeAt(files, untested[0]!.file, 1), more_places: untested.slice(1, 20).map((f) => ({ file: f.file, line: 1 })) });

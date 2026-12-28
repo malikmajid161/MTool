@@ -214,7 +214,6 @@ export function ProjectSetup({
         </legend>
         {!info ? (
           <>
-            <FileScope remote={!!remoteInput}/>
             <form
               className="folder-action"
               id={onRemote ? 'check-target' : undefined}
@@ -250,6 +249,7 @@ export function ProjectSetup({
                 {list ? 'Close browser' : 'Browse'}
               </button>
             </form>
+            {!(onRemote && target.kind === 'website') && <FileScope remote={!!remoteInput}/>}
             {inspecting && <div role="status" className="inspection-flow">
               <DisclosureIcon name="folder"/><strong>Inspecting folder</strong>
               <span aria-hidden="true"/><DisclosureIcon name="setup"/>Checking project setup

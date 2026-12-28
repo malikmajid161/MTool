@@ -136,7 +136,7 @@ const KEYS: [RegExp, string][] = [
 export async function security(root: string, files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
   const tracked = existsSync(join(root, ".git")) ? await execute(["git", "ls-files"], root, 30) : null;
-  for (const file of tracked?.output.split(/\r?\n/).filter((f) => /(^|\/)\.env(\.(local|production|development))?$/.test(f) && !isTest(f) && !/(^|\/)playgrounds?\//.test(f)) ?? []) {
+  for (const file of tracked?.output.split(/\r?\n/).filter((f) => /(^|\/)\.env(\.(local|production|development))?$/.test(f) && !isTest(f)) ?? []) {
     found.push(problem({ area: "security", severity: "problem", title: `${file} is stored in Git`, why: "Everybody who can read the repository can read its secrets.", fix: `Run "git rm --cached ${file}", add it to .gitignore, and replace every secret in it. The old ones stay readable in the history.`, evidence: [`git ls-files lists ${file}`] }));
   }
   for (const [pattern, name] of KEYS) for (const p of search(files, pattern)) {

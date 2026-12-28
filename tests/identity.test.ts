@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { missingPictures } from "../src/health/assets.ts";
-import { database, reliability, structure } from "../src/health/signals.ts";
+import { database, delivery, documents, reliability, structure } from "../src/health/signals.ts";
 import { readSource } from "../src/health/source.ts";
 import { newSiteCheck, runSiteCheck } from "../src/site/check.ts";
 import { pictureKind } from "../src/site/identity.ts";
@@ -67,7 +67,7 @@ test("pictures that code and README name are looked up in the project", async ()
 });
 
 test("wrong alarms seen in real public projects stay away", async () => {
-  const { security } = await import("../src/health/tools.ts"), { delivery, documents } = await import("../src/health/signals.ts");
+  const { security } = await import("../src/health/tools.ts");
   const f = (file: string, text: string) => ({ file, text, lines: text.split("\n") });
   const files = [f("a.php", `$q = "UPDATE users SET password = '$pass_new' WHERE id = 1";\n$token = "userid:2";`)];
   assert.deepEqual((await security(".", files)).problems.filter((p) => /secret/i.test(p.title)), [], "a PHP variable is not a secret (DVWA)");
@@ -81,7 +81,7 @@ test("wrong alarms seen in real public projects stay away", async () => {
   try {
     for (const n of ["README.md", "LICENSE-MIT", "History.md"]) await writeFile(join(root, n), "x");
     await writeFile(join(root, "layout.html"), '<img src="../static/images/logo.svg" th:src="@{/images/logo.svg}">');
-    assert.deepEqual([...(await documents(root, [])).problems, ...(await delivery(root, [], [])).problems].map((p) => p.title), ["No tests run when code is pushed"]);
+    assert.deepEqual([...(await documents(root, [])).problems, ...(await delivery(root, [], [f("a.py", "x = 1")])).problems, ...(await delivery(root, [], [])).problems].map((p) => p.title), ["No tests run when code is pushed"]);
     assert.deepEqual(await missingPictures(root, await readSource(root)), []);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -102,4 +102,20 @@ test("other languages: real mistakes are found, and code that was not read is ne
   assert.equal(caught("a.py", "try:\n    x()\nexcept Exception:\n    pass\n"), 1);
   assert.equal(caught("a.py", "try:\n    x()\nexcept ImportError:\n    pass\n"), 0);
   for (const report of [structure, reliability]) assert.equal(report([f("data.json", "{}")]).result.status, "not_checked");
+});
+
+test("documents anywhere, skills and unfinished merges are read", async () => {
+  const root = await mkdtemp(join(tmpdir(), "mtool-pages-"));
+  try {
+    await mkdir(join(root, "skills/a/references"), { recursive: true }); await mkdir(join(root, "tests/fixtures"), { recursive: true });
+    await writeFile(join(root, "LICENSE"), "MIT"); await writeFile(join(root, "README.md"), "# A\n[ok](skills/a/SKILL.md) [mail](mailto:a@b.c) [bad percent](100%.md)\n```\n[example](nowhere.md)\n```\n`[code](gone.md)`\n");
+    await writeFile(join(root, "100%.md"), "x"); await writeFile(join(root, "tests/fixtures/broken.md"), "[x](gone.md)");
+    await writeFile(join(root, "skills/a/SKILL.md"), "---\nname: a\n---\n[real](references/one.md) [site](/config/server) [short](references/one) [web](/references/one.html)\n[gone](references/two.md)\n"); await writeFile(join(root, "skills/a/references/one.md"), "x");
+    assert.deepEqual((await documents(root, [])).problems.map((p) => [p.severity, p.title, p.place?.line]), [
+      ["problem", "skills/a/SKILL.md has no description", 1],
+      ["warning", "skills/a/SKILL.md links to a missing file: references/two.md", 5],
+    ]);
+    const merge = structure([{ file: "a.css", text: "", lines: ["a{}", "<<<<<<< HEAD", "b{}", "=======", "c{}", ">>>>>>> other"] }]);
+    assert.deepEqual(merge.problems.map((p) => [p.title, p.place?.line]), [["a.css contains an unfinished merge", 2]]);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
