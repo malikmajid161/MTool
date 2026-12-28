@@ -31,7 +31,7 @@ test("verifier drops placeholder secrets and confirms a real one", async () => {
   try {
     await writeFile(join(root, "a.js"), [
       `const password = "change-me-please";`,
-      `const api_key = "example-token-not-a-real-key-0123456789";`,
+      `const api_key = "aK9mQ4rT2vXpL8wN0cBhG3dYfJuEzSi";`,
     ].join("\n") + "\n");
     const r = await verifyFindings(root, [
       problem({ id: "p1", area: "security", title: "A key is in the code", place: { file: "a.js", line: 1, first_line: 1, lines: [], certainty: "exact" } }),
