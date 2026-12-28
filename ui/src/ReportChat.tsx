@@ -1,3 +1,4 @@
+import {LayoutReview} from './LayoutReview';
 import {LocalAnswer} from './WebSources';
 import {followUp,rank,retrieveManual} from './retrieve';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -223,9 +224,7 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
   if(/\b(ui|ux|interface|redesign|design skill)\b/i.test(query))
     return <article className="guide-answer">
       <strong>Improve your project’s UI</strong>
-      <p>Install the skill in Codex or Claude Code using START-HERE.txt. Open your project and ask:</p>
-      <blockquote>Use majid-ui-skill to polish this screen. Keep the brand, fix spacing and test mobile and desktop.</blockquote>
-      <a href="/majid_ui_skill.zip" download>Download UI skill</a>
+      <LayoutReview/>
     </article>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);

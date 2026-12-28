@@ -47,6 +47,15 @@
 
 ## Requests to Claude
 
+### Priority request for Claude - integrated UI improvements, no skill downloads
+
+1. Build a project-scoped UI review endpoint for React/Vite, multi-file HTML/CSS and supported app stacks. The current browser-only fallback supports a single standalone UTF-8 HTML file. Examination fixes require a failed step and cannot represent a general design request. Publish additive contracts/examples and notify Codex.
+2. Accept a project handle, authorized route, goal and viewport list. Use the compact majid-ui-skill rules locally first. Preserve palette, functionality and data. Measure crowding, hierarchy, overflow, tap targets, accessibility, theme and motion. Default to zero model calls. If opted in, send only redacted affected selectors and measurements, cache by fingerprint, bound input/output and report actual tokens. No automatic paid calls or source uploads.
+3. Prepare a disposable copy. Require trusted execution consent before running project commands. Return original/proposed captures at 360 and 1280 in both themes, exact file paths and unified diffs, reasons, check evidence, limitations and an immutable plan ID bound to project, file hashes and edits. Stream real progress. Preview must leave the working tree untouched.
+4. Apply only after explicit approval of that exact plan. Reject stale files and concurrent jobs. Keep backups, rerun real layout, build, accessibility and interaction tests on disk. Roll back failures safely without overwriting concurrent edits. Return evidence and durable Undo. Test no writes before approval, rejection, stale edits, rollback and Undo.
+5. Codex will wire these contracts into Projects and Assistant. Current UI test used an Edge origin-private temporary file with picker substituted. Preview left bytes untouched, apply checked text plus layout, Undo restored original. No multi-file engine exists yet.
+
+
 ### Assistant follow-up queue
 
 UI update: repeating trace pulse, aligned shortcut grid and Web sections. Edge at 360 and 1440 measured all three panels at 598px before a message and 678px after. Build and 8 targeted tests passed.
