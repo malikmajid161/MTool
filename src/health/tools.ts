@@ -134,6 +134,23 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
     p.lines = p.lines.map((l) => l.replace(new RegExp(pattern, "g"), "[secret hidden]"));
     found.push(problem({ area: "security", severity: "problem", title: `A ${name} key is written in the code`, why: "Everybody who sees the code can use this key.", fix: "Replace the key at the service, keep the new one in .env, and read it with process.env.", place: p }));
   }
+  // Generic hard-coded secret: a named credential assigned a literal value in source (beyond the known-vendor
+  // shapes above). Skips placeholders and env reads so it does not cry wolf.
+  const ASSIGN = /\b(?:api[_-]?key|apikey|secret|token|password|passwd|access[_-]?key|private[_-]?key|auth[_-]?token|client[_-]?secret)\b["']?\s*[:=]\s*["'`]([^"'`\n]{8,})["'`]/gi;
+  const PLACEHOLDER = /^(?:process\.env|import\.meta|\$\{|<|xxx+|your[_-]|changeme|example|placeholder|todo|null|undefined|true|false|\.{3})/i;
+  const already = new Set(found.map((p) => `${p.place?.file}:${p.place?.line}`));
+  for (const f of files.filter((x) => /\.([cm]?[jt]sx?|py|rb|go|php|java|ya?ml|env|toml|ini)$/.test(x.file) && !isTest(x.file) && !/\.d\.ts$/.test(x.file))) {
+    const lines = f.text.split("\n");
+    lines.forEach((line, i) => {
+      const m = ASSIGN.exec(line); ASSIGN.lastIndex = 0;
+      if (!m || PLACEHOLDER.test(m[1]!.trim()) || /\b(?:env|config)\s*[.[]/.test(line)) return;
+      const key = `${f.file}:${i + 1}`; if (already.has(key)) return; already.add(key);
+      const place = placeAt(files, f.file, i + 1);
+      // The review itself must never repeat the secret — mask the value in the shown lines.
+      if (place?.lines) place.lines = place.lines.map((l) => l.split(m[1]!).join("[secret hidden]"));
+      found.push(problem({ area: "security", severity: "problem", title: "A secret is written in the code", why: "Everybody who can read the code can read this value, and it stays in the Git history.", fix: "Move it to .env (never committed) and read it with process.env; then rotate the exposed value.", place }));
+    });
+  }
   for (const f of files.filter((x) => /\.[cm]?[jt]s$/.test(x.file) && !isTest(x.file))) {
     const line = fixedDatabase(f.text);
     if (line) found.push(problem({ area: "security", severity: "warning", title: "The database connection is fixed in the code", why: "Tests and other computers would use the same database, and the password is visible in the code.", fix: "Read the connection from process.env.DATABASE_URL.", place: placeAt(files, f.file, line) }));
