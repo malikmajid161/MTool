@@ -34,6 +34,8 @@ test("big and small changes are told apart, and small ones add up", async () => 
     for (let i = 0; i < 50; i++) await writeFile(join(root, "node_modules/x", `${i}.js`), "1");
     for (let i = 0; i < 50; i++) await writeFile(join(root, "src", `photo${i}.png`), "1");
     assert.equal(bigChange(difference(calm, await snapshot(root))), null, "packages and pictures do not count");
+    for (const built of ["dist-electron/win-unpacked", "server-dist/_internal"]) { await mkdir(join(root, "app", built), { recursive: true }); for (let i = 0; i < 20; i++) await writeFile(join(root, "app", built, `${i}.py`), "1"); }
+    assert.equal(bigChange(difference(calm, await snapshot(root))), null, "a packaged copy of the app is not a change of the app");
     await writeFile(join(root, "schema.sql"), "CREATE TABLE t (id INT);");
     assert.equal(bigChange(difference(calm, await snapshot(root))), "schema.sql added", "one key file is enough");
   } finally { await rm(root, { recursive: true, force: true }); }

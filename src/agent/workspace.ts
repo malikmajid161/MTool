@@ -192,8 +192,9 @@ export class Workspace {
         folder: x.state.folder, allow_runs: x.state.allow_runs, signal: x.stop.signal,
         started: async (id) => {
           // Taken before the first file is read, so a change during the examination counts for the next look.
+          this.#update(x, { status: "running", examination_id: id, step: "Listing the files" });
           seen = await snapshot(x.state.folder);
-          this.#update(x, { status: "running", examination_id: id, pending: NONE });
+          this.#update(x, { pending: NONE });
         },
         step: (step) => { x.state.step = step; if (!x.stop.signal.aborted) this.#send({ kind: "step", at: new Date().toISOString(), folder: x.state.folder, step }); },
       });

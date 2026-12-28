@@ -8,6 +8,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
 import type { ChangeSet } from "../../contracts/workspace.ts";
+import { BUILT } from "../health/source.ts";
 import { generatedUnity, unityRoot } from "./unity-scope.ts";
 
 export const SKIP_FOLDERS = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results", ".mtool-trash", "__pycache__", ".venv", "venv", ".idea", ".vs", "target", "bin", "obj"]);
@@ -19,8 +20,10 @@ const MAX_FILES = 40_000;
 export const ADDED_IS_BIG = 5;
 export const TOTAL_IS_BIG = 10;
 
+/** The same folders that an examination leaves out, packaged copies of the program included. */
+const skipped = (name: string) => SKIP_FOLDERS.has(name) || BUILT.test(name);
 export const isWatched = (file: string) => SOURCE.has(extname(file).toLowerCase()) || KEY.test(file);
-export const isIgnored = (file: string) => file.split("/").some((part) => SKIP_FOLDERS.has(part));
+export const isIgnored = (file: string) => file.split("/").some((part) => skipped(part));
 
 export type Snapshot = Map<string, string>;
 
@@ -28,15 +31,16 @@ export async function snapshot(root: string): Promise<Snapshot> {
   const all: Snapshot = new Map(), unity = unityRoot(root);
   const walk = async (folder: string): Promise<void> => {
     const entries = await readdir(folder, { withFileTypes: true }).catch((e: Error) => { if (folder === root) throw e; return []; });
+    const found: string[] = [];
     for (const d of entries) {
       if (all.size >= MAX_FILES) return;
       const full = join(folder, d.name);
-      if (d.isDirectory()) { if (!SKIP_FOLDERS.has(d.name) && !(unity && folder === root && generatedUnity.has(d.name))) await walk(full); continue; }
+      if (d.isDirectory()) { if (!skipped(d.name) && !(unity && folder === root && generatedUnity.has(d.name))) await walk(full); continue; }
       const file = relative(root, full).split(sep).join("/");
-      if (!d.isFile() || !isWatched(file)) continue;
-      const s = await stat(full).catch(() => null); // removed while we looked
-      if (s) all.set(file, `${s.size}:${s.mtimeMs}`);
+      if (d.isFile() && isWatched(file)) found.push(file);
     }
+    // One folder at a time and its files together: asking Windows about files one by one takes many seconds.
+    await Promise.all(found.map(async (file) => { const s = await stat(join(root, file)).catch(() => null); /* removed while we looked */ if (s) all.set(file, `${s.size}:${s.mtimeMs}`); }));
   };
   await walk(root);
   return all;

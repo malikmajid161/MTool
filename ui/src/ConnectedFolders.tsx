@@ -114,7 +114,7 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
       {f.message && <p role="alert">{f.message}</p>}
 
       {active && <div className="connected-now">
-        <span>{f.step ?? (f.status === 'queued' ? 'Another check is running. This one starts next.' : 'Starting')}</span>
+        <span>{f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting')}</span>
         {current && current.steps.length > 0 && <>
           <progress max={current.steps.length} value={finished} aria-label="Checks finished" />
           <small>{finished} of {current.steps.length} checks</small>

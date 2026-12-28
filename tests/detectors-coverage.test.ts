@@ -53,6 +53,17 @@ test("each examination step records how many files it examined (transparency)", 
   assert.ok(staticSteps.some((s) => (s.checked!.files ?? 0) >= 1), "the count reflects the real source files");
 });
 
+test("security does not call form attributes, labels and test values secrets (seen in a real project)", async () => {
+  const text = [
+    `autoComplete: login ? "x current-password" : "section-student current-password"`,
+    `<input autoComplete={a ? "current-password" : "new-password"} />`,
+    `register({ studentId, password: "test-pass-123" });`,
+    `const labels = { password: "Passwort", token: "Enter your token here" };`,
+  ].join("\n");
+  const files = [{ file: "src/a.tsx", text, lines: text.split("\n") }];
+  assert.deepEqual((await security(".", files)).problems.filter((p) => /secret/i.test(p.title)), []);
+});
+
 test("SQL joined with a value is found in Python and JavaScript, safe queries are not", async () => {
   const { joinedSql } = await import("../src/health/signals.ts");
   const bad = [
@@ -76,6 +87,8 @@ test("SQL joined with a value is found in Python and JavaScript, safe queries ar
     `x = f"selected = {y}"`,
   ];
   for (const x of safe) assert.deepEqual(joinedSql("app.py", x), [], x);
+  assert.deepEqual(joinedSql("app.py", `q = "SELECT * FROM t WHERE 1=1"\nif name:\n    q += f" AND name = '{name}'"\n    q += " AND age > " + age\nq += " AND ok = %s"\nq += " ORDER BY id"`), [3, 4]);
+  assert.deepEqual(joinedSql("a.js", "let q = 'SELECT * FROM t WHERE 1=1';\nq += ` AND name = '${name}'`;\nq += ' AND id = $1';\nlabel += `x = ${y}`;"), [2]);
   assert.deepEqual(joinedSql("a.js", `const a = 1;\ndb.query("SELECT * FROM t WHERE id = " + id)`), [2]);
   assert.deepEqual(joinedSql("a.js", `db.query("SELECT * FROM t WHERE id = $1", [id])`), []);
 });

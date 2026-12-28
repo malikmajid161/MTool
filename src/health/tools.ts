@@ -153,6 +153,8 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
     const lines = f.text.split("\n");
     lines.forEach((line, i) => {
       const m = ASSIGN.exec(line); ASSIGN.lastIndex = 0;
+      // Not secrets: sentences and HTML autocomplete values (spaces), plain words such as a label, and values that say they are for a test.
+      if (m && (/\s/.test(m[1]!) || /^(?:current|new)-password$|^one-time-code$/.test(m[1]!) || /^[A-Za-z]{1,16}$/.test(m[1]!) || /(?:^|[^a-z])(?:test|dummy|fake|sample|demo)(?:[^a-z]|$)/i.test(m[1]!))) return;
       if (!m || PLACEHOLDER.test(m[1]!.trim()) || /\b(?:env|config)\s*[.[]/.test(line)) return;
       const key = `${f.file}:${i + 1}`; if (already.has(key)) return; already.add(key);
       const place = placeAt(files, f.file, i + 1);

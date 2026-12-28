@@ -39,7 +39,11 @@ export class Jobs {
 
   /** For work that Mtool starts by itself: waits for the slot instead of failing. Aborting ends the wait. */
   async runWhenFree<E extends AnyEvent, T>(kind: Kind, id: string, signal: AbortSignal, work: (send: (e: E) => void) => Promise<T>): Promise<T> {
-    while (this.#current && !signal.aborted) await new Promise<void>((go) => { const done = () => { signal.removeEventListener("abort", done); go(); }; this.#waiting.push(done); signal.addEventListener("abort", done, { once: true }); });
+    while (this.#current && !signal.aborted) {
+      await new Promise<void>((go) => { const done = () => { signal.removeEventListener("abort", done); go(); }; this.#waiting.push(done); signal.addEventListener("abort", done, { once: true }); });
+      // The owner of the finished work records its result first, so two jobs never look busy together.
+      await new Promise((go) => setImmediate(go));
+    }
     signal.throwIfAborted();
     return this.run(kind, id, work);
   }

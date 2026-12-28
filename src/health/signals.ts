@@ -27,7 +27,11 @@ export function joinedSql(file: string, text: string): number[] {
       if (inside || (WANTS_VALUE.test(body) && /^\s*\+\s*[a-z_]/.test(after))) at.push(line(m.index));
     }
   } else for (const m of text.matchAll(/(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\+\s*[a-z_$]/g)) if (SQL.test(m[2]!) && WANTS_VALUE.test(m[2]!)) at.push(line(m.index));
-  return at;
+  // A query that grows line by line: q = "SELECT ..."; q += " AND name = '" + name + "'"
+  const queries = new Set([...text.matchAll(/([A-Za-z_$][\w$]*)\s*(?::\s*\w+\s*)?=\s*\(?\s*[fFrRbBuU]{0,2}(?:"""|'''|["'`])\s*(?:SELECT|INSERT|UPDATE|DELETE|select|insert|update|delete)\s/g)].map((m) => m[1]!));
+  const grows = /^[ \t]*([A-Za-z_$][\w$]*)[ \t]*(?:\+=|=[ \t]*\1[ \t]*\+)[ \t]*(.+)$/gm;
+  for (const m of text.matchAll(grows)) if (queries.has(m[1]!) && /(?:=|<|>|\bLIKE)\s*["'%]{0,2}\s*(?:\$?\{\s*[a-z_$]|["'`]\s*\+\s*[a-z_$])/i.test(m[2]!)) at.push(line(m.index + m[0].length));
+  return [...new Set(at)].sort((a, b) => a - b);
 }
 type Draft = Pick<Found, "severity" | "title" | "why" | "fix"> & Partial<Found>;
 
