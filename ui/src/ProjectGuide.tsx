@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense} from 'react';
 import {Recent} from './Landing';
 
+const ReportChat=lazy(()=>import('./ReportChat').then(m=>({default:m.ReportChat})));
 const ignoreLatest=()=>{};
 const steps=[
   ['Inspect','Start with a folder or a public repository. A source review reads files without running the app.'],
@@ -22,6 +24,27 @@ export function ProjectGuide(){
     return ()=>observer.disconnect();
   },[]);
   return <div ref={section} className="project-guide" data-seen={seen}>
+    <section className="guide-steps">
+      <span className="journey">From a symptom to a repeatable check</span>
+      <h2>How Mtool works</h2>
+      {steps.map(([title,body],i)=><details key={title} open={i===0}>
+        <summary><span>0{i+1}</span>{title}</summary>
+        <p>{body}</p>
+      </details>)}
+    </section>
+    <section className="report-chat inline-chat" id="assistant" aria-label="Mtool assistant">
+      <div className="assistant-head">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 13V6" stroke="currentColor" strokeWidth="3"/>
+          <circle cx="24" cy="6" r="3" fill="currentColor"/>
+          <rect x="4" y="12" rx="13" width="40" height="30" fill="currentColor"/>
+          <g fill="var(--on-accent)"><rect x="14" y="21" width="5" height="9" rx="2.5"/><rect x="29" y="21" width="5" height="9" rx="2.5"/></g>
+          <path d="M20 34q4 3 8 0" fill="none" stroke="var(--on-accent)" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+        <div><h2>Mtool assistant</h2><small>Local guide &amp; report search</small></div>
+      </div>
+      <Suspense fallback={<p role="status">Opening assistant…</p>}><ReportChat guide/></Suspense>
+    </section>
     <section className="activity-feed">
       <h2>Recent activity</h2>
       <div className="tool-groups" role="group" aria-label="Activity type">
@@ -31,12 +54,6 @@ export function ProjectGuide(){
       {seen && <Recent local={local} key={String(local)} onLatest={ignoreLatest}/>}
       <a href="?activity">Explore activity</a>
     </section>
-    <section className="guide-steps">
-      <h2>How Mtool works</h2>
-      {steps.map(([title,body],i)=><details key={title} open={i===0}>
-        <summary><span>0{i+1}</span>{title}</summary>
-        <p>{body}</p>
-      </details>)}
-    </section>
+
   </div>
 }

@@ -129,13 +129,17 @@ export function ProjectSetup({
       alive.current = false;
     };
   }, []);
+  const [inspecting,setInspecting]=useState(false);
   async function inspect(folder: string) {
     if (onFolder) return browse(folder, true);
-    const result = await post<ProjectInspection>('/api/projects/inspect', {
-      folder,
-    });
-    setInfo(result);
-    setPath(result.folder);
+    setInspecting(true);
+    try {
+      const result = await post<ProjectInspection>('/api/projects/inspect', {folder});
+      setInfo(result);
+      setPath(result.folder);
+    } finally {
+      setInspecting(false);
+    }
   }
   async function read(key: string) {
     const result = await request<Setup>(
@@ -233,6 +237,10 @@ export function ProjectSetup({
                 {list ? 'Close browser' : 'Browse'}
               </button>
             </form>
+            {inspecting && <div role="status" className="inspection-flow">
+              <DisclosureIcon name="folder"/><strong>Inspecting folder</strong>
+              <span aria-hidden="true"/><DisclosureIcon name="setup"/>Checking project setup
+            </div>}
             {remoteInput && <p>This GitHub repository will be downloaded for a source review without running its code.</p>}
             {repositoryReport && <ReviewStream key={repositoryReport} review={stream} id={repositoryReport} inline />}
             {onFolder &&
@@ -514,7 +522,7 @@ export function ProjectSetup({
       <div role="status">
         {switching
           ? 'Switching projects…'
-          : busy
+          : inspecting ? '' : busy
             ? remoteInput ? 'Requesting repository review…' : 'Loading…'
             : setup?.status === 'running'
               ? 'Setting up…'

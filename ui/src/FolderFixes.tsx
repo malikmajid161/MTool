@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Examination } from '../../contracts/examination';
 import { FileHelp, planFor } from './FileHelp';
 import { request } from './api';
@@ -9,8 +9,10 @@ export function FolderFixes({
   open,
   recheck,
   prepare,
+  target,
 }: {
   data: Examination;
+  target?: {report:string;problem:string};
   pending: boolean;
   action: (work: () => Promise<void>) => Promise<void>;
   open: (id: string, message?: string) => void;
@@ -20,6 +22,16 @@ export function FolderFixes({
   const [guide, showGuide] = useState(false);
   const [attempt, setAttempt] = useState('');
   const id = data.examination_id;
+  useEffect(()=>{
+    if(target?.report!==id)return;
+    showGuide(true);
+    const frame=requestAnimationFrame(()=>{
+      const row=document.getElementById('repair-'+target.problem);
+      row?.focus();
+      row?.scrollIntoView?.({block:'center'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[target,id]);
   const ready = data.status === 'finished' ? data.problems.filter(planFor) : [];
   const other = data.problems.filter((item) => !ready.includes(item));
   return (
@@ -73,7 +85,7 @@ export function FolderFixes({
         )}
         <ol>
           {[...ready, ...other].map((item) => (
-            <li key={id + item.id}>
+            <li key={id + item.id} tabIndex={-1} id={'repair-'+item.id}>
               <strong>{item.title}</strong>
               {item.place && (
                 <code>

@@ -63,6 +63,7 @@ export function ExaminationReport({
   receipt?: string;
   open: (id: string, message?: string) => void;
 }) {
+  const [repairTarget,showRepair]=useState<{report:string;problem:string}>();
   const [data, setData] = useState<Examination>();
   const [issue, setIssue] = useState('');
   const [retry, setRetry] = useState(0);
@@ -311,7 +312,7 @@ export function ExaminationReport({
           </div>
           {updates.length > 0 && (
             <div
-              role="log"
+              role="log" data-following={!polling}
               aria-label="Latest steps"
               ref={log}
               tabIndex={0}
@@ -326,7 +327,7 @@ export function ExaminationReport({
                   <time dateTime={row.at}>
                     {new Date(row.at).toLocaleTimeString()}
                   </time>
-                  <span>{row.step}</span>
+                  <span className="stream-event"><DisclosureIcon name="terminal"/>{row.step}</span>
                 </div>
               ))}
             </div>
@@ -336,6 +337,7 @@ export function ExaminationReport({
       {!running && data.problems.length > 0 && (
         <FolderFixes
           key={id}
+          target={repairTarget}
           data={data}
           pending={pending}
           action={action}
@@ -430,7 +432,8 @@ export function ExaminationReport({
       {!running && (
         <div id="findings">
           {data.problems.length ? (
-            <Findings problems={data.problems} />
+            <Findings problems={data.problems} folder={data.folder}
+              review={data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>
           )}
@@ -467,10 +470,13 @@ export function ExaminationReport({
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
       )}
       {data.steps.map((step) => (
-        <div key={step.id} className="step-row">
+        <div key={step.id} className="step-row" data-step={step.status}>
+          {step.status==='done' && <svg className="step-check" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 10l3 3 7-7" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round"/>
+          </svg>}
           <b className={step.status}>{step.status}</b>
           <div>
-            <strong>{step.name}</strong>
+            <strong className="stream-event"><DisclosureIcon name={step.id==='tests'?'terminal':step.id==='browser'?'watch':'list'}/>{step.name}</strong>
             <p>{step.why}</p>
             {'reason' in step && typeof step.reason === 'string' && (
               <b>{step.reason.replaceAll('_', ' ')}</b>

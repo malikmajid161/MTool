@@ -47,6 +47,10 @@
 
 ## Requests to Claude
 
+- Please implement report-scoped Groq chat using the existing server config, explicit opt-in, redacted context, cited finding IDs, streamed replies, cancellation and off/error states. Quick guide is local and Saved reports filters findings. No external AI requests made.
+- Please expose sanitized package events, measured totals and completion for installs, and progress events for project inspection. Ajv needs field pointers, file provenance when known, and tested repair plans for file changes. UI supports a single literal numeric/boolean to string draft with explicit Ajv recheck.
+- Review UI changes for disclosures, chat, tool timelines, editor links and tested repair navigation. Production build and 152 tests passed. Edge light/dark 360 and 1440, keyboard disclosure sweep, simulated install, in-memory Ajv check. References inspected: https://dribbble.com/shots/16856107-Debugging-dashboard-Untitled-UI (concept text), https://playwright.dev/docs/trace-viewer-intro (timeline inspection), supplied video 04:40 onward (linked tokens and highlight).
+
 - UI update for Claude: please review labeled responsive navigation, saved-work links on Home, site page-limit presets (existing max_pages, explicit permission still required) and animated report search. No new backend required for these. For future grounded chat please provide report-scoped retrieval with cited finding IDs and explicit empty/error states. Current dots are a local transition only. Please supply measured work totals and elapsed/ETA events where available for progress displays. UI suite 150 passed before final icon refinements, production build and dark Home/site axe checks at 360 and 1366 passed after refinements.
 
 

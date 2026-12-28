@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import type {ToolEvent} from '../../contracts/toolbox';
+import {DisclosureIcon} from './DisclosureIcon';
+import type {ToolEvent,ToolInfo} from '../../contracts/toolbox';
 
 const phases = new Set([
   'Running the tests','Working in the browser','Starting Storybook',
@@ -23,10 +24,11 @@ export function duration(ms:number) {
   return Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
 }
 
-export function ToolProgress({id,start}:{id:string;start:string}) {
+export function ToolProgress({id,start,install}:{id:string;start:string;install?:ToolInfo['install']}) {
   const [now,tick]=useState(Date.now);
   const [phase,setPhase]=useState('Waiting for a step update');
   const [offline,setOffline]=useState(false);
+  const [events,record]=useState<{at:number;label:string}[]>([]);
   const [last,setLast]=useState<number>();
   useEffect(()=>{
     const timer=setInterval(()=>tick(Date.now()),1000);
@@ -43,7 +45,13 @@ export function ToolProgress({id,start}:{id:string;start:string}) {
       } else if(event?.type==='progress' && typeof event.step==='string') {
         setOffline(false);
         setPhase(describe(event.step));
-        if(Number.isFinite(Date.parse(event.at))) setLast(Date.parse(event.at));
+        const at=Date.parse(event.at);
+        if(Number.isFinite(at)){
+          setLast(at);
+          const label=describe(event.step);
+          record(rows=>rows.some(row=>row.at===at && row.label===label)
+            ? rows : [{at,label},...rows].slice(0,8));
+        }
       }
     };
     return ()=>{clearInterval(timer);source.close()};
@@ -61,5 +69,16 @@ export function ToolProgress({id,start}:{id:string;start:string}) {
     {numbered ? <meter aria-label="Current step" min={1} max={count} value={index} aria-valuenow={index}/> :
       <div className="stream-track" aria-hidden="true"><i/></div>}
     <small>{last!==undefined?'Last update '+duration(now-last)+' ago':'Waiting for the first update'}</small>
+    {phase==='Installing the tool' && install && <div className="package-flow">
+      <strong><DisclosureIcon name="branch"/>{install.from}</strong>
+      <div>{install.packages.map(pkg=><code key={pkg}>{pkg}</code>)}</div>
+    </div>}
+    <div className="event-list" role="log" aria-label="Latest tool events" aria-live="off">
+      {events.map(row=><div key={row.at+row.label}>
+        <DisclosureIcon name={row.label==='Installing the tool'?'setup':'terminal'}/>
+        <span>{row.label}</span>
+        <time dateTime={new Date(row.at).toISOString()}>{new Date(row.at).toLocaleTimeString()}</time>
+      </div>)}
+    </div>
   </section>;
 }

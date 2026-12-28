@@ -2,17 +2,33 @@ import { useEffect } from 'react';
 import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
+import {planFor} from './FileHelp';
+
+function editorLink(folder:string|undefined,file:string,line:number){
+  if(!folder || !Number.isSafeInteger(line) || line<1)return;
+  const base=folder.replaceAll('\\','/').replace(/\/$/,'');
+  const path=file.replaceAll('\\','/');
+  if(!/^(?:[A-Za-z]:\/|\/(?!\/))/.test(base) || !path || path.startsWith('/') ||
+    path.includes(':') || /[\x00-\x1f]/.test(base+path) ||
+    path.split('/').some(part=>!part || part==='.' || part==='..'))return;
+  const full=(base+'/'+path).split('/').map((part,i)=>i===0 ? part : encodeURIComponent(part)).join('/');
+  return 'vscode://file/'+full.replace(/^\//,'')+':'+line;
+}
+
+type Actions={folder?:string;review?:(id:string)=>void};
 function Finding({
+  folder,review,
   item,
   first,
   all,
-}: {
+}: Actions & {
   item: HealthProblem;
   first: boolean;
   all: HealthProblem[];
 }) {
   const p = item as Partial<ExaminedProblem>;
   const place = item.place;
+  const link=place && editorLink(folder,place.file,place.line);
   const content = (
     <>
       <div className="proof-strip">
@@ -35,14 +51,17 @@ function Finding({
         )}
       </div>
       {p.introduced && <LastChange change={p.introduced} />}
-      {place && (
+      {place ? (
         <div className="reference">
           <code>
             {place.file}:{place.line}
           </code>{' '}
           · {place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
+          {link && <a className="editor-jump" href={link}>Open in VS Code ↗</a>}
         </div>
-      )}
+      ) : <p className="no-location">No source file or line was recorded for this finding.</p>}
+      {review && planFor(item as ExaminedProblem) &&
+        <button className="primary repair-jump" onClick={()=>review(item.id)}>Review tested fix</button>}
       <div className="reason-pair">
         <div>
           <h4>Why it matters</h4>
@@ -105,7 +124,7 @@ function Finding({
     </article>
   );
 }
-export function Findings({ problems }: { problems: HealthProblem[] }) {
+export function Findings({ problems,...actions }: Actions & { problems: HealthProblem[] }) {
   useEffect(()=>{
     if (!location.hash.startsWith('#finding-')) return;
     const item = problems.find(p=>'#finding-'+encodeURIComponent(p.id)===location.hash);
@@ -120,12 +139,12 @@ export function Findings({ problems }: { problems: HealthProblem[] }) {
       {problems.length > 0 && (
         <>
           <h2>Start here</h2>
-          <Finding item={problems[0]} first all={problems} />
+          <Finding {...actions} item={problems[0]} first all={problems} />
         </>
       )}
       {problems.length > 1 && <h2>Other findings</h2>}
       {problems.slice(1).map((item) => (
-        <Finding key={item.id} item={item} first={false} all={problems} />
+        <Finding {...actions} key={item.id} item={item} first={false} all={problems} />
       ))}
     </div>
   );

@@ -1,3 +1,4 @@
+import { JsonRepair } from './JsonRepair';
 import { DisclosureIcon } from './DisclosureIcon';
 import { ToolProgress, duration } from './ToolProgress';
 import { useState, useEffect, useRef } from 'react';
@@ -173,7 +174,7 @@ function ToolForm({
   );
 }
 
-function Result({ run }: { run: ToolRun }) {
+function Result({ run,check,busy,install }: { run: ToolRun;install?:ToolInfo['install'];check?:(inputs:Record<string,string>)=>void;busy?:boolean }) {
   return (
     <article className="tool-result">
       {run.status === 'running' ? <header className="active-run">
@@ -188,7 +189,7 @@ function Result({ run }: { run: ToolRun }) {
         <b>{run.outcome || run.status}</b>
       </div>
       <h2>{run.summary}</h2></>}
-      {run.status === 'running' ? <ToolProgress key={run.run_id} id={run.run_id} start={run.started_at} /> :
+      {run.status === 'running' ? <ToolProgress key={run.run_id} id={run.run_id} start={run.started_at} install={install} /> :
         Number.isFinite(run.duration_ms) && <small>Duration {duration(run.duration_ms)}</small>}
       {run.error && <p role="alert">{run.error}</p>}
       {run.metrics.map((metric, i) => (
@@ -197,6 +198,8 @@ function Result({ run }: { run: ToolRun }) {
           {metric.limit !== null && ' · limit ' + metric.limit}
         </p>
       ))}
+      {check && run.tool_id==='ajv' && run.outcome==='failed' &&
+        <JsonRepair key={run.run_id} inputs={run.inputs} check={check} busy={!!busy}/>}
       <Findings problems={run.problems} />
       {run.tables.map((table, i) => (
         <div key={i} className="tool-table">
@@ -473,7 +476,7 @@ export function Toolbox() {
                 <ToolForm tool={tool} key={tool.id} busy={busy} start={start} />
               )}
               {run ? (
-                <Result run={run} />
+                <Result run={run} install={tools.find(t=>t.id===run.tool_id)?.install} busy={busy} check={inputs=>start('/api/toolbox/ajv/runs',{inputs})}/>
               ) : id ? (
                 <p role="status">Loading run…</p>
               ) : null}

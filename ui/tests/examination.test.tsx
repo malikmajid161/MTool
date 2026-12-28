@@ -74,6 +74,8 @@ it('shows the project agent first and separates browsing from read-only analysis
       .map(([, o]) => JSON.parse(String(o?.body))),
   ).toEqual([{ folder: report.folder, allow_runs: false, fresh: false }]);
   fireEvent.click(screen.getAllByText('Analysis steps').find(el => el.tagName === 'SUMMARY')!);
+  expect(document.querySelector('#steps [data-step=blocked]')).toBeTruthy();
+  expect(document.querySelector('#steps .step-check')).toBeNull();
   expect(screen.getByText('Missing server')).toBeVisible();
   expect(screen.getByText('No database')).toBeVisible();
   expect(screen.getByText('Returned')).toBeVisible();
@@ -248,7 +250,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
     );
   const open = vi.fn();
   render(<ExaminationReport id="scan1" open={open} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Review tested fix' }));
   expect(screen.getByText('+ # one')).toBeVisible();
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
     '# Changelog\n\n## Unreleased\n',

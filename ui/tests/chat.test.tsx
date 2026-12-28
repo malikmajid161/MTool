@@ -14,8 +14,21 @@ it('keeps report search local and cites only matching findings', async()=>{
   expect(screen.getByRole('status').querySelectorAll('i')).toHaveLength(3);
   expect(screen.queryByText(/Missing route/)).toBeNull();
   expect(await screen.findByRole('link',{name:/Missing route/},{timeout:2500})).toHaveAttribute('href','?review=r1#finding-p1');
+  expect(screen.getByText('What happened')).toBeVisible();
+  expect(screen.getByText('Next step')).toBeVisible();
   fireEvent.change(field,{target:{value:'unknown'}});
   fireEvent.click(screen.getByRole('button',{name:'Search'}));
   expect(await screen.findByText(/No matching findings/,{},{timeout:2500})).toBeVisible();
   expect(get.mock.calls.every(([,opts])=>!opts?.method || opts.method==='GET')).toBe(true);
+});
+
+it('answers a workflow question without sending the prompt or starting a check',async()=>{
+  const get=vi.spyOn(globalThis,'fetch');
+  render(<ReportChat guide/>);
+  fireEvent.click(screen.getByRole('button',{name:'Check a website'}));
+  expect(screen.getByRole('status').querySelectorAll('i')).toHaveLength(3);
+  expect(await screen.findByRole('link',{name:/Open website check/},{timeout:2500})).toHaveAttribute('href','?site');
+  expect(document.querySelector('.answer-words')?.children.length).toBeGreaterThan(3);
+  expect(screen.getByRole('list',{name:'Suggested workflow'}).children).toHaveLength(3);
+  expect(get).not.toHaveBeenCalled();
 });

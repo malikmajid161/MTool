@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { HealthProblem } from '../../contracts/health';
+import {DisclosureIcon} from './DisclosureIcon';
 import { request } from './api';
 
 type Source = { key:string; label:string; date:string; url:string; id:string; field:string };
@@ -24,7 +25,28 @@ async function sources(signal:AbortSignal) {
   return {items:groups.flatMap(g=>g.status==='fulfilled'?g.value:[]),partial:groups.some(g=>g.status==='rejected')};
 }
 
-export function ReportChat() {
+const topics = [
+  [/\b(website|site|url|links?|pages?|accessibility)\b/i, 'Enter the website address and confirm you have permission. Set a page limit, then start the check. Open the report to compare desktop and mobile captures.', 'Open website check','?site'],
+  [/\b(recipes?|repeat|regression)\b/i, 'Open Recipes to rerun saved cases. Choose a configured project first if there are no recipes.', 'Browse recipes','?recipes'],
+  [/\b(trace|failure|bug|api|database|failed|error)\b/i,'Choose a configured project. Compare a passing case with a failing one and look for the first difference across browser, API and database evidence.', 'Start a local trace','?trace'],
+  [/\b(report|reports|results?|history|activity)\b/i,'Open Activity to review past checks. Use the Saved reports tab in this chat to look up a file or issue in a completed project report.', 'Browse activity','?activity'],
+  [/\b(tool|tools|toolbox|pytest|playwright)\b/i,'Choose a category in Toolbox. Check the tool requirements and inputs before you start a run.', 'Open toolbox','?tools'],
+  [/\b(project|folder|code|github|repo|repository|files?)\b/i,'Open Projects and choose Analyze for a local folder or GitHub for a public repository. A source review reads files without running your app.', 'Open projects','?projects'],
+] as const;
+
+export function ReportChat({guide=false}:{guide?:boolean}) {
+  const [help,setHelp]=useState(guide);
+  return <>
+    <div className="chat-mode" role="group" aria-label="Chat mode">
+      <button aria-pressed={help} onClick={()=>setHelp(true)}>Quick guide</button>
+      <button aria-pressed={!help} onClick={()=>setHelp(false)}>Saved reports</button>
+    </div>
+    {help ? <Conversation key="guide"/> : <Reports/>}
+  </>;
+}
+
+function Reports() {
+  const scope=useId();
   const [list,setList]=useState<Source[]>();
   const [source,select]=useState<Source>();
   const [partial,setPartial]=useState(false);
@@ -44,8 +66,8 @@ export function ReportChat() {
   return <>
     {partial && <p role="alert">Some reports could not be loaded. <button onClick={()=>retry(n=>n+1)}>Retry</button></p>}
     {source ? <>
-      <label htmlFor="report-scope">Search in report</label>
-      <select id="report-scope" aria-label="Search in report" value={source.key} onChange={e=>select(list.find(s=>s.key===e.target.value))}>
+      <label htmlFor={scope}>Search in report</label>
+      <select id={scope} aria-label="Search in report" value={source.key} onChange={e=>select(list.find(s=>s.key===e.target.value))}>
         {list.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
       </select>
       {source.date && <small className="source-date">{source.date}</small>}
@@ -54,7 +76,7 @@ export function ReportChat() {
   </>;
 }
 
-function Conversation({source}:{source:Source}) {
+function Conversation({source}:{source?:Source}) {
   const [problems,setProblems]=useState<HealthProblem[]>();
   const [failed,fail]=useState(false);
   const [revision,retry]=useState(0);
@@ -66,6 +88,7 @@ function Conversation({source}:{source:Source}) {
   const log=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const c=new AbortController();
+    if(!source)return;
     fail(false);
     request<Record<string,unknown>>(source.url,{signal:c.signal}).then(report=>{
       if(c.signal.aborted)return;
@@ -91,12 +114,12 @@ function Conversation({source}:{source:Source}) {
       behavior: reduced?'auto':'smooth'});
   },[turns,pending]);
   if(failed)return <p role="alert">Cannot read this report. <button onClick={()=>retry(n=>n+1)}>Retry</button></p>;
-  if(!problems)return <p role="status" className="reading-report">Reading findings <i/><i/><i/></p>;
-  if(!problems.length)return <p>This report has no recorded findings. <a href={'?'+source.key}>Check coverage</a></p>;
+  if(source && !problems)return <p role="status" className="reading-report">Reading findings <i/><i/><i/></p>;
+  if(source && !problems?.length)return <p>This report has no recorded findings. <a href={'?'+source.key}>Check coverage</a></p>;
   function search(query:string) {
     const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if(!words.length || !problems || pending)return;
-    const hits=problems.filter(p=>{
+    if(!words.length || pending)return;
+    const hits=(problems ?? []).filter(p=>{
       const content=[p.title,p.area,p.why,p.fix,p.place?.file].join(' ').toLowerCase();
       return words.every(word=>content.includes(word));
     }).slice(0,3);
@@ -107,30 +130,78 @@ function Conversation({source}:{source:Source}) {
     edit('');
   }
   return <>
-    <div className="conversation" ref={log} role="log" aria-label="Report search history" tabIndex={0}>
-      <p>Search this report by keyword, file or area. Results come directly from saved findings.</p>
+    <div className="conversation" ref={log} role="log" aria-label={source?'Report search history':'Guide conversation'} tabIndex={0}>
+      {!turns.length && <p>{source?'Search this report by keyword, file or area. Results come directly from saved findings.':'What do you want to check? I can guide you through a website check, a code review or a local trace.'}</p>}
       {turns.map((turn,i)=><div key={turn.id} className="chat-turn">
-        <p className="question">{turn.text}</p>
+        <div className="user-message">
+          <p className="question">{turn.text}</p>
+          <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round">
+            <circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/>
+          </svg>
+        </div>
+        <div className="assistant-message">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20V4l4 2v14zm6 0V7l4 2v11zm6 0V9l4-2v13zm6 0V6l3-2v16z"/></svg>
         {pending && i===turns.length-1 ?
-          <div className="reply-dots" role="status" aria-label="Preparing report matches">
+          <div className="reply-dots" role="status" aria-label={source?'Preparing report matches':'Preparing a guide reply'}>
             <i/><i/><i/>
           </div> : <div className="chat-reply">
-        {!turn.hits.length && <p>No matching findings. Try a shorter keyword.</p>}
-        {turn.hits.map(p=><article key={p.id}>
+        {!source ? <GuideReply text={turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a shorter keyword."/>}
+        {source && turn.hits.map(p=><article key={p.id} className="finding-answer">
+          <strong>What happened</strong>
           <a href={'?'+source.key+'#finding-'+encodeURIComponent(p.id)}>{p.title} ↗</a>
-          <p>{p.why}</p><p>{p.fix}</p>
+          <strong>Why it matters</strong>
+          <Answer text={p.why}/>
+          <strong>Next step</strong>
+          <Answer text={p.fix} delay={700}/>
           {p.place && <code>{p.place.file}:{p.place.line}</code>}
         </article>)}
         </div>}
+        </div>
       </div>)}
     </div>
-    <div className="suggestions">{[...new Set(problems.map(p=>p.area))].slice(0,3).map(area=>
+    <div className="suggestions">{(source ? [...new Set(problems?.map(p=>p.area))].slice(0,3) : ['Check a website','Review code','Trace a bug']).map(area=>
       <button key={area} disabled={pending} onClick={()=>search(area)}>{area}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();search(text)}}>
-      <input ref={field} aria-label="Search findings" type="search" maxLength={180} placeholder="Search findings…" value={text} onChange={e=>edit(e.target.value)}/>
-      <button className="primary" disabled={pending || !text.trim()} aria-label="Search">
+      <input ref={field} aria-label={source?'Search findings':'Ask the guide'} type={source?'search':'text'} maxLength={180} placeholder={source?'Search findings…':'Type a question…'} value={text} onChange={e=>edit(e.target.value)}/>
+      <button className="primary" disabled={pending || !text.trim()} aria-label={source?'Search':'Send message'}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 20V4m-7 7 7-7 7 7"/></svg>
       </button>
     </form>
   </>;
+}
+
+const paths = {
+  '?site': ['URL','Check','Report'],
+  '?trace': ['Project','Trace','Evidence'],
+  '?recipes': ['Project','Recipe','Rerun'],
+  '?projects': ['Source','Analyze','Findings'],
+  '?activity': ['Activity','Report','Findings'],
+  '?tools': ['Tool','Inputs','Run'],
+};
+
+function GuideReply({text}:{text:string}){
+  const match=topics.find(([pattern])=>pattern.test(text));
+  if(!match)return <Answer text="I can help with Mtool workflows. Try asking about websites, projects, tools, reports, recipes or tracing a bug."/>;
+  return <article className="guide-answer">
+    <ol className="answer-path" aria-label="Suggested workflow">
+      {paths[match[3]].map(title=><li key={title}>
+        <DisclosureIcon name={title==='URL'?'branch':title==='Run'||title==='Rerun'?'terminal':
+          title==='Inputs'||title==='Tool'?'setup':title==='Activity'||title==='Trace'||title==='Check'||title==='Analyze'?'watch':
+          title==='Project'||title==='Source'?'folder':'list'}/>{title}
+      </li>)}
+    </ol>
+    <Answer text={match[1]}/><a href={match[3]}>{match[2]} ↗</a></article>;
+}
+
+// Reserve the final bubble height. Expose one complete answer to assistive technology.
+function Answer({text,delay=0}:{text:string;delay?:number}){
+  const words=text.split(/(?<=\s)/);
+  const size=Math.ceil(words.length/36);
+  const chunks=[];
+  for(let i=0;i<words.length;i+=size)chunks.push(words.slice(i,i+size).join(''));
+  return <p>
+    <span className="answer-accessible">{text}</span>
+    <span aria-hidden="true" className="answer-words">{chunks.map((word,i)=>
+      <span key={i} style={{animationDelay:(delay+i*42)+'ms'}}>{word}</span>)}</span>
+  </p>;
 }

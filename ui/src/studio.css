@@ -736,7 +736,7 @@
 .capture-note {font-size:13px;color:var(--muted)}
 .workbench dialog.report-chat {padding:20px;border-radius:22px;width:min(440px,94vw);box-shadow:0 22px 80px #15244335}
 .report-chat .chat-title {margin-bottom:12px;}
-.workbench .chat-title button,.workbench .report-chat form button {display:grid; place-items:center; flex:0 0 40px; width:40px;height:40px;padding:0;border-radius:50%;}
+.workbench .chat-title button,.workbench .report-chat form button.primary {display:grid; place-items:center; flex:0 0 40px; width:40px;height:40px;padding:0;border-radius:50%;}
 .workbench .chat-title button {border:1px solid var(--line);background:var(--bg)}
 .report-chat label {font-size:12px;color:var(--muted);}
 .workbench .report-chat select {margin:5px 0 16px; font-size:13px; text-overflow:ellipsis;}
@@ -784,8 +784,8 @@
   background:var(--bg);color:var(--ink);border-radius:16px 16px 16px 5px;padding:12px 15px;max-width:90%;margin:0 0 8px;
 }
 .workbench .conversation .question { background:var(--wash);color:var(--ink); margin:12px 0 12px auto; padding:10px 15px; }
-.reply-dots {display:flex;gap:5px;align-items:center;justify-content:center;width:62px;height:36px;border-radius:18px 18px 18px 6px;background:var(--bg);}
-.reply-dots i {width:7px;height:7px;border-radius:50%;background:var(--accent);}
+.reply-dots {display:flex;gap:5px;align-items:center;justify-content:center;width:70px;height:36px;border-radius:13px 13px 13px 5px;background:var(--bg);}
+.reply-dots i {width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:inset 0 -1px 2px #10204430;}
 .report-chat form {margin-block:12px 18px;background:var(--bg);border-color:var(--line)}
 .workbench .report-chat form input {background:transparent}
 @media(prefers-reduced-motion:no-preference){
@@ -798,7 +798,7 @@
   .workbench .conversation .chat-reply article {animation:none}
   @keyframes message-arrive {from {opacity:0;transform:translate(14px,8px) scale(.97)}}
   @keyframes show-dots {0%,100%{opacity:0;transform:scale(.86)}18%,84%{opacity:1;transform:scale(1)}}
-  @keyframes dot-wave {0%,70%,100%{transform:translateY(1px);opacity:.38}35%{transform:translateY(-4px);opacity:1}}
+  @keyframes dot-wave {0%,70%,100%{transform:translateY(1px);opacity:.72}35%{transform:translateY(-4px);opacity:1}}
   @keyframes reply-arrive {from {opacity:0;transform:translateY(7px) scale(.96)}}
 }
 .limit-row,.limit-row [role=group],.site .limit-row label {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -917,4 +917,207 @@
 @media screen and (prefers-reduced-motion:no-preference) {
   .workbench main details > summary::after,.disclosure-icon {transition:transform .22s var(--settle)}
   .workbench main details[open] > summary .disclosure-icon {transform:scale(1.08)}
+}
+
+.welcome .guide-jump {display:inline-flex;gap:9px;color:var(--accent);margin-top:22px;font-weight:600;text-decoration:none}
+.welcome .guide-jump:hover {text-decoration:underline}
+.welcome .project-guide {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,4vw,64px);
+  align-items:center; margin-block:clamp(40px,6vw,84px);
+}
+.welcome .project-guide .guide-steps {background:none;border:0;box-shadow:none;padding:0}
+.welcome .project-guide .guide-steps h2 {font-size:clamp(26px,3vw,42px);margin:12px 0 24px}
+.welcome .guide-steps details {padding-block:6px}
+.welcome .guide-steps details[open] summary span {color:var(--on-accent);background:var(--accent)}
+.welcome .guide-steps details p {padding:0 12px 14px 54px;line-height:1.65;color:var(--muted);margin:0}
+.welcome .project-guide .activity-feed {grid-column:1/-1;padding:clamp(16px,2.5vw,34px)}
+.welcome .project-guide .inline-chat {
+  background:var(--surface);padding:0;border:1px solid var(--line);border-radius:22px;
+  box-shadow:0 15px 46px color-mix(in srgb,var(--accent) 10%,transparent);
+  width:min(100%,540px);justify-self:center;scroll-margin-top:30px;overflow-wrap:anywhere;
+}
+.assistant-head {display:flex;gap:12px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.assistant-head svg {color:var(--accent);width:42px;flex:none}
+.welcome .assistant-head h2 {margin:0}
+.assistant-head small {color:var(--muted)}
+.chat-mode {display:flex;margin:14px 18px 10px;padding:4px;border-radius:14px;background:var(--bg)}
+.workbench .chat-mode button {flex:1;border:1px solid transparent;background:transparent;color:var(--muted);padding:6px;font-size:14px}
+.workbench .chat-mode button[aria-pressed=true] {border-color:var(--line);color:var(--accent);background:var(--surface);box-shadow:var(--lift)}
+.workbench .inline-chat .conversation {height:clamp(230px,32dvh,315px);max-height:none}
+.workbench .report-chat .suggestions {gap:6px}
+.workbench .report-chat .suggestions button {padding:6px 11px;border-radius:18px;font-size:13px;min-height:38px}
+.workbench .inline-chat form {margin-bottom:18px}
+.workbench .inline-chat .conversation article a {display:inline-block;margin-top:6px;font-weight:600}
+@media(max-width:850px){
+  .welcome .project-guide {grid-template-columns:minmax(0,1fr)}
+  .welcome .guide-steps details p {padding-left:10px}
+  .workbench .report-chat .suggestions button {min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .welcome .project-guide[data-seen=true] > .inline-chat {animation:card-land .74s .14s var(--settle) backwards;--tilt:2deg}
+  .assistant-head:has(+ .chat-mode) svg g {transform-origin:center;animation:guide-blink 4.8s 2}
+  .inline-chat:has(.reply-dots) .assistant-head svg {animation:guide-think .55s ease-in-out alternate infinite}
+  @keyframes guide-blink {0%,46%,51%,100%{transform:scaleY(1)}49%{transform:scaleY(.1)}}
+  @keyframes guide-think {to{transform:rotate(-9deg) translateY(-3px)}}
+  .guide-jump span {animation:guide-cue .8s ease-in-out alternate 4}
+  @keyframes guide-cue {to{transform:translateY(5px)}}
+}
+
+.workbench .findings .reference {display:flex;gap:10px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.findings .reference code {white-space:normal;overflow-wrap:anywhere}
+.editor-jump {margin-inline-start:auto}
+.no-location {color:var(--muted);font-size:13px}
+.workbench .repair-jump {margin:8px 0 14px}
+.workbench .fix-guide li[id]:focus {outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+.json-repair {padding:18px;background:var(--wash);border-radius:14px;margin-block:18px;overflow-wrap:anywhere}
+.json-repair button {margin:4px 8px 0 0}
+.json-repair h3 {margin:0}
+@media(prefers-reduced-motion:no-preference){
+  .json-repair pre {animation:reply-arrive .3s var(--settle)}
+}
+
+.report-chat .chat-title h2::before,.assistant-head::before {
+  content:'';display:block;width:9px;height:9px;flex:none;border-radius:50%;
+  background:#fa6861;box-shadow:14px 0 #f1bd48,28px 0 #36bf78;margin:0 34px 0 0;
+}
+.workbench .report-chat .conversation {background:var(--bg);border-radius:0;padding:18px 14px}
+.workbench .inline-chat .conversation {height:clamp(300px,39dvh,380px);max-height:none}
+.report-chat .user-message,.report-chat .assistant-message {display:flex;gap:9px;align-items:flex-start;margin-block:0 18px}
+.report-chat .user-message {align-items:flex-end;justify-content:flex-end}
+.report-chat :is(.user-message,.assistant-message)>svg {
+  width:32px;height:32px;flex:none;padding:7px;background:var(--surface);
+  border-radius:50%;color:var(--accent);border:1px solid var(--line);
+}
+.workbench .report-chat .conversation .question {
+  margin:0;background:var(--accent);color:var(--on-accent);max-width:78%;border-radius:16px 16px 4px 16px;
+}
+.report-chat .chat-reply {min-width:0;max-width:88%;overflow-wrap:anywhere}
+.workbench .report-chat .conversation :is(.chat-reply > article,.chat-reply > p,.reply-dots,p:first-child:only-child) {
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift);
+}
+.workbench .report-chat .conversation :is(.chat-reply > article,.chat-reply > p) {
+  max-width:100%;border-radius:5px 16px 16px 16px;padding:13px 15px;line-height:1.55;
+}
+.workbench .report-chat .conversation .chat-reply article code {white-space:normal;overflow-wrap:anywhere}
+.answer-accessible {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.workbench .report-chat form {background:var(--surface);border-color:var(--line);box-shadow:var(--lift)}
+@media(prefers-reduced-motion:no-preference){
+  .answer-words > span {animation:word-in .13s ease-out backwards}
+  @keyframes word-in {from {opacity:0}to{opacity:1}}
+  .chat-reply article > a:last-child:not(:focus) {animation:word-in .2s 1.25s backwards}
+}
+@media(max-width:540px){
+  .workbench .report-chat .conversation {padding:13px 10px}
+  .report-chat :is(.user-message,.assistant-message)>svg {width:26px;height:26px;padding:5px}
+  .workbench .report-chat .conversation .chat-reply > article {padding:10px 12px}
+  .assistant-head {padding:14px 12px;gap:7px}
+  .assistant-head svg {width:30px}
+}
+
+.package-flow,.package-flow strong,.package-flow > div,.inspection-flow,.event-list > div,.stream-event {
+  display:flex;align-items:center;gap:9px;min-width:0;
+}
+.package-flow,.inspection-flow {margin-top:16px;flex-wrap:wrap;color:var(--ink)}
+.package-flow strong,.inspection-flow strong {color:var(--accent)}
+.package-flow > div {flex:1 1 180px;flex-wrap:wrap}
+.package-flow > div::before,.inspection-flow > span {content:"";width:32px;border-top:2px dashed var(--control)}
+.package-flow code,.inspection-flow {
+  border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;
+  overflow-wrap:anywhere;box-shadow:var(--lift);
+}
+.package-flow code {color:var(--accent);max-width:100%;white-space:normal}
+:is(.package-flow,.inspection-flow,.stream-event,.event-list) .disclosure-icon {flex:none;width:19px;height:19px;color:var(--accent)}
+.event-list > div {margin-top:12px;border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap}
+.event-list time {margin-inline-start:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.event-list {max-height:210px;overflow:auto}
+.workbench dialog.report-chat[open] {border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:0 22px 70px #07122d38}
+.workbench dialog.report-chat .conversation {min-height:220px}
+@media(prefers-reduced-motion:no-preference){
+  .workbench dialog.report-chat[open] {animation:chat-open .42s var(--settle)}
+  @keyframes chat-open {from{opacity:0;transform:translateY(20px) scale(.96)}70%{transform:translateY(-3px) scale(1.005)}}
+  .workbench dialog.report-chat[open]::backdrop {animation:word-in .24s ease-out}
+  dialog.report-chat[open] .conversation > p:first-child {animation:reply-arrive .4s .14s var(--settle) backwards}
+  dialog.report-chat[open] .suggestions button {animation:reply-arrive .3s .27s var(--settle) backwards}
+  dialog.report-chat[open] .suggestions button:nth-child(2) {animation-delay:.34s}
+  dialog.report-chat[open] .suggestions button:nth-child(3) {animation-delay:.41s}
+  .package-flow code,.event-list > div,.inspection-flow {animation:reply-arrive .32s var(--settle) backwards}
+  .run-progress[data-offline=false] .package-flow > div::before,.inspection-flow > span {
+    animation:signal-travel 1.3s ease-in-out infinite alternate;
+  }
+  @keyframes signal-travel {from{transform:scaleX(.45);opacity:.5}to{transform:scaleX(1);border-color:var(--accent)}}
+  .answer-words > span {animation:token-arrive .28s ease-out backwards}
+  @keyframes token-arrive {from{opacity:0;color:var(--accent)}40%{opacity:1;background:var(--wash);color:var(--accent)}to{background:transparent}}
+}
+
+.workbench .report-chat form input::placeholder {color:var(--muted);opacity:1}
+
+.workbench .chat-reply .answer-path {
+  display:flex;align-items:start;justify-content:space-between;gap:4px;
+  padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid var(--line);list-style:none;
+}
+.answer-path li {position:relative;flex:1;display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:600}
+.answer-path li:not(:last-child)::after {
+  content:'';position:absolute;inset:16px auto auto calc(50% + 20px);width:calc(100% - 36px);
+  border-top:1px dashed var(--control);
+}
+.answer-path svg {width:32px;height:32px;padding:7px;border-radius:10px;color:var(--accent);background:var(--wash)}
+.answer-path li:nth-child(2) svg {background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 4px var(--wash)}
+.workbench .chat-reply .finding-answer > strong,.workbench .findings .reason-pair h4 {
+  display:table;border-radius:14px;padding:3px 10px;font-size:13px;line-height:1.5;
+  color:var(--accent);background:var(--wash);margin:0 0 7px;
+}
+.workbench .chat-reply .finding-answer > strong:not(:first-child) {margin-top:14px}
+.workbench .findings .reason-pair > div {border:1px solid var(--line);border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.workbench .findings .reason-pair {grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+@media(prefers-reduced-motion:no-preference){
+  .answer-path li {animation:reply-arrive .34s var(--settle) backwards}
+  .answer-path li:nth-child(2){animation-delay:.13s}
+  .answer-path li:nth-child(3){animation-delay:.26s}
+  .answer-path li::after {animation:signal-travel .46s ease-out;transform-origin:left}
+}
+
+/* Events are observations. Only examination steps have completion status. */
+.workbench :is(.stream-history,.live-steps) [role=log],
+.workbench .event-list:not(:empty) {padding:7px 8px 7px 24px;overflow-wrap:anywhere}
+.workbench :is(.stream-history,.live-steps) [role=log] > div,
+.workbench .event-list > div,.workbench #steps [data-step] {
+  position:relative;background:var(--surface);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--lift);padding:12px;margin:8px 0;
+}
+.workbench #steps [data-step] {margin:14px 8px 14px 26px;padding:16px;overflow-wrap:anywhere}
+.workbench :is(.stream-history,.live-steps,.run-progress) [role=log] > div::before,
+.workbench #steps [data-step]::before {
+  content:'';position:absolute;left:-17px;top:50%;height:calc(100% + 16px);
+  width:16px;border-left:1px solid var(--control);border-top:1px solid var(--control);border-radius:9px 0 0;
+}
+.workbench :is(.stream-history,.live-steps,.run-progress) [role=log] > div:last-child::before,
+.workbench #steps [data-step]:last-child::before {height:0;border-radius:0}
+.workbench :is(.stream-history,.live-steps,.run-progress) [role=log] > div::after,
+.workbench #steps [data-step]::after {
+  content:'';position:absolute;top:calc(50% - 4px);left:-21px;width:9px;height:9px;
+  background:var(--control);border-radius:50%;
+}
+.workbench #steps .step-check {
+  position:absolute;right:-7px;top:-8px;border-radius:50%;width:21px;height:21px;
+  background:#13774d;color:white;box-shadow:0 0 0 2px var(--surface);
+}
+.workbench #steps [data-step=running],
+.workbench .review-stream[data-active=true]:not([data-review=offline]) [role=log] > div:last-child,
+.workbench .live-steps [data-following=true] > div:last-child,
+.workbench .run-progress[data-offline=false] .event-list > div:first-child {
+  border-color:var(--accent);background:var(--wash);
+}
+@media(prefers-reduced-motion:no-preference){
+  .workbench #steps [data-step=running]::after,
+  .workbench .review-stream[data-active=true]:not([data-review=offline]) [role=log] > div:last-child::after,
+  .workbench .live-steps [data-following=true] > div:last-child::after,
+  .workbench .run-progress[data-offline=false] .event-list > div:first-child::after {
+    background:var(--accent);animation:event-dot 1.45s ease-in-out infinite;
+  }
+  @keyframes event-dot {0%{transform:translateY(-14px);opacity:0}32%{transform:none;opacity:1}75%,100%{transform:translateX(13px)}}
+  .workbench #steps .step-check {animation:theme-in .35s var(--settle)}
+}
+@media(max-width:620px) {
+  .workbench :is(.stream-history,.live-steps) [role=log] > div,.workbench #steps [data-step] {grid-template-columns:minmax(0,1fr);gap:5px}
+  .workbench #steps [data-step] {padding:12px;margin-left:20px}
 }
