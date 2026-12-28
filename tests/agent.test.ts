@@ -323,3 +323,30 @@ test("the apply route can put the fix in a new copy of the folder, leaving the o
   assert.equal(again.status, "applied"); assert.equal(basename(again.folder!), "app-mtool-fixes-1");
   await rm(parent, { recursive: true, force: true });
 });
+
+test("undoRepair removes a sibling copy; and restores the original file when applied in place", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"); const { existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os"); const { join, basename } = await import("node:path");
+  const { applyRepair, undoRepair } = await import("../src/agent/fix.ts"); const { deterministicRepairs } = await import("../src/agent/repair.ts");
+  const parent = await mkdtemp(join(tmpdir(), "mtool-undo-")), root = join(parent, "app"); const output = join(parent, "out"); await mkdir(root, { recursive: true });
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", version: "0.0.1", scripts: {} }));
+  const e = newExamination(root, false);
+  e.steps = [{ id: "delivery", name: "Delivery", why: "", tools: [], runs: false, status: "ran" } as never];
+  e.problems = [{ id: "d1", step: "delivery", area: "delivery", severity: "warning", title: "The project has no README", why: "", fix: "", evidence: [], state: "new", proof: "static" } as never];
+  await deterministicRepairs(e, output);
+  // 1) New-folder apply + undo removes the copy and leaves original alone.
+  const r1 = await applyRepair(e, "d1", e.problems[0]!.repair!.plan_id, output, true);
+  assert.ok(r1.folder && existsSync(join(r1.folder, "README.md")));
+  const u1 = await undoRepair(e, "d1", output, r1.folder);
+  assert.equal(u1.status, "undone"); assert.ok(!existsSync(r1.folder!), "the copy was removed");
+  assert.ok(!existsSync(join(root, "README.md")), "the original still has no README");
+  // 2) New-folder undo rejects an unrelated folder.
+  await assert.rejects(() => undoRepair(e, "d1", output, join(parent, "somewhere-else")), /Only Mtool-fixes copies/);
+  // 3) In-place create + undo removes the created file.
+  const r2 = await applyRepair(e, "d1", e.problems[0]!.repair!.plan_id, output, false);
+  assert.equal(r2.status, "applied"); assert.ok(existsSync(join(root, "README.md")));
+  const u2 = await undoRepair(e, "d1", output);
+  assert.equal(u2.status, "undone"); assert.ok(!existsSync(join(root, "README.md")));
+  void basename;
+  await rm(parent, { recursive: true, force: true });
+});

@@ -74,23 +74,50 @@ export async function types(root: string, all: Part[], files: SourceFile[]): Pro
 
 export async function lint(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
-  const skipped:string[]=[];
+  const skipped: string[] = [];
   let checked = 0;
   for (const part of all) {
     const eslint = join(part.folder, "node_modules", "eslint", "bin", "eslint.js");
-    const config = (await readdir(part.folder)).some((n) => /^(eslint\.config\.|\.eslintrc)/.test(n));
-    if (!config || !existsSync(eslint)) {
-      const alternative=/\b(oxlint|biome|standard)\b/.exec(String(part.pkg.scripts?.lint ?? ""))?.[1];
-      skipped.push(label(part)+" — "+[!config && "no recognized ESLint config",!existsSync(eslint) && "no local node_modules/eslint binary",alternative && "npm run lint references "+alternative+" (not run here)"].filter(Boolean).join(", "));
-      continue;
-    }
-    checked++;
-    const { output } = await execute(["node", eslint, ".", "--format", "json"], part.folder, 180);
-    let results: { filePath: string; messages: { ruleId: string | null; severity: number; message: string; line?: number }[] }[] = [];
-    try { results = JSON.parse(output.slice(output.indexOf("["))); } catch { found.push(problem({ area: "lint", severity: "warning", title: `ESLint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run it by hand and follow its message.", evidence: [output.trim().slice(0, 500)] })); }
-    for (const r of results) for (const m of r.messages) {
-      const file = ownFile(root, part.folder, r.filePath);
-      found.push(problem({ area: "lint", severity: m.severity === 2 ? "problem" : "warning", title: m.message, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${m.ruleId ?? ""}, or change the rule if the team disagrees with it.`, place: file && m.line ? placeAt(files, file, m.line) : null, evidence: [`${m.ruleId ?? "ESLint"} at ${file}:${m.line ?? "?"}`] }));
+    const oxlint = ["node_modules/.bin/oxlint", "node_modules/.bin/oxlint.cmd", "node_modules/oxlint/bin/oxlint"].map((p) => join(part.folder, p)).find(existsSync);
+    const eslintConfig = (await readdir(part.folder)).some((n) => /^(eslint\.config\.|\.eslintrc)/.test(n));
+    const oxlintConfig = (await readdir(part.folder)).some((n) => /^\.?oxlintrc(\.|$)/.test(n));
+    if (eslintConfig && existsSync(eslint)) {
+      checked++;
+      const { output } = await execute(["node", eslint, ".", "--format", "json"], part.folder, 180);
+      let results: { filePath: string; messages: { ruleId: string | null; severity: number; message: string; line?: number }[] }[] = [];
+      try { results = JSON.parse(output.slice(output.indexOf("["))); } catch { found.push(problem({ area: "lint", severity: "warning", title: `ESLint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run it by hand and follow its message.", evidence: [output.trim().slice(0, 500)] })); }
+      for (const r of results) for (const m of r.messages) {
+        const file = ownFile(root, part.folder, r.filePath);
+        found.push(problem({ area: "lint", severity: m.severity === 2 ? "problem" : "warning", title: m.message, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${m.ruleId ?? ""}, or change the rule if the team disagrees with it.`, place: file && m.line ? placeAt(files, file, m.line) : null, evidence: [`${m.ruleId ?? "ESLint"} at ${file}:${m.line ?? "?"}`] }));
+      }
+    } else if (oxlint) {
+      checked++;
+      // Oxlint is an ESLint-compatible fast linter. With `--format json` it writes one JSON object per diagnostic to stdout.
+      const { output } = await execute([oxlint, "--format", "json", "."], part.folder, 180);
+      const diagnostics: { filename?: string; file?: string; message?: string; severity?: string; line_start?: number; line?: number; code?: string; rule?: string }[] = [];
+      for (const line of output.split(/\r?\n/)) {
+        const text = line.trim(); if (!text.startsWith("{") || !text.endsWith("}")) continue;
+        try { diagnostics.push(JSON.parse(text)); } catch { /* not a diagnostic line */ }
+      }
+      for (const d of diagnostics) {
+        const diagFile = d.filename ?? d.file ?? ""; const file = ownFile(root, part.folder, diagFile);
+        const lineNumber = d.line_start ?? d.line; const rule = d.rule ?? d.code ?? "Oxlint";
+        found.push(problem({ area: "lint", severity: d.severity === "error" ? "problem" : "warning", title: d.message ?? rule, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${rule}, or change the rule if the team disagrees with it.`, place: file && lineNumber ? placeAt(files, file, lineNumber) : null, evidence: [`${rule} at ${diagFile}${lineNumber ? ":" + lineNumber : ""}`] }));
+      }
+      if (!diagnostics.length && output.trim() && !/0 warnings? and 0 errors?|found 0/.test(output)) {
+        // Older oxlint prints human text; if the exit was non-zero and we saw no JSON, note the failure rather than claim clean.
+        const sample = output.trim().slice(0, 500);
+        if (/error/i.test(sample)) found.push(problem({ area: "lint", severity: "warning", title: `Oxlint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run `npx oxlint` by hand and follow its message.", evidence: [sample] }));
+      }
+    } else {
+      const alternative = /\b(oxlint|biome|standard)\b/.exec(String(part.pkg.scripts?.lint ?? ""))?.[1];
+      const reasons = [
+        !eslintConfig && !oxlintConfig && "no ESLint or Oxlint config",
+        eslintConfig && !existsSync(eslint) && "ESLint config but no local node_modules/eslint binary",
+        oxlintConfig && !oxlint && "Oxlint config but no local oxlint binary (run `npm install`)",
+        alternative && `npm run lint references ${alternative} (not run here)`,
+      ].filter(Boolean);
+      skipped.push(label(part) + " — " + reasons.join(", "));
     }
   }
   return area("lint", found, checked, "No broken rules", skipped.join(" · ") || "No package folders detected");

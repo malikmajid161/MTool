@@ -1,0 +1,199 @@
+// Verifier agent: for every problem in a finished review, re-reads the file at the stated place
+// and decides whether the claim still holds. Deterministic (no AI), so it can also run as a check
+// on Mtool itself. A verdict comes with the exact line that supports it, and the lines it read.
+// This is the "second pair of eyes" the user asked for.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { ExaminedProblem } from "../../contracts/examination.ts";
+import type { HealthProblem } from "../../contracts/health.ts";
+
+export type Verdict = "confirmed" | "false-alarm" | "needs-human";
+
+export interface VerifiedFinding {
+  id: string;
+  title: string;
+  severity: "problem" | "warning" | "note";
+  verdict: Verdict;
+  reason: string;
+  /** The file and line that the verifier looked at. */
+  file: string | null;
+  line: number | null;
+  /** The exact text that decided the verdict. */
+  excerpt: string;
+}
+
+export interface VerifyReport {
+  total: number;
+  confirmed: number;
+  suspect: number; // false-alarm count
+  needs_human: number;
+  findings: VerifiedFinding[];
+}
+
+type AnyProblem = ExaminedProblem | HealthProblem;
+
+async function readLines(root: string, place: AnyProblem["place"]): Promise<{ lines: string[]; all: string } | null> {
+  if (!place) return null;
+  const path = join(root, place.file);
+  if (!existsSync(path)) return null;
+  try {
+    const all = await readFile(path, "utf8");
+    return { lines: all.split(/\r?\n/), all };
+  } catch {
+    return null;
+  }
+}
+
+/** A value is written into the text of a query: the stated line should still interpolate a value into SQL. */
+function checkSqlInjection(text: string): Verdict {
+  // The claim is specifically SQL injection, so the string must look like a real query, not any sentence that happens to use "from" or "where".
+  const sqlLike = (q: string) => /^\s*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|DROP|CREATE|ALTER|REPLACE\s+INTO|MERGE|WITH)\b/i.test(q) || /\bSELECT\b[\s\S]*\bFROM\b/i.test(q) || /\bUPDATE\b[\s\S]*\bSET\b/i.test(q);
+  // JS template literal with an interpolation.
+  const tpl = /`([^`]*\$\{[^}]+\}[^`]*)`/.exec(text);
+  if (tpl && sqlLike(tpl[1]!)) return "confirmed";
+  // Python f-string.
+  const f = /\bf["']([^"\\]*\{[^}]+\}[^"\\]*)["']/.exec(text);
+  if (f && sqlLike(f[1]!)) return "confirmed";
+  // PHP / JS concatenation.
+  const concat = /["']([^"\\]+)["']\s*\.?\s*\+?\s*\$?\w+|\$\w+\s*\.?\s*["']([^"\\]+)["']/.exec(text);
+  if (concat) { const seg = concat[1] ?? concat[2] ?? ""; if (sqlLike(seg)) return "confirmed"; }
+  return "needs-human";
+}
+
+function checkEmptyCatch(line: string, nextLine: string): Verdict {
+  // ...catch(x){} or catch: pass
+  if (/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(line)) return "confirmed";
+  if (/^\s*except[^:]*:\s*$/.test(line) && /^\s*pass\s*(#.*)?$/.test(nextLine)) return "confirmed";
+  if (/^\s*catch\b[^{]*\{\s*$/.test(line) && /^\s*\}\s*$/.test(nextLine)) return "confirmed";
+  return "needs-human";
+}
+
+function checkTestSwitchedOff(line: string): Verdict {
+  if (/\b(?:it|test|describe)\.(only|skip)\s*\(/.test(line)) return "confirmed";
+  if (/\bxdescribe\s*\(|\bxit\s*\(|@Ignore\b|@pytest\.mark\.skip\b/.test(line)) return "confirmed";
+  return "needs-human";
+}
+
+function checkHardcodedSecret(line: string): Verdict {
+  // The engine mentions a secret; verify by checking the stored line still has a credential-style assignment
+  // whose value is NOT a placeholder/env/test marker.
+  const m = /(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|bearer|private[_-]?key)\s*[:=]\s*["'`]([^"'`]{4,})["'`]/i.exec(line);
+  if (!m) return "needs-human";
+  const value = m[1]!;
+  if (/^\$\{|^process\.env|^os\.environ|^env\.|^<[^>]+>$|^xxx+$|^(your|my|fake|dummy|test|sample|demo|example|placeholder|change[-_]?me)/i.test(value)) return "false-alarm";
+  if (value.length < 8 || /^[a-z]+$/.test(value)) return "false-alarm";
+  return "confirmed";
+}
+
+function checkMissingPicture(_line: string, root: string, problem: AnyProblem): Verdict {
+  const m = /A (?:picture|logo or icon) is missing:\s*(.+)$/.exec(problem.title);
+  if (!m) return "needs-human";
+  const name = m[1]!.trim().replace(/^@assets\//, "");
+  // The engine already looked; verify the file really is absent in the folder root and a few common asset folders.
+  for (const prefix of ["", "public/", "static/", "assets/", "src/", "docs/.vitepress/public/", "docs/public/", "src/assets/", "app/assets/"]) {
+    if (existsSync(join(root, prefix + name))) return "false-alarm";
+  }
+  return "confirmed";
+}
+
+function checkLinksToMissingFile(_line: string, root: string, problem: AnyProblem): Verdict {
+  const m = /links to a missing file:\s*(.+)$/.exec(problem.title);
+  if (!m) return "needs-human";
+  const target = m[1]!.trim();
+  // If any of these exist, the engine was wrong.
+  const candidates = [target, target + ".md", target + ".mdx", target.replace(/\.html$/, ".md"), target + "/index.md", target + "/README.md"];
+  for (const candidate of candidates) {
+    const clean = candidate.replace(/^\//, "");
+    for (const prefix of ["", "docs/", "docs/.vitepress/public/", "docs/public/", "public/", "static/", "src/"]) {
+      if (existsSync(join(root, prefix, clean))) return "false-alarm";
+    }
+  }
+  // Pictures are commonly carried under a public or assets tree. If the basename exists somewhere under the project, it is likely the same file.
+  if (/\.(png|jpe?g|webp|avif|gif|svg|ico)$/i.test(target)) {
+    const name = target.split("/").pop()!;
+    try {
+      const walk = (dir: string, depth: number): boolean => {
+        if (depth > 4) return false;
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          if (/^(node_modules|\.git|dist|build|coverage)$/.test(entry.name)) continue;
+          if (entry.isFile() && entry.name === name) return true;
+          if (entry.isDirectory() && walk(join(dir, entry.name), depth + 1)) return true;
+        }
+        return false;
+      };
+      if (walk(root, 0)) return "false-alarm";
+    } catch { /* keep */ }
+  }
+  return "needs-human";
+}
+
+function checkLargeFile(root: string, problem: AnyProblem, text: string): Verdict {
+  if (!problem.place) return "needs-human";
+  // "N files have more than 500 lines" — confirm that the cited one really has.
+  const linesNow = text.split(/\r?\n/).length;
+  return linesNow > 400 ? "confirmed" : "false-alarm";
+}
+
+function checkNoLicence(root: string): Verdict {
+  // The engine already checks file names + README + package files. For verification, do the same check again.
+  const listed = readdirSync(root);
+  if (listed.some((n) => /^(?:licen[cs]e|copying|unlicense)/i.test(n))) return "false-alarm";
+  const readme = listed.find((n) => /^readme(\.|$)/i.test(n));
+  if (readme) {
+    try { const txt = readFileSync(join(root, readme), "utf8"); if (/\blicen[cs]ed under\b|open-sourced software licen[cs]ed|all rights reserved/i.test(txt)) return "false-alarm"; } catch { /* keep */ }
+  }
+  for (const n of ["package.json", "composer.json", "Cargo.toml", "pyproject.toml"]) {
+    try { if (/^\s*"?license"?\s*[:=]\s*["{\[]/m.test(readFileSync(join(root, n), "utf8"))) return "false-alarm"; } catch { /* keep */ }
+  }
+  return "confirmed";
+}
+
+function checkNoReadme(root: string): Verdict {
+  return readdirSync(root).some((n) => /^readme(\.|$)/i.test(n)) ? "false-alarm" : "confirmed";
+}
+
+/**
+ * Walks every problem and decides whether a second reading supports the claim.
+ * The verifier never contradicts a "confirmed" with speculation: it answers "needs-human"
+ * when it does not have a rule to decide, so a human knows where to look.
+ */
+export async function verifyFindings(root: string, problems: AnyProblem[]): Promise<VerifyReport> {
+  const findings: VerifiedFinding[] = [];
+  for (const p of problems) {
+    const place = p.place;
+    const file = place?.file ?? null, line = place?.line ?? null;
+    const loaded = place ? await readLines(root, place) : null;
+    const target = loaded && line ? (loaded.lines[line - 1] ?? "") : "";
+    const next = loaded && line ? (loaded.lines[line] ?? "") : "";
+    let verdict: Verdict = "needs-human";
+    let reason = "No verifier rule for this title.";
+
+    const t = p.title;
+    if (t.startsWith("A value is written into the text of a query")) {
+      verdict = checkSqlInjection(target); reason = verdict === "confirmed" ? "The stated line still interpolates a value into an SQL fragment." : "No interpolation found on the stated line; a human should read the function.";
+    } else if (t === "An error is caught and thrown away") {
+      verdict = checkEmptyCatch(target, next); reason = verdict === "confirmed" ? "The catch block is still empty." : "The catch block may handle the error on a nearby line.";
+    } else if (t === "A test is switched off" || t === "Only one test runs, the others are switched off") {
+      verdict = checkTestSwitchedOff(target); reason = verdict === "confirmed" ? ".only or .skip is still on this line." : "The marker was not found on the stated line.";
+    } else if (/\b(secret|password|key|token)\b/i.test(t) && /\bin the code\b|is in the code|hard[- ]?coded/i.test(t)) {
+      verdict = checkHardcodedSecret(target); reason = verdict === "confirmed" ? "A credential assignment with a non-placeholder value is on the stated line." : verdict === "false-alarm" ? "The value looks like a placeholder, test, or env reference." : "No credential pattern on the stated line.";
+    } else if (/^A picture is missing:|^A logo or icon is missing:/.test(t)) {
+      verdict = checkMissingPicture(target, root, p); reason = verdict === "false-alarm" ? "The file exists under a common asset folder." : "The file was not found at any usual place.";
+    } else if (/links to a missing file:/.test(t)) {
+      verdict = checkLinksToMissingFile(target, root, p); reason = verdict === "false-alarm" ? "A candidate resolution (same path or with .md/.html) exists." : "A human should check whether the published site rewrites this link.";
+    } else if (/have more than \d+ lines|has \d+ lines/.test(t)) {
+      verdict = loaded ? checkLargeFile(root, p, loaded.all) : "needs-human"; reason = loaded ? (verdict === "confirmed" ? "The cited file is still long." : "The cited file is no longer long.") : "Could not read the cited file.";
+    } else if (t === "The project has no license") {
+      verdict = checkNoLicence(root); reason = verdict === "false-alarm" ? "A LICENSE/COPYING file or a license field was found on a second reading." : "No license file or field found on a second reading.";
+    } else if (t === "The project has no README") {
+      verdict = checkNoReadme(root); reason = verdict === "false-alarm" ? "A README file was found on a second reading." : "No README found on a second reading.";
+    }
+
+    findings.push({ id: p.id, title: p.title, severity: p.severity, verdict, reason, file, line, excerpt: target.slice(0, 200) });
+  }
+  const confirmed = findings.filter((f) => f.verdict === "confirmed").length;
+  const suspect = findings.filter((f) => f.verdict === "false-alarm").length;
+  const needs_human = findings.filter((f) => f.verdict === "needs-human").length;
+  return { total: findings.length, confirmed, suspect, needs_human, findings };
+}

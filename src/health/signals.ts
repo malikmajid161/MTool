@@ -176,7 +176,7 @@ function pageExists(root: string, page: string, to: string): boolean {
   if (!to.startsWith("/")) return names(join(dirname(page), to));
   // Without a file name it is an address of the published site, which the source cannot tell.
   if (!/\.\w+$/.test(to)) return true;
-  for (let top = dirname(page); ; top = dirname(top)) { if (names(join(top, to)) || names(join(top, "public", to))) return true; if (top === ".") return false; }
+  for (let top = dirname(page); ; top = dirname(top)) { if (names(join(top, to)) || names(join(top, "public", to)) || names(join(top, "static", to)) || names(join(top, ".vitepress", "public", to))) return true; if (top === ".") return false; }
 }
 const plain = (address: string) => { try { return decodeURIComponent(address); } catch { return address; } };
 /** What the head of a SKILL.md lacks. */

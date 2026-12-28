@@ -10,7 +10,7 @@ import { examine, newExamination } from "./examine.ts";
 import { notify as systemNotice, type Notice, type Shown } from "../notify.ts";
 import { RULES } from "./memory.ts";
 import { MOST_FOLDERS, Workspace, type Finished } from "./workspace.ts";
-import { applyFix, applyRepair, undoFix, verifyFix, type AppliedFix } from "./fix.ts";
+import { applyFix, applyRepair, undoFix, undoRepair, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
 interface Tools { sitesFolder?: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
@@ -249,6 +249,11 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         json(res, 200, await jobs.run("examination", id!, () => applyFix(e, fid!, plan_id, output)));
       },
       "POST examinations/:id/fixes/:fid/undo": async (req, res, [id, fid]) => { const e = await load(id!); await readBody(req); json(res, 200, await undoFix(e, fid!, output)); },
+      "POST examinations/:id/problems/:pid/undo": async (req, res, [id, pid]) => {
+        const e = await load(id!), { folder } = await readBody(req);
+        if (folder !== undefined && typeof folder !== "string") throw new RequestError(400, "bad_folder", "folder must be a string or omitted");
+        json(res, 200, await undoRepair(e, pid!, output, folder));
+      },
       "POST examinations/:id/stop": async (req, res, [id]) => { await readBody(req); await load(id!); const s = stops.get(id!); if (!s) throw new RequestError(409, "not_running", "This examination is not running"); s.abort(); json(res, 200, {}); },
     },
   };

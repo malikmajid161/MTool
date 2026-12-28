@@ -102,6 +102,29 @@ export async function applyFix(e: Examination, fixId: string, planId: string, ou
   return { status: "failed", file: change.file, message: `${change.file} was edited by something else, so Mtool left it alone. The original is saved as ${fixId}.original.`, finished_at };
 }
 
+/** Puts an applyRepair back: deletes the sibling copy if the fix was applied into one, otherwise restores the original file or removes the created file. */
+export async function undoRepair(e: Examination, problemId: string, output: string, folder?: string): Promise<AppliedFix> {
+  const repair = await loadRepair(output, e, problemId);
+  if (!repair) throw new RequestError(404, "no_fix", "No proven fix for that problem");
+  const finished_at = new Date().toISOString();
+  // A new-folder apply: Mtool just removes the whole copy. The original was never touched.
+  if (folder) {
+    const original = realFolder(e.folder); const { basename, dirname } = await import("node:path");
+    if (dirname(folder) !== dirname(original) || !basename(folder).startsWith(basename(original) + "-mtool-fixes")) {
+      throw new RequestError(400, "bad_folder", "Only Mtool-fixes copies next to the project can be undone.");
+    }
+    await rm(folder, { recursive: true, force: true });
+    return { status: "undone", file: repair.file, message: `Removed the copy at ${folder}. The original is untouched.`, finished_at };
+  }
+  const root = realFolder(e.folder); const creating = repair.before === "" && repair.sha_before === sha("");
+  const now = await readFile(join(root, repair.file), "utf8").catch(() => null);
+  if (now !== repair.changed) throw new RequestError(409, "file_changed", `${repair.file} was edited after the fix, so Mtool did not touch it.`);
+  if (creating) { await rm(join(root, repair.file), { force: true }); return { status: "undone", file: repair.file, message: `Removed ${repair.file}.`, finished_at }; }
+  const originalText = await readFile(join(output, e.examination_id, `repair-${problemId}.original`), "utf8").catch(() => { throw new RequestError(409, "not_applied", "This repair was not applied here."); });
+  await writeFile(join(root, repair.file), originalText);
+  return { status: "undone", file: repair.file, message: `The original ${repair.file} is back.`, finished_at };
+}
+
 /** Puts the original file back after an applied fix, unless it was edited since. */
 export async function undoFix(e: Examination, fixId: string, output: string): Promise<AppliedFix> {
   const root = realFolder(e.folder), base = join(output, e.examination_id, `${fixId}.json`), saved = await readFile(base, "utf8").catch(() => { throw new RequestError(404, "no_fix", "That fix was not prepared"); });

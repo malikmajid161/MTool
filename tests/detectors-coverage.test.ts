@@ -99,3 +99,28 @@ test("a saved result is reused only while both the files and the rules are the s
   assert.equal(keyOf("security", files, ""), keyOf("security", files, ""));
   assert.notEqual(keyOf("security", files, "", "old rules"), keyOf("security", files, "", "new rules"));
 });
+
+test("lint() runs Oxlint when it is installed and ESLint is not, and still skips cleanly when neither is there", async () => {
+  const { mkdtemp, mkdir, writeFile, rm, chmod } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const { lint } = await import("../src/health/tools.ts");
+  const root = await mkdtemp(join(tmpdir(), "mtool-oxlint-"));
+  try {
+    const pkg = { name: "a", scripts: { lint: "oxlint ." }, dependencies: {} };
+    await writeFile(join(root, "package.json"), JSON.stringify(pkg));
+    await writeFile(join(root, ".oxlintrc.json"), "{}");
+    await mkdir(join(root, "node_modules/.bin"), { recursive: true });
+    const fake = join(root, "node_modules/.bin/oxlint");
+    // Fake oxlint: print one JSON diagnostic as oxlint --format json does, line by line.
+    await writeFile(fake, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ filename: "a.js", line_start: 7, severity: "error", rule: "no-unused-vars", message: "`x` is defined but never used" }) + "\\n");\n');
+    await chmod(fake, 0o755);
+    const r1 = await lint(root, [{ folder: root, name: "", pkg } as never], []);
+    assert.equal(r1.problems.length, 1); assert.equal(r1.problems[0]!.area, "lint"); assert.equal(r1.problems[0]!.severity, "problem");
+    assert.ok(/oxlint|no-unused-vars/i.test(r1.problems[0]!.evidence.join(" ")));
+    // Nothing installed: skip, no false "good".
+    const bare = await mkdtemp(join(tmpdir(), "mtool-oxlint-bare-"));
+    await writeFile(join(bare, "package.json"), JSON.stringify({ name: "b", scripts: {}, dependencies: {} }));
+    const r2 = await lint(bare, [{ folder: bare, name: "", pkg: { name: "b", scripts: {}, dependencies: {} } } as never], []);
+    assert.equal(r2.problems.length, 0); assert.equal(r2.result.status, "not_checked"); assert.ok(/no ESLint or Oxlint/.test(r2.result.message));
+    await rm(bare, { recursive: true, force: true });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
