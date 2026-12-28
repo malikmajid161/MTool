@@ -7,7 +7,7 @@ it.each([
   ['/?tools', 'Toolbox'],
   ['/', 'Home'],
   ['/?activity', 'Activity'],
-  ['/?site=report', 'Website check'],
+  ['/?site=report', 'Projects'],
   ['/?check=saved', 'Local trace'],
   ['/?investigation=case', 'Investigations'],
   ['/?examination=report', 'Projects'],

@@ -1,6 +1,7 @@
 import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
 import { repository } from './RepositorySetup';
+import { targetOf, type Target } from './target';
 import { Command } from './LocalTools';
 import { ProjectLive } from './ProjectLive';
 import { Companion } from './Companion';
@@ -35,7 +36,10 @@ export function ProjectSetup({
   initialFolder,
   onLock,
   onFolder,
+  onRemote,
 }: {
+  /** Starts the check of a repository or website. Without it only folders and repositories are accepted. */
+  onRemote?: (target: Extract<Target, { kind: 'github' | 'website' }>, pages: number) => Promise<void>;
   initialFolder?: string;
   onFolder?: (path: string) => Promise<void>;
   onLock?: (locked: boolean) => void;
@@ -59,8 +63,13 @@ export function ProjectSetup({
   const [path, setPath] = useState(initialFolder ?? '');
   const [repositoryReport, setRepositoryReport] = useState('');
   const stream = useReview(repositoryReport, true);
-  const remoteInput = /^https?:\/\//i.test(path.trim());
+  const target = targetOf(path);
+  const remoteInput = onRemote ? target.kind !== 'folder' : /^https?:\/\//i.test(path.trim());
+  const [allowed, allow] = useState(false);
+  const [pages, setPages] = useState('10');
   async function checkInput() {
+    if (onRemote && target.kind === 'invalid') throw Error(target.message);
+    if (onRemote && (target.kind === 'github' || target.kind === 'website')) return onRemote(target, Number(pages));
     if (!remoteInput) return inspect(path.trim());
     const name = repository(path);
     if (!name) throw Error('Use a GitHub repository URL such as https://github.com/owner/repo.');
@@ -206,26 +215,28 @@ export function ProjectSetup({
           <>
             <form
               className="folder-action"
+              id={onRemote ? 'check-target' : undefined}
               onSubmit={(e) => {
                 e.preventDefault();
                 void run(checkInput);
               }}
             >
               <label>
-                Project folder
+                {onRemote ? 'Folder, GitHub link or website' : 'Project folder'}
                 <input
                   required
-                  placeholder="Paste a folder path"
+                  autoCapitalize="none" autoComplete="off" spellCheck={false}
+                  placeholder={onRemote ? 'C:\\Projects\\my-app, github.com/owner/repo or example.com' : 'Paste a folder path'}
                   value={path}
                   onChange={(e) => {
-                    setPath(e.target.value); setRepositoryReport('');
+                    setPath(e.target.value); setRepositoryReport(''); setError(''); allow(false);
                     setList(undefined);
                     setGuard(false);
                   }}
                 />
               </label>
               <button className="primary" disabled={!path.trim()}>
-                {remoteInput ? 'Check repository' : onFolder ? 'Analyze folder' : 'Inspect folder'}
+                {onRemote && target.kind === 'website' ? 'Check website' : remoteInput ? 'Check repository' : onRemote ? 'Check folder' : onFolder ? 'Analyze folder' : 'Inspect folder'}
               </button>
               <button
                 type="button"
@@ -241,7 +252,14 @@ export function ProjectSetup({
               <DisclosureIcon name="folder"/><strong>Inspecting folder</strong>
               <span aria-hidden="true"/><DisclosureIcon name="setup"/>Checking project setup
             </div>}
-            {remoteInput && <p>This GitHub repository will be downloaded for a source review without running its code.</p>}
+            {onRemote && target.kind === 'website' && <div className="website-permission">
+              <label><input type="checkbox" required checked={allowed} onChange={(e) => allow(e.target.checked)} form="check-target" />I own this site or have permission to test it</label>
+              <label className="website-pages">Open at most
+                <select value={pages} onChange={(e) => setPages(e.target.value)}>{['1', '10', '25', '50'].map((n) => <option key={n} value={n}>{n} {n === '1' ? 'page' : 'pages'}</option>)}</select>
+              </label>
+              <a href="?site">Test steps such as a login instead</a>
+            </div>}
+            {(onRemote ? target.kind === 'github' : remoteInput) && <p>This GitHub repository will be downloaded for a source review without running its code.</p>}
             {repositoryReport && <ReviewStream key={repositoryReport} review={stream} id={repositoryReport} inline />}
             {onFolder &&
               !initialFolder &&

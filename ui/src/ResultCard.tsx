@@ -1,0 +1,124 @@
+import type { ReactNode } from 'react';
+import { DisclosureIcon } from './DisclosureIcon';
+import { Location } from './ReportDetails';
+import './connected-folders.css';
+
+/** One look for the result of a folder, a repository and a website. */
+export interface CardFinding { id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: { file: string; line: number } | null; link?: string }
+export interface CardCheck {
+  id: string;
+  name: string;
+  /** clear: it ran and found nothing. Findings decide the look of a check that found something. */
+  state: 'clear' | 'running' | 'waiting' | 'blocked' | 'skipped';
+  /** What it covered, such as "15 files". */
+  covered?: string;
+  message?: string;
+  findings: CardFinding[];
+  files?: { names: string[]; total: number };
+  footer?: string;
+}
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, checks, folder, open, children, actions, unfold = true }: {
+  kind: 'folder' | 'github' | 'website';
+  title: string; address: string; status: string; tone: 'idle' | 'running' | 'error';
+  reason: string; message?: string | null;
+  now?: { step: string; done?: number; total?: number };
+  numbers?: { problems: number; warnings: number; notes: number; covered: number; label: string };
+  live?: LiveStep[]; checks: CardCheck[]; folder?: string; open: (finding: string) => void;
+  children?: ReactNode; actions: ReactNode; unfold?: boolean;
+}) {
+  const found = checks.filter((c) => c.findings.length).length;
+  return (
+    <article className="connected-folder" data-status={tone} aria-label={title}>
+      <header>
+        <span className="connected-icon"><DisclosureIcon name={kind === 'folder' ? 'folder' : kind === 'github' ? 'branch' : 'globe'} /></span>
+        <div><h3>{title}</h3><code>{address}</code></div>
+        <b className="connected-status" role="status">{status}</b>
+      </header>
+      <p className="connected-reason">{reason}</p>
+      {message && <p role="alert">{message}</p>}
+      {now && (live.length === 0 || !!now.total) && <div className="connected-now">
+        {live.length === 0 && <span>{now.step}</span>}
+        {!!now.total && <><progress max={now.total} value={now.done} aria-label="Checks finished" /><small>{now.done} of {now.total} checks</small></>}
+      </div>}
+      {live.length > 0 && <Live steps={live} running={!!now} />}
+      {numbers && !now && (
+        <div className="report-numbers">
+          {([[numbers.problems, 'Problems', 'problem'], [numbers.warnings, 'Warnings', 'warning'], [numbers.notes, 'Notes', 'note'], [numbers.covered, numbers.label, 'files']] as const).map(([value, label, look]) => (
+            <div key={label} data-tone={value ? look : 'none'}><strong>{value}</strong>{label}</div>
+          ))}
+        </div>
+      )}
+      {checks.length > 0 && (
+        <details className="connected-list" open={unfold}>
+          <summary>{plural(checks.length, 'check')}{found > 0 && `, ${found} with findings`}</summary>
+          <div className="connected-checks">{checks.map((c) => <Check key={c.id} check={c} folder={folder} open={open} />)}</div>
+        </details>
+      )}
+      {children}
+      <div className="connected-actions">{actions}</div>
+    </article>
+  );
+}
+
+export interface LiveStep { at: string; step: string; shot?: string }
+const SHOT = /^\/api\/site-checks\/[\w-]+\/screenshots\/[\w-]+$/;
+/** What Mtool does now, newest first, with pictures of what its browser shows. */
+function Live({ steps, running }: { steps: LiveStep[]; running: boolean }) {
+  const newest = [...steps].reverse(), shot = newest.find((s) => s.shot && SHOT.test(s.shot));
+  const body = <div className="connected-live-body" data-picture={!!shot}>
+    <ol aria-label="Steps, newest first" tabIndex={0}>{newest.map((s, i) => <li key={steps.length - i}><time dateTime={s.at}>{new Date(s.at).toLocaleTimeString()}</time><span>{s.step}</span></li>)}</ol>
+    {shot && <a href={shot.shot}><img src={shot.shot} alt={'Browser: ' + shot.step} /><small>{shot.step}</small></a>}
+  </div>;
+  return running
+    ? <section className="connected-live" aria-label="Live activity">{body}</section>
+    : <details className="connected-list connected-live"><summary>What Mtool did ({plural(steps.length, 'step')})</summary>{body}</details>;
+}
+
+const STATE = { waiting: 'Waiting', running: 'Checking', blocked: 'Blocked', skipped: 'Not run' };
+
+function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; open: (finding: string) => void }) {
+  const has = (severity: string) => c.findings.some((f) => f.severity === severity);
+  const tone = has('problem') ? 'problem' : has('warning') ? 'warning' : c.findings.length ? 'note' : c.state;
+  const result = c.findings.length ? plural(c.findings.length, 'finding') : c.state === 'clear' ? 'nothing found' : STATE[c.state];
+  return (
+    <details className="connected-check" data-tone={tone}>
+      <summary><span className="connected-row">
+        <Mark tone={tone} />
+        <span>{c.name}</span>
+        <small>{[c.covered, result].filter(Boolean).join(', ')}</small>
+      </span></summary>
+      <div className="connected-detail">
+        {!c.findings.length && c.message && <p>{c.message}</p>}
+        {c.findings.map((f) => (
+          <div key={f.id} className="connected-finding">
+            <span className={'severity ' + f.severity}>{f.severity}</span>
+            <div>
+              <button type="button" onClick={() => open(f.id)}>{f.title}</button>
+              {f.place && (folder ? <Location folder={folder} file={f.place.file} line={f.place.line} /> : <code>{f.place.file}:{f.place.line}</code>)}
+              {f.link && <code>{f.link}</code>}
+              <p>{f.why}</p>
+              {f.fix && <p className="connected-fix"><b>{f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
+              {f.proof && <small>{f.proof}</small>}
+            </div>
+          </div>
+        ))}
+        {c.files && c.files.names.length > 0 && (
+          <details className="connected-files">
+            <summary>Files in this check ({c.files.total})</summary>
+            <ul>{c.files.names.map((n) => <li key={n}><Location folder={folder} file={n} label={n} line={1} /></li>)}</ul>
+            {c.files.total > c.files.names.length && <p>The first {c.files.names.length} are shown.</p>}
+          </details>
+        )}
+        {c.footer && <small>{c.footer}</small>}
+      </div>
+    </details>
+  );
+}
+
+export function Mark({ tone }: { tone: string }) {
+  if (tone === 'running') return <span className="connected-spin" aria-hidden="true" />;
+  const path = tone === 'clear' ? 'M5 10l3.5 3.5L15 7' : tone === 'problem' || tone === 'warning' ? 'M10 5v6m0 3.5v.01' : tone === 'note' ? 'M10 9.5V15m0-9.5v.01' : 'M6 10h8';
+  return <svg className="connected-mark" viewBox="0 0 20 20" aria-hidden="true"><path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}

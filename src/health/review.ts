@@ -1,4 +1,5 @@
-import { readWithReceipt } from "./source.ts";
+import { ANY_CODE, readWithReceipt } from "./source.ts";
+import { withPictures } from "./assets.ts";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,7 +86,9 @@ export async function runReview(review: HealthReview, root: string, output: stri
     const {files,receipt}=await readWithReceipt(root), all = await parts(root);
     review.sourceReceipt=receipt;
     say(`Read ${files.length} source files from ${receipt.seen} files encountered`);
-    if (!files.length) throw new Error(`No source files were found in ${root}`);
+    if (!receipt.seen) throw new Error("This project holds no files");
+    // Documents, pictures and delivery can be checked in any project, also in one without program code.
+    const program = files.some((f) => ANY_CODE.test(f.file));
     const reports: AreaReport[] = [];
     const runs = options.runs !== false;
     const step = async (text: string, work: () => Promise<AreaReport> | AreaReport) => { say(text); const report=await work(); reports.push(report); say(text+" · "+report.result.status+" · "+report.problems.length+" findings"); };
@@ -102,7 +105,7 @@ export async function runReview(review: HealthReview, root: string, output: stri
     await step("Looking for hidden errors and missing time limits", () => reliability(files));
     await step("Checking how the project is delivered", () => delivery(root, all, files));
     await step("Checking the documents", () => documents(root, all));
-    await step("Checking the structure", () => structure(files));
+    await step("Checking the structure", () => withPictures(structure(files), root, files));
     await step("Asking npm about known weaknesses", () => packages(root, all, files));
     await running("tests", "Running the tests", () => tests(root, all, files, say));
     say("Checking whether a browser preview is available");
@@ -133,9 +136,10 @@ export async function runReview(review: HealthReview, root: string, output: stri
     const say_n = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
     Object.assign(result, {
       status: "finished", areas: reports.map((r) => r.result), problems, experts: expertViews(problems, files, checked), ai,
-      verdict: broken ? "broken" : count("problem") || count("warning") ? "needs_work" : "healthy",
-      summary: problems.length ? `${say_n(count("problem"), "problem")}, ${say_n(count("warning"), "warning")} and ${say_n(count("note"), "note")}. Start with: ${problems[0]!.title}.` : "The checks found nothing.",
+      verdict: broken ? "broken" : count("problem") || count("warning") ? "needs_work" : program ? "healthy" : null,
+      summary: problems.length ? `${say_n(count("problem"), "problem")}, ${say_n(count("warning"), "warning")} and ${say_n(count("note"), "note")}. Start with: ${problems[0]!.title}.` : program ? "The checks found nothing." : "The documents have no known mistake. There is no program code to check.",
       limits: [
+        ...(program ? [] : ["No program code was found, so only documents, pictures, delivery and stored secrets were checked"]),
         ...reports.filter((r) => r.result.status === "not_checked").map((r) => `${r.result.area}: ${r.result.message}`), ...(check?.limits ?? []),
         "A clean result means that these checks found nothing. It does not prove that the project has no mistakes", "Whether people need the product cannot be seen in its code",
       ],

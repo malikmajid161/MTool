@@ -136,7 +136,7 @@ const KEYS: [RegExp, string][] = [
 export async function security(root: string, files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
   const tracked = existsSync(join(root, ".git")) ? await execute(["git", "ls-files"], root, 30) : null;
-  for (const file of tracked?.output.split(/\r?\n/).filter((f) => /(^|\/)\.env(\.(local|production|development))?$/.test(f)) ?? []) {
+  for (const file of tracked?.output.split(/\r?\n/).filter((f) => /(^|\/)\.env(\.(local|production|development))?$/.test(f) && !isTest(f) && !/(^|\/)playgrounds?\//.test(f)) ?? []) {
     found.push(problem({ area: "security", severity: "problem", title: `${file} is stored in Git`, why: "Everybody who can read the repository can read its secrets.", fix: `Run "git rm --cached ${file}", add it to .gitignore, and replace every secret in it. The old ones stay readable in the history.`, evidence: [`git ls-files lists ${file}`] }));
   }
   for (const [pattern, name] of KEYS) for (const p of search(files, pattern)) {
@@ -149,12 +149,12 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
   const ASSIGN = /\b(?:api[_-]?key|apikey|secret|token|password|passwd|access[_-]?key|private[_-]?key|auth[_-]?token|client[_-]?secret)\b["']?\s*[:=]\s*["'`]([^"'`\n]{8,})["'`]/gi;
   const PLACEHOLDER = /^(?:process\.env|import\.meta|\$\{|<|xxx+|your[_-]|changeme|example|placeholder|todo|null|undefined|true|false|\.{3})/i;
   const already = new Set(found.map((p) => `${p.place?.file}:${p.place?.line}`));
-  for (const f of files.filter((x) => /\.([cm]?[jt]sx?|py|rb|go|php|java|ya?ml|env|toml|ini)$/.test(x.file) && !isTest(x.file) && !/\.d\.ts$/.test(x.file))) {
+  for (const f of files.filter((x) => /\.([cm]?[jt]sx?|py|rb|go|php|java|kt|cs|rs|dart|swift|sh|ya?ml|env|toml|ini)$/.test(x.file) && !isTest(x.file) && !/\.d\.ts$/.test(x.file))) {
     const lines = f.text.split("\n");
     lines.forEach((line, i) => {
       const m = ASSIGN.exec(line); ASSIGN.lastIndex = 0;
-      // Not secrets: sentences and HTML autocomplete values (spaces), plain words such as a label, and values that say they are for a test.
-      if (m && (/\s/.test(m[1]!) || /^(?:current|new)-password$|^one-time-code$/.test(m[1]!) || /^[A-Za-z]{1,16}$/.test(m[1]!) || /(?:^|[^a-z])(?:test|dummy|fake|sample|demo)(?:[^a-z]|$)/i.test(m[1]!))) return;
+      // Not secrets: sentences and HTML autocomplete values (spaces), plain words such as a label, and values that say they are for a test, and variables inside a text (PHP, shell).
+      if (m && (/\s/.test(m[1]!) || /^[$#@%]?\{|^\$[a-zA-Z_]|^[a-z]+:\d+$/i.test(m[1]!) || /^(?:current|new)-password$|^one-time-code$/.test(m[1]!) || /^[A-Za-z]{1,16}$/.test(m[1]!) || /(?:^|[^a-z])(?:test|dummy|fake|sample|demo)(?:[^a-z]|$)/i.test(m[1]!))) return;
       if (!m || PLACEHOLDER.test(m[1]!.trim()) || /\b(?:env|config)\s*[.[]/.test(line)) return;
       const key = `${f.file}:${i + 1}`; if (already.has(key)) return; already.add(key);
       const place = placeAt(files, f.file, i + 1);

@@ -3,7 +3,7 @@ name: Windows
 # Runs are never cancelled by a newer push, so every commit gets its own answer.
 on:
   push:
-    paths: ["src/agent/**", "src/jobs.ts", "src/notify.ts", "ui/src/ConnectedFolders.tsx", "ui/src/ChooseProject.tsx", "tests/workspace.test.ts", "tests/connected-folders.browser.ts", ".github/workflows/windows.yml"]
+    paths: ["src/agent/**", "src/jobs.ts", "src/notify.ts", "src/site/**", "src/health/**", "ui/src/ResultCard.tsx", "ui/src/RemoteCards.tsx", "ui/src/ProjectSetup.tsx", "ui/src/target.ts", "ui/src/ConnectedFolders.tsx", "ui/src/ChooseProject.tsx", "tests/workspace.test.ts", "tests/connected-folders.browser.ts", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
       - run: npm ci
-      - run: node --disable-warning=ExperimentalWarning --test tests/workspace.test.ts tests/live.test.ts tests/jobs.test.ts
+      - run: node --disable-warning=ExperimentalWarning --test tests/workspace.test.ts tests/identity.test.ts tests/live.test.ts tests/jobs.test.ts
       - run: npm ci && npm run build
         working-directory: ui
       - run: node --disable-warning=ExperimentalWarning --test tests/connected-folders.browser.ts

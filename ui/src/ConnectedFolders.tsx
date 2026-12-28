@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { Examination, ExaminationStep, ExaminedProblem } from '../../contracts/examination';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Examination, ExaminationStep } from '../../contracts/examination';
 import type { ConnectedFolder, WorkspaceEvent } from '../../contracts/workspace';
 import { post, request } from './api';
-import { DisclosureIcon } from './DisclosureIcon';
 import { Location } from './ReportDetails';
-import './connected-folders.css';
+import { Mark, ResultCard, plural, type CardCheck, type LiveStep } from './ResultCard';
 
 const LABEL: Record<ConnectedFolder['status'], string> = {
   queued: 'Waiting for its turn',
@@ -12,7 +11,6 @@ const LABEL: Record<ConnectedFolder['status'], string> = {
   watching: 'Watching for changes',
   error: 'Needs attention',
 };
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function isFolder(x: unknown): x is ConnectedFolder {
   const f = x as ConnectedFolder;
@@ -23,6 +21,7 @@ function isFolder(x: unknown): x is ConnectedFolder {
 export function useWorkspace() {
   const [folders, setFolders] = useState<ConnectedFolder[]>([]);
   const [lost, setLost] = useState(false);
+  const [live, setLive] = useState<Record<string, LiveStep[]>>({});
   const [notifications, setNotifications] = useState(true);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -36,21 +35,23 @@ export function useWorkspace() {
       if (e.kind === 'snapshot' && Array.isArray(e.folders)) { setFolders(e.folders.filter(isFolder)); setNotifications(e.notifications !== false); }
       else if (e.kind === 'folder' && isFolder(e.state)) {
         const next = e.state;
+        if (next.status === 'queued') setLive((old) => ({ ...old, [next.folder]: [] }));
         setFolders((old) => old.some((f) => f.folder === next.folder) ? old.map((f) => (f.folder === next.folder ? next : f)) : [...old, next]);
       } else if (e.kind === 'notifications') setNotifications(e.on);
       else if (e.kind === 'step') {
-        const { folder, step } = e;
+        const { folder, step, at, shot } = e;
+        setLive((old) => ({ ...old, [folder]: [...(old[folder] ?? []).slice(-199), { at, step, shot }] }));
         setFolders((old) => old.map((f) => (f.folder === folder ? { ...f, step } : f)));
       } else if (e.kind === 'removed') setFolders((old) => old.filter((f) => f.folder !== e.folder));
     };
     return () => source.close();
   }, []);
-  return { folders, lost, notifications };
+  return { folders, lost, notifications, live };
 }
 
 export const connect = (folder: string, allow_runs = false) => post<ConnectedFolder>('/api/workspace', { folder, allow_runs });
 
-export function ConnectedFolders({ folders, lost, notifications, open }: { folders: ConnectedFolder[]; lost: boolean; notifications: boolean; open: (id: string, problem?: string) => void }) {
+export function ConnectedFolders({ folders, lost, notifications, live, open, children }: { children?: ReactNode; live: Record<string, LiveStep[]>; folders: ConnectedFolder[]; lost: boolean; notifications: boolean; open: (id: string, problem?: string) => void }) {
   const [note, setNote] = useState('');
   const [wanted, want] = useState<boolean>(); // shown at once, while the server still works
   async function notify(on: boolean) {
@@ -60,21 +61,34 @@ export function ConnectedFolders({ folders, lost, notifications, open }: { folde
       setNote(!r.on ? 'Notifications are off.' : r.shown ? 'Notifications are on. A sample was sent to your desktop.' : `Notifications are on, but this computer did not show the sample. ${r.message}.`);
     } catch (e) { setNote((e as Error).message); } finally { want(undefined); }
   }
-  if (!folders.length && !lost) return null;
+  if (!folders.length && !lost && !children) return null;
   return (
     <section className="connected" aria-labelledby="connected-title">
       <div className="connected-head">
-        <h2 id="connected-title">Connected folders</h2>
-        <label><input type="checkbox" checked={wanted ?? notifications} disabled={wanted !== undefined} onChange={(e) => void notify(e.target.checked)} />Desktop notifications</label>
+        <h2 id="connected-title">Your checks</h2>
+        {folders.length > 0 && <label><input type="checkbox" checked={wanted ?? notifications} disabled={wanted !== undefined} onChange={(e) => void notify(e.target.checked)} />Desktop notifications</label>}
       </div>
       <p role="status" className="connected-note">{note}</p>
       {lost && <p role="alert">Connection to Mtool lost. Reconnecting…</p>}
-      {folders.map((f) => <FolderCard key={f.folder} state={f} open={open} />)}
+      {folders.map((f) => <FolderCard key={f.folder} state={f} live={live[f.folder]} open={open} />)}
+      {children}
     </section>
   );
 }
 
-function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: string, problem?: string) => void }) {
+const CLEAR: Partial<Record<ExaminationStep['status'], CardCheck['state']>> = { done: 'clear', reused: 'clear' };
+function toCheck(s: ExaminationStep, report: Examination): CardCheck {
+  const had = s.status === 'done' || s.status === 'reused';
+  return {
+    id: s.id, name: s.name, state: CLEAR[s.status] ?? (s.status as CardCheck['state']), message: s.message || s.why,
+    covered: had && s.checked ? plural(s.checked.files, 'file') : undefined,
+    findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, place: p.place, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
+    files: s.checked?.names && { names: s.checked.names, total: s.checked.files },
+    footer: [s.tools.join(', '), s.status === 'reused' ? 'its files did not change, so the last result counts' : had ? `${s.duration_ms} ms` : ''].filter(Boolean).join(', '),
+  };
+}
+
+function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: LiveStep[]; open: (id: string, problem?: string) => void }) {
   const [report, setReport] = useState<Examination>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -103,38 +117,19 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
   return (
-    <article className="connected-folder" data-status={f.status} aria-label={f.project}>
-      <header>
-        <span className="connected-icon"><DisclosureIcon name="folder" /></span>
-        <div><h3>{f.project}</h3><code>{f.folder}</code></div>
-        <b className="connected-status" role="status">{LABEL[f.status]}</b>
-      </header>
-
-      <p className="connected-reason">{f.reason}{f.allow_runs ? '. Tests and pages run too' : '. Source only, nothing was run'}</p>
-      {f.message && <p role="alert">{f.message}</p>}
-
-      {active && <div className="connected-now">
-        <span>{f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting')}</span>
-        {current && current.steps.length > 0 && <>
-          <progress max={current.steps.length} value={finished} aria-label="Checks finished" />
-          <small>{finished} of {current.steps.length} checks</small>
-        </>}
-      </div>}
-
-      {current && !active && current.status !== 'error' && (
-        <div className="report-numbers">
-          {([[count('problem'), 'Problems', 'problem'], [count('warning'), 'Warnings', 'warning'], [count('note'), 'Notes', 'note'], [current.sourceReceipt?.read.length ?? 0, 'Files read', 'files']] as const).map(([value, label, tone]) => (
-            <div key={label} data-tone={value ? tone : 'none'}><strong>{value}</strong>{label}</div>
-          ))}
-        </div>
-      )}
-
-      {current && current.steps.length > 0 && (
-        <div className="connected-checks">
-          {current.steps.map((s) => <Check key={s.id} step={s} folder={f.folder} problems={current.problems.filter((p) => p.step === s.id)} open={(problem) => open(current.examination_id, problem)} />)}
-        </div>
-      )}
-
+    <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
+      reason={f.reason + (f.allow_runs ? '. Tests and pages run too' : '. Source only, nothing was run')} message={f.message} live={live}
+      now={active ? { step: f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting'), done: finished, total: current?.steps.length } : undefined}
+      numbers={current && current.status !== 'error' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length ?? 0, label: 'Files read' } : undefined}
+      checks={current ? current.steps.map((s) => toCheck(s, current)) : []} open={(problem) => open(f.examination_id!, problem)}
+      actions={<>
+        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
+        <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, f.allow_runs))}>Check now</button>
+        {f.allow_runs
+          ? <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, false))}>Source only</button>
+          : !asking && <button type="button" disabled={busy || active} onClick={() => ask(true)}>Run tests too</button>}
+        <button type="button" className="connected-quiet" disabled={busy} onClick={() => void act(() => post('/api/workspace/remove', { folder: f.folder }))}>Disconnect</button>
+      </>}>
       {small > 0 && (
         <details className="connected-check">
           <summary><span className="connected-row"><Mark tone="pending" /><span>{plural(small, 'small change')} since this check</span><small>Not checked yet</small></span></summary>
@@ -161,59 +156,6 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
           </div>
         </div>
       )}
-      <div className="connected-actions">
-        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
-        <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, f.allow_runs))}>Check now</button>
-        {f.allow_runs
-          ? <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, false))}>Source only</button>
-          : !asking && <button type="button" disabled={busy || active} onClick={() => ask(true)}>Run tests too</button>}
-        <button type="button" className="connected-quiet" disabled={busy} onClick={() => void act(() => post('/api/workspace/remove', { folder: f.folder }))}>Disconnect</button>
-      </div>
-    </article>
+    </ResultCard>
   );
-}
-
-const STATE: Record<ExaminationStep['status'], string> = { waiting: 'Waiting', running: 'Checking', done: 'Done', reused: 'Unchanged', blocked: 'Blocked', skipped: 'Not run' };
-
-/** One check: what it looked at and what it found. Everything here was recorded by the engine. */
-function Check({ step: s, problems, folder, open }: { step: ExaminationStep; problems: ExaminedProblem[]; folder: string; open: (problem: string) => void }) {
-  const names = s.checked?.names ?? [], had = s.status === 'done' || s.status === 'reused';
-  const worst = problems.some((p) => p.severity === 'problem') ? 'problem' : problems.some((p) => p.severity === 'warning') ? 'warning' : problems.length ? 'note' : had ? 'clear' : s.status;
-  return (
-    <details className="connected-check" data-tone={worst}>
-      <summary><span className="connected-row">
-        <Mark tone={worst} />
-        <span>{s.name}</span>
-        <small>{had ? [s.checked && plural(s.checked.files, 'file'), problems.length ? plural(problems.length, 'finding') : 'nothing found'].filter(Boolean).join(', ') : STATE[s.status]}</small>
-      </span></summary>
-      <div className="connected-detail">
-        {(!had || !problems.length) && <p>{s.message || s.why}</p>}
-        {problems.map((p) => (
-          <div key={p.id} className="connected-finding">
-            <span className={'severity ' + p.severity}>{p.severity}</span>
-            <div>
-              <button type="button" onClick={() => open(p.id)}>{p.title}</button>
-              {p.place && <Location folder={folder} file={p.place.file} line={p.place.line} />}
-              <p>{p.why}</p>
-              <small>{p.proof === 'ran' ? 'Observed while running' : 'Found in the source'}{p.more_places.length > 0 && `, and in ${plural(p.more_places.length, 'more place')}`}</small>
-            </div>
-          </div>
-        ))}
-        {names.length > 0 && (
-          <details className="connected-files">
-            <summary>Files in this check ({s.checked!.files})</summary>
-            <ul>{names.map((n) => <li key={n}><Location folder={folder} file={n} label={n} line={1} /></li>)}</ul>
-            {s.checked!.files > names.length && <p>The first {names.length} are shown.</p>}
-          </details>
-        )}
-        <small>{[s.tools.join(', '), s.status === 'reused' ? 'its files did not change, so the last result counts' : had ? `${s.duration_ms} ms` : ''].filter(Boolean).join(', ')}</small>
-      </div>
-    </details>
-  );
-}
-
-function Mark({ tone }: { tone: string }) {
-  if (tone === 'running') return <span className="connected-spin" aria-hidden="true" />;
-  const path = tone === 'clear' ? 'M5 10l3.5 3.5L15 7' : tone === 'problem' || tone === 'warning' ? 'M10 5v6m0 3.5v.01' : tone === 'note' ? 'M10 9.5V15m0-9.5v.01' : 'M6 10h8';
-  return <svg className="connected-mark" viewBox="0 0 20 20" aria-hidden="true"><path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }

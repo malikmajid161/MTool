@@ -46,7 +46,7 @@ export function Welcome(){
           {hosted && <div className="host-note">Run checks right in your browser. <a href="#setup">Browser limits</a></div>}
           <div className="start-actions">
             <a href={destination('?projects')}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3zM3 11h18"/></svg>Open projects</a>
-            <a href={destination('?site')}><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q3 12 12 21Q21 12 12 3"/></svg>Check a website</a>
+            <a href={destination(hosted?'?site':'?projects')}><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q3 12 12 21Q21 12 12 3"/></svg>Check a website</a>
           </div>
           <a className="guide-jump" href="#assistant">Ask Mtool for help <span aria-hidden="true">↓</span></a>
         </div>

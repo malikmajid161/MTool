@@ -2,11 +2,13 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import type { AreaResult, HealthArea } from "../../contracts/health.ts";
-import { isTest, placeAt, search, type SourceFile } from "./source.ts";
+import { ANY_CODE, foreign, isTest, placeAt, search, type SourceFile } from "./source.ts";
 import type { AreaReport, Found, Part } from "./tools.ts";
 
 const CODE = /\.[cm]?[jt]sx?$/;
-const code = (f: SourceFile) => CODE.test(f.file) && !isTest(f.file) && !/\.d\.ts$/.test(f.file);
+const code = (f: SourceFile) => !foreign(f) && CODE.test(f.file) && !isTest(f.file) && !/\.d\.ts$/.test(f.file);
+const anyCode = (f: SourceFile) => !foreign(f) && ANY_CODE.test(f.file) && !isTest(f.file) && !/\.d\.ts$/.test(f.file);
+const UNREAD = "No program code was found in a language that this check can read";
 /** SQL at the start of a text, in capitals or in small letters. "Select a file from the list" is prose. */
 const SQL = /^\s*(?:SELECT\b[\s\S]+?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|select\b[\s\S]+?\bfrom\b|insert\s+into\b|update\s+\S+\s+set\b|delete\s+from\b)/;
 /** The end of a text after which a value is expected: `name = `, `name = '`, `LIKE '%`, `VALUES (1, `. */
@@ -26,7 +28,13 @@ export function joinedSql(file: string, text: string): number[] {
       const inside = slots && [...body.matchAll(slots)].some((s) => s.index >= start && WANTS_VALUE.test(body.slice(0, s.index)));
       if (inside || (WANTS_VALUE.test(body) && /^\s*\+\s*[a-z_]/.test(after))) at.push(line(m.index));
     }
-  } else for (const m of text.matchAll(/(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\+\s*[a-z_$]/g)) if (SQL.test(m[2]!) && WANTS_VALUE.test(m[2]!)) at.push(line(m.index));
+  } else {
+    if (/\.go$/.test(file)) for (const m of text.matchAll(/\bSprintf\(\s*(["`])((?:(?!\1)[\s\S])*)\1\s*,/g)) if (SQL.test(m[2]!) && [...m[2]!.matchAll(/%[sv]/g)].some((s) => WANTS_VALUE.test(m[2]!.slice(0, s.index)))) at.push(line(m.index));
+    if (/\.php$/.test(file)) for (const m of text.matchAll(/"((?:\\.|[^"\\])*)"/g)) if (SQL.test(m[1]!) && [...m[1]!.matchAll(/\{?\$[a-zA-Z_]/g)].some((s) => WANTS_VALUE.test(m[1]!.slice(0, s.index)))) at.push(line(m.index));
+    if (/\.php$/.test(file)) for (const m of text.matchAll(/(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\.\s*\$[a-zA-Z_]/g)) if (SQL.test(m[2]!) && WANTS_VALUE.test(m[2]!)) at.push(line(m.index));
+    if (/\.(cs|kt|dart)$/.test(file)) for (const m of text.matchAll(/\$?@?"((?:\\.|[^"\\])*)"/g)) { const slot = file.endsWith(".cs") ? (m[0].startsWith("$") ? /\{[a-zA-Z_]/g : null) : /\$\{?[a-zA-Z_]/g; if (slot && SQL.test(m[1]!) && [...m[1]!.matchAll(slot)].some((s) => WANTS_VALUE.test(m[1]!.slice(0, s.index)))) at.push(line(m.index)); }
+    for (const m of text.matchAll(/(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\+\s*[a-z_$]/g)) if (SQL.test(m[2]!) && WANTS_VALUE.test(m[2]!)) at.push(line(m.index));
+  }
   // A query that grows line by line: q = "SELECT ..."; q += " AND name = '" + name + "'"
   const queries = new Set([...text.matchAll(/([A-Za-z_$][\w$]*)\s*(?::\s*\w+\s*)?=\s*\(?\s*[fFrRbBuU]{0,2}(?:"""|'''|["'`])\s*(?:SELECT|INSERT|UPDATE|DELETE|select|insert|update|delete)\s/g)].map((m) => m[1]!));
   const grows = /^[ \t]*([A-Za-z_$][\w$]*)[ \t]*(?:\+=|=[ \t]*\1[ \t]*\+)[ \t]*(.+)$/gm;
@@ -38,6 +46,7 @@ type Draft = Pick<Found, "severity" | "title" | "why" | "fix"> & Partial<Found>;
 function collect(area: HealthArea, good: string) {
   const problems: Found[] = [];
   return {
+    any: () => problems.length > 0,
     add: (d: Draft) => void problems.push({ area, place: null, evidence: [], more_places: [], ...d }),
     done: (checked = true, absent = ""): AreaReport => ({ problems, result: { area, status: !checked ? "not_checked" : problems.some((p) => p.severity !== "note") ? "problems" : "good", message: !checked ? absent : problems.length ? `${problems.length} finding${problems.length === 1 ? "" : "s"}` : good } satisfies AreaResult }),
   };
@@ -87,18 +96,21 @@ export function database(files: SourceFile[]): AreaReport {
   const seen = new Set<string>();
   for (const f of files.filter(code)) for (const m of f.text.matchAll(/`([^`]*\b(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM|WHERE)\b[^`]*)`/gi)) {
     const sql = m[1]!;
+    // It must begin like a query, or like the rest of one. `import x from ${file}` is JavaScript.
+    if (!SQL.test(sql) && !/^\s*(?:WHERE|AND|OR|SET|VALUES)\b/.test(sql)) continue;
     // A value position being interpolated — `= ${`, `'${`, `VALUES (… ${`, `LIKE '${`, `WHERE … ${`, `SET … ${`.
     if (!/(?:=\s*'?\$\{|'\$\{|VALUES\s*\([^)]*\$\{|LIKE\s*'?\$\{|\bWHERE\b[^`]*\$\{|\bSET\b[^`]*\$\{)/i.test(sql)) continue;
     const line = f.text.slice(0, m.index).split("\n").length, key = `${f.file}:${line}`;
     if (seen.has(key)) continue; seen.add(key);
     r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
   }
-  for (const f of files.filter((x) => !isTest(x.file) && (code(x) || x.file.endsWith(".py")))) for (const line of joinedSql(f.file, f.text)) {
+  for (const f of files.filter((x) => !isTest(x.file) && ANY_CODE.test(x.file))) for (const line of joinedSql(f.file, f.text)) {
     const key = `${f.file}:${line}`;
     if (seen.has(key)) continue; seen.add(key);
-    r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: f.file.endsWith(".py") ? "Put %s (or ?) in the text and pass the value as the second argument of execute(), instead of building the string." : "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
+    r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: !CODE.test(f.file) && !f.file.endsWith(".py") ? "Use a prepared statement: put a placeholder (? or @name) in the text and pass the value separately." : f.file.endsWith(".py") ? "Put %s (or ?) in the text and pass the value as the second argument of execute(), instead of building the string." : "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
   }
-  return r.done(columns.length > 0 || files.some((f) => /\.py$/.test(f.file) && /["'](?:""|'')?\s*(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)) || files.some((f) => /\.query\(|`[^`]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)), "No SQL schema or query was found");
+  const query = /["'`]\s*(?:SELECT\b[^"'`]+?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|select\b[^"'`]+?\bfrom\b|insert\s+into\b|update\s+\S+\s+set\b|delete\s+from\b)/;
+  return r.done(columns.length > 0 || r.any() || files.some((f) => ANY_CODE.test(f.file) && !isTest(f.file) && query.test(f.text)), "No SQL schema or query was found");
 }
 
 export function reliability(files: SourceFile[]): AreaReport {
@@ -112,7 +124,12 @@ export function reliability(files: SourceFile[]): AreaReport {
     if (pool && !/\.on\(\s*["']error["']/.test(f.text)) r.add({ severity: "warning", title: "A lost database connection can stop the whole app", why: "The pool reports such an error as an event. Node.js ends the program when nobody listens.", fix: 'Add pool.on("error", (error) => console.error(error)).', place: placeAt(files, f.file, f.text.slice(0, pool.index).split("\n").length) });
   }
   if (server.length && !own.some((f) => /SIGTERM/.test(f.text))) r.add({ severity: "note", title: "The server does not react to a stop signal", why: "A new release cuts off requests that are still running.", fix: "On SIGTERM, stop taking requests, finish the open ones, close the database, then end.", place: (() => { const f = server[0]!; return placeAt(files, f.file, Math.max(1, f.lines.findIndex((l) => /createServer\(|\.listen\(/.test(l)) + 1)); })() });
-  return r.done();
+  // The same mistake in other languages. A name such as "ignored", or a comment, says that it is on purpose.
+  for (const f of files.filter((x) => anyCode(x) && !code(x))) {
+    const empty = f.file.endsWith(".py") ? /^[ \t]*except\b(?![^\n]*(?:ImportError|KeyboardInterrupt))[^\n:#]*:[ \t]*(?:\n[ \t]+)?pass[ \t]*$/gm : /\bcatch\s*\((?![^)]*(?:\b(?:ignored?|expected|_)\s*\)|Cancell?ed|Interrupted))[^)]*\)\s*\{\s*\}/g;
+    for (const m of f.text.matchAll(empty)) r.add({ severity: "warning", title: "An error is caught and thrown away", why: "The failure leaves no trace, so nobody can find it later.", fix: "Handle the error, log it, or write in a comment why it may be ignored.", place: placeAt(files, f.file, f.text.slice(0, m.index).split("\n").length + (/^\s*\n/.test(m[0]) ? 1 : 0)) });
+  }
+  return r.done(files.some((f) => anyCode(f) && /\.(?:[cm]?[jt]sx?|py|java|kt|cs|php|dart|cpp|cc|swift)$/.test(f.file)), UNREAD);
 }
 
 /** npm keeps one lock file for all packages of a workspace. */
@@ -138,7 +155,7 @@ export async function delivery(root: string, all: Part[], files: SourceFile[]): 
       else if (/(alpha|beta|rc|canary|next)/.test(v)) r.add({ severity: "note", title: `${name} is an unfinished version (${v})`, why: "It can still change or have known faults.", fix: "Check whether a finished version exists. If not, write down why this one is needed.", place: at(`"${name}"`) });
     }
   }
-  if (!["CHANGELOG.md", "CHANGES.md"].some((n) => existsSync(join(root, n)))) r.add({ severity: "note", title: "There is no list of changes", why: "Users cannot see what a new version does or breaks.", fix: "Start CHANGELOG.md with the first release." });
+  if (!(await readdir(root)).some((n) => /^(?:change(?:s|log)|history|release[-_ ]?notes|releases|news)(?:\.|$)/i.test(n))) r.add({ severity: "note", title: "There is no list of changes", why: "Users cannot see what a new version does or breaks.", fix: "Start CHANGELOG.md with the first release." });
   return r.done();
 }
 
@@ -146,7 +163,7 @@ export async function documents(root: string, all: Part[]): Promise<AreaReport> 
   const r = collect("documents", "The commands and links in the documents exist");
   const readme = (await readdir(root)).find((n) => /^readme(\.|$)/i.test(n));
   if (!readme) { r.add({ severity: "warning", title: "The project has no README", why: "A new developer cannot tell what it is or how to start it.", fix: "Add a README: what it does, for whom, how to start it, what it cannot do." }); return r.done(); }
-  if (!["LICENSE", "LICENSE.md", "LICENSE.txt"].some((n) => existsSync(join(root, n)))) r.add({ severity: "note", title: "The project has no license", why: "Others may read the code but may not legally use it.", fix: "Add a LICENSE file, or state in the README that all rights are reserved." });
+  if (!(await readdir(root)).some((n) => /^(?:licen[cs]e|copying|unlicense)/i.test(n))) r.add({ severity: "note", title: "The project has no license", why: "Others may read the code but may not legally use it.", fix: "Add a LICENSE file, or state in the README that all rights are reserved." });
   const scripts = new Set(all.flatMap((p) => Object.keys(p.pkg.scripts ?? {})));
   const pages = [readme, ...(await readdir(join(root, "docs")).catch(() => [])).filter((n) => n.endsWith(".md")).map((n) => `docs/${n}`)];
   for (const page of pages) {
@@ -154,7 +171,7 @@ export async function documents(root: string, all: Part[]): Promise<AreaReport> 
     lines.forEach((l, i) => {
       const place = { file: page, line: i + 1, first_line: Math.max(1, i), lines: lines.slice(Math.max(0, i - 1), i + 2), certainty: "exact" as const };
       for (const m of l.matchAll(/npm run ([\w:-]+)/g)) if (!scripts.has(m[1]!)) r.add({ severity: "problem", title: `${page} names a command that does not exist: npm run ${m[1]}`, why: "A new developer fails at this step.", fix: "Correct the command or add the script to package.json.", place });
-      for (const m of l.matchAll(/\]\((?!https?:|#|mailto:)([^)\s#]+)/g)) if (!existsSync(join(root, normalize(join(dirname(page), decodeURI(m[1]!)))))) r.add({ severity: "problem", title: `${page} links to a missing file: ${m[1]}`, why: "The reader reaches nothing.", fix: "Correct or remove the link.", place });
+      for (const m of l.matchAll(/\]\((?!https?:|#|mailto:)([^)\s#]+)/g)) if (!/^\/[^.]*$/.test(m[1]!) && !existsSync(join(root, normalize(join(dirname(page), decodeURI(m[1]!)))))) r.add({ severity: "problem", title: `${page} links to a missing file: ${m[1]}`, why: "The reader reaches nothing.", fix: "Correct or remove the link.", place });
     });
   }
   return r.done();
@@ -163,14 +180,14 @@ export async function documents(root: string, all: Part[]): Promise<AreaReport> 
 const LONG_FILE = 500, LONG_LINE = 220;
 export function structure(files: SourceFile[]): AreaReport {
   const r = collect("structure", "Files have a readable size and tests are not switched off");
-  const own = files.filter(code);
-  const large = own.filter((x) => x.lines.length > LONG_FILE).sort((a, b) => b.lines.length - a.lines.length);
+  const own = files.filter(code), every = files.filter(anyCode);
+  const large = every.filter((x) => x.lines.length > LONG_FILE).sort((a, b) => b.lines.length - a.lines.length);
   if (large.length) r.add({ severity: "warning", title: large.length === 1 ? `${large[0]!.file} has ${large[0]!.lines.length} lines` : `${large.length} files have more than ${LONG_FILE} lines`, why: "Large files collect several duties. Changes in them collide and are hard to review.", fix: "Split them by duty. Start with the one that changes most often.", place: placeAt(files, large[0]!.file, 1), more_places: large.slice(1, 20).map((f) => ({ file: f.file, line: 1 })), evidence: large.slice(0, 8).map((f) => `${f.file}: ${f.lines.length} lines`) });
-  const dense = own.map((f) => ({ f, long: f.lines.flatMap((l, i) => (l.length > LONG_LINE ? [i + 1] : [])) })).filter((x) => x.long.length >= 5).sort((a, b) => b.long.length - a.long.length);
+  const dense = every.map((f) => ({ f, long: f.lines.flatMap((l, i) => (l.length > LONG_LINE ? [i + 1] : [])) })).filter((x) => x.long.length >= 5).sort((a, b) => b.long.length - a.long.length);
   if (dense.length) r.add({ severity: "warning", title: `${dense.length} file${dense.length === 1 ? " has" : "s have"} many lines over ${LONG_LINE} characters`, why: "A reviewer cannot see the whole statement, and a change of one word marks the whole line.", fix: "Break long statements. A formatter such as Prettier does it for the whole project.", place: placeAt(files, dense[0]!.f.file, dense[0]!.long[0]!), more_places: dense.slice(1, 20).map((x) => ({ file: x.f.file, line: x.long[0]! })), evidence: dense.slice(0, 5).map((x) => `${x.f.file}: ${x.long.length} long lines`) });
   for (const p of search(files, /\b(?:it|test|describe)\.(only|skip)\(/, isTest)) r.add({ severity: "problem", title: /\.only\(/.test(p.lines.join("")) ? "Only one test runs, the others are switched off" : "A test is switched off", why: "The test run looks good although part of it did not run.", fix: "Remove .only or .skip, or delete the test with a reason.", place: p });
   const tested = files.filter((f) => isTest(f.file)).map((f) => f.text).join("\n");
   const untested = own.filter((f) => f.lines.length > 40 && /\bexport\s+(default|async|function|class|const)\b/.test(f.text) && !tested.includes(f.file.split("/").at(-1)!.replace(/\.[^.]+$/, "")));
   if (tested && untested.length) r.add({ severity: "warning", title: `${untested.length} source files are named in no test`, why: "A mistake in them is found by users first. They may still be covered through other files.", fix: "Begin with the file that handles money, access or deletion.", place: placeAt(files, untested[0]!.file, 1), more_places: untested.slice(1, 20).map((f) => ({ file: f.file, line: 1 })) });
-  return r.done();
+  return r.done(every.length > 0, UNREAD);
 }

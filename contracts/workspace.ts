@@ -39,5 +39,5 @@ export type WorkspaceEvent =
   | { kind: "snapshot"; at: string; folders: ConnectedFolder[]; notifications: boolean }
   | { kind: "notifications"; at: string; on: boolean }
   | { kind: "folder"; at: string; state: ConnectedFolder }
-  | { kind: "step"; at: string; folder: string; step: string }
+  | { kind: "step"; at: string; folder: string; step: string; /** GET this path for a picture of what the browser shows. */ shot?: string }
   | { kind: "removed"; at: string; folder: string };

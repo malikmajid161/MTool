@@ -73,7 +73,8 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
 
     const visit = async (url: string) => {
       say(`Checking ${url}`);
-      const { page, links } = await visitPage({ context, url, id: `p${check.pages.length + 1}`, folder, screenshotUrl, findings });
+      const { page, links } = await visitPage({ context, url, id: `p${check.pages.length + 1}`, folder, screenshotUrl, findings, limit: (text) => check.limits.push(text) });
+      say(`Checked ${page.url}`, page.screenshots.desktop ?? undefined);
       // A page can change its own address, so the asked and the final address both count as visited.
       visited.add(url).add(page.url);
       if (page.status && page.status < 400 && page.controls && (page.controls.forms || page.controls.buttons || page.controls.fields)) {

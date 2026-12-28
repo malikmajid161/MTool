@@ -1,4 +1,4 @@
-import {destination} from './hosted';
+import {destination, hosted} from './hosted';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 const ReportChat = lazy(() => import('./ReportChat').then(m=>({default:m.ReportChat})));
 type Theme = 'system' | 'light' | 'dark';
@@ -36,7 +36,7 @@ export function Header() {
     return () => media.removeEventListener('change',sync);
   }, []);
   const params = new URLSearchParams(location.search);
-  const current = ['projects','review','examination'].some(k=>params.has(k)) ? '?projects' : params.has('recipes') ? '?recipes' : params.has('tools') ? '?tools' : params.has('investigation')
+  const current = ['projects','review','examination', ...(hosted ? [] : ['site'])].some(k=>params.has(k)) ? '?projects' : params.has('recipes') ? '?recipes' : params.has('tools') ? '?tools' : params.has('investigation')
     ? '?investigation'
     : params.has('check') || params.has('trace')
       ? '?trace'
@@ -86,7 +86,8 @@ export function Header() {
   );
   const navigation = (
     <nav id="destinations" popover={wide ? undefined : 'auto'} className="destinations" aria-label="Workbench">
-      {pages.map(([name, url, icon]) => (
+      {/* On this computer a website is checked from Projects, like a folder or a repository. */}
+      {pages.filter(([, url]) => hosted || url !== '?site').map(([name, url, icon]) => (
         <a
           key={url}
           href={destination(url)}

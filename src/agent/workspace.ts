@@ -11,7 +11,7 @@ import type { Examination } from "../../contracts/examination.ts";
 import type { ChangeSet, ConnectedFolder, WorkspaceEvent } from "../../contracts/workspace.ts";
 import { bigChange, difference, isIgnored, isWatched, snapshot, type Snapshot } from "./big-change.ts";
 
-export interface StartRequest { folder: string; allow_runs: boolean; signal: AbortSignal; /** Await this when the turn has come, before the first file is read. */ started: (id: string) => Promise<void>; step: (text: string) => void }
+export interface StartRequest { folder: string; allow_runs: boolean; signal: AbortSignal; /** Await this when the turn has come, before the first file is read. */ started: (id: string) => Promise<void>; step: (text: string, shot?: string) => void }
 /** An examination that Mtool started by itself has ended. */
 export interface Finished { folder: string; project: string; reason: string; report: Examination | null; error: string | null }
 export interface WorkspaceOptions {
@@ -196,7 +196,7 @@ export class Workspace {
           seen = await snapshot(x.state.folder);
           this.#update(x, { pending: NONE });
         },
-        step: (step) => { x.state.step = step; if (!x.stop.signal.aborted) this.#send({ kind: "step", at: new Date().toISOString(), folder: x.state.folder, step }); },
+        step: (step, shot) => { x.state.step = step; if (!x.stop.signal.aborted) this.#send({ kind: "step", at: new Date().toISOString(), folder: x.state.folder, step, ...(shot && { shot }) }); },
       });
       report = e;
       if (e.status === "error") failed = e.error ?? e.summary;
