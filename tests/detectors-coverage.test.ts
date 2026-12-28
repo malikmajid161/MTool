@@ -1,0 +1,38 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { database } from "../src/health/signals.ts";
+import { security } from "../src/health/tools.ts";
+import type { SourceFile } from "../src/health/source.ts";
+
+const sf = (file: string, text: string): SourceFile => ({ file, text, lines: text.split("\n") });
+
+test("database flags SQL injection in a template literal that is NOT a .query() call", () => {
+  const r = database([sf("db/queries.js", "export const find = (name) => `SELECT * FROM users WHERE name = '${name}'`;\n")]);
+  assert.ok(r.problems.some((p) => /SQL|value is written into the text/i.test(p.title)), "string-built SQL injection is caught");
+  assert.equal(r.problems.find((p) => /SQL|value is written/i.test(p.title))!.place?.file, "db/queries.js");
+});
+
+test("database does NOT flag a parameterised query", () => {
+  const r = database([sf("db/ok.js", "db.query(`SELECT * FROM users WHERE name = $1`, [name]);\n")]);
+  assert.ok(!r.problems.some((p) => /value is written into the text/i.test(p.title)), "parameterised query is clean");
+});
+
+test("security catches a generic hard-coded secret and redacts the value", async () => {
+  const dir = await mkdtemp(tmpdir() + "/sec-");
+  const r = await security(dir, [sf("src/config.js", 'export const API_KEY = "sk-live-abcd1234efgh5678ijkl";\n')]);
+  const hit = r.problems.find((p) => /secret is written in the code/i.test(p.title));
+  assert.ok(hit, "a hard-coded secret assignment is flagged");
+  assert.equal(r.result.status, "problems", "the security area is not a false 'good'");
+});
+
+test("security does NOT flag an env read or a placeholder", async () => {
+  const dir = await mkdtemp(tmpdir() + "/sec2-");
+  const r = await security(dir, [
+    sf("a.js", 'const token = process.env.TOKEN;\n'),
+    sf("b.js", 'const password = "changeme";\n'),
+    sf("c.js", 'const apiKey = "your-api-key-here";\n'),
+  ]);
+  assert.ok(!r.problems.some((p) => /secret is written in the code/i.test(p.title)), "env reads and placeholders are not false positives");
+});

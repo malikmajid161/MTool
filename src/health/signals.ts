@@ -56,11 +56,18 @@ export function database(files: SourceFile[]): AreaReport {
     if (c.references && !indexed.has(`${c.table}.${c.name}`)) r.add({ severity: "warning", title: `${c.table}.${c.name} points to another table without an index`, why: "Joins and deletes read the whole table, which gets slow as it grows.", fix: `Add: CREATE INDEX ON ${c.table} (${c.name});`, place });
     if (/^timestamp(?! with time zone)(\s|$|\()/i.test(c.type) && !/tz/i.test(c.type)) r.add({ severity: "warning", title: `${c.table}.${c.name} stores a time without its zone`, why: "The same row shows another hour on a server in another country.", fix: `Use TIMESTAMPTZ for ${c.name}.`, place });
   }
-  for (const f of files.filter(code)) for (const m of f.text.matchAll(/\.query\(\s*`([^`]*)`/g)) {
-    // Values belong into parameters. Names that were quoted on purpose are left to a person.
-    if (/(?:=|VALUES\s*\(|LIKE)\s*'?\$\{/i.test(m[1]!)) r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: "Put $1 in the text and pass the value in the list of parameters.", place: placeAt(files, f.file, f.text.slice(0, m.index).split("\n").length) });
+  // SQL injection: a value interpolated into the TEXT of a query. Catch it in any template literal that reads
+  // like SQL (not only inside a .query(`…`) call — projects often build the string first and pass it later).
+  const seen = new Set<string>();
+  for (const f of files.filter(code)) for (const m of f.text.matchAll(/`([^`]*\b(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|FROM|WHERE)\b[^`]*)`/gi)) {
+    const sql = m[1]!;
+    // A value position being interpolated — `= ${`, `'${`, `VALUES (… ${`, `LIKE '${`, `WHERE … ${`, `SET … ${`.
+    if (!/(?:=\s*'?\$\{|'\$\{|VALUES\s*\([^)]*\$\{|LIKE\s*'?\$\{|\bWHERE\b[^`]*\$\{|\bSET\b[^`]*\$\{)/i.test(sql)) continue;
+    const line = f.text.slice(0, m.index).split("\n").length, key = `${f.file}:${line}`;
+    if (seen.has(key)) continue; seen.add(key);
+    r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
   }
-  return r.done(columns.length > 0 || files.some((f) => /\.query\(/.test(f.text)), "No SQL schema or query was found");
+  return r.done(columns.length > 0 || files.some((f) => /\.query\(|`[^`]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)), "No SQL schema or query was found");
 }
 
 export function reliability(files: SourceFile[]): AreaReport {
