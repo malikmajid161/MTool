@@ -3,6 +3,7 @@ import type { Examination, ExaminationStep } from '../../contracts/examination';
 import type { ConnectedFolder, WorkspaceEvent } from '../../contracts/workspace';
 import { post, request } from './api';
 import { Location } from './ReportDetails';
+import { rememberRun } from './RunReturn';
 import { Mark, ResultCard, plural, type CardCheck, type LiveStep } from './ResultCard';
 
 const LABEL: Record<ConnectedFolder['status'], string> = {
@@ -23,6 +24,10 @@ export function useWorkspace() {
   const [lost, setLost] = useState(false);
   const [live, setLive] = useState<Record<string, LiveStep[]>>({});
   const [notifications, setNotifications] = useState(true);
+  const runningId = folders.find(f => f.status === 'running')?.examination_id;
+  useEffect(() => {
+    if (runningId) rememberRun('examination', runningId);
+  }, [runningId]);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/workspace/events');
@@ -81,6 +86,7 @@ function toCheck(s: ExaminationStep, report: Examination): CardCheck {
   const had = s.status === 'done' || s.status === 'reused';
   return {
     id: s.id, name: s.name, state: CLEAR[s.status] ?? (s.status as CardCheck['state']), message: s.message || s.why,
+    found: had ? s.found : undefined,
     covered: had && s.checked ? plural(s.checked.files, 'file') : undefined,
     findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, place: p.place, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
     files: s.checked?.names && { names: s.checked.names, total: s.checked.files },
@@ -90,46 +96,69 @@ function toCheck(s: ExaminationStep, report: Examination): CardCheck {
 
 function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: LiveStep[]; open: (id: string, problem?: string) => void }) {
   const [report, setReport] = useState<Examination>();
+  const [unavailable, setUnavailable] = useState(false);
+  const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [asking, ask] = useState(false);
   const active = f.status === 'running' || f.status === 'queued';
+  // While queued the workspace still holds the previous examination's id.
+  const reportId = f.status === 'queued' ? null : f.examination_id;
 
   // The steps and findings come from the examination itself, also while it runs.
   useEffect(() => {
-    if (!f.examination_id) return;
+    setUnavailable(false);
+    if (!reportId) return;
     const stop = new AbortController();
-    request<Examination>('/api/examinations/' + encodeURIComponent(f.examination_id), { cache: 'no-store', signal: stop.signal })
-      .then((next) => { if (!stop.signal.aborted && Array.isArray(next.steps) && Array.isArray(next.problems)) setReport(next); })
-      .catch(() => { /* The card keeps the last report. The next event asks again. */ });
+    request<Examination>('/api/examinations/' + encodeURIComponent(reportId), {
+      cache: 'no-store', signal: AbortSignal.any([stop.signal, AbortSignal.timeout(15000)])
+    }).then((next) => {
+      if (stop.signal.aborted) return;
+      if (next.examination_id !== reportId || next.folder !== f.folder ||
+          !Array.isArray(next.steps) || !Array.isArray(next.problems) ||
+          !['running','finished','stopped','error'].includes(next.status) ||
+          (!active && next.status === 'running')) {
+        setUnavailable(true);
+        return;
+      }
+      setReport(next);
+    }).catch(() => { if (!stop.signal.aborted) setUnavailable(true); });
     return () => stop.abort();
-  }, [f.examination_id, f.status, f.step]);
+  }, [reportId, f.folder, f.status, f.step, active, revision]);
 
   async function act(work: () => Promise<unknown>) {
     setBusy(true); setError('');
     try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
-  const current = report?.examination_id === f.examination_id ? report : undefined;
+  const current = !unavailable && report?.examination_id === reportId && (active || report.status !== 'running') ? report : undefined;
+  const complete = !active && current?.status === 'finished';
   const count = (severity: string) => current!.problems.filter((p) => p.severity === severity).length;
-  const fixes = active ? 0 : current?.problems.filter((p) => p.repair?.verified).length ?? 0;
+  const fixes = complete ? current.problems.filter((p) => p.repair?.verified).length : 0;
   const small = f.pending.added + f.pending.changed + f.pending.deleted;
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
   return (
     <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
-      reason={f.reason + (f.allow_runs ? '. Tests and pages run too' : '. Source only, nothing was run')} message={f.message} live={live}
+      reason={f.reason + (f.allow_runs ? ' · Tests and browser checks allowed' : ' · Source only')} message={f.message} live={f.status === 'queued' ? [] : live}
       now={active ? { step: f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting'), done: finished, total: current?.steps.length } : undefined}
-      numbers={current && current.status !== 'error' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length ?? 0, label: 'Files read' } : undefined}
+      numbers={complete ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length, label: 'Files read' } : undefined}
       checks={current ? current.steps.map((s) => toCheck(s, current)) : []} open={(problem) => open(f.examination_id!, problem)}
       actions={<>
-        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
+        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'queued' ? 'Open previous report' : f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
         <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, f.allow_runs))}>Check now</button>
         {f.allow_runs
           ? <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, false))}>Source only</button>
           : !asking && <button type="button" disabled={busy || active} onClick={() => ask(true)}>Run tests too</button>}
         <button type="button" className="connected-quiet" disabled={busy} onClick={() => void act(() => post('/api/workspace/remove', { folder: f.folder }))}>Disconnect</button>
       </>}>
+      {unavailable && reportId && <p role="alert">Could not load the latest check details.{' '}
+        <button type="button" onClick={() => reload(n => n + 1)}>Reload details</button>
+      </p>}
+      {current?.status === 'stopped' && <p role="status">Check stopped. Results are incomplete.</p>}
+
+      {complete && current.sourceReceipt?.read.length === 0 && <p>No source files were read. Other checks may still have results.</p>}
+      {complete && current.sourceReceipt?.limited && <p>Source file limit reached. Coverage is partial.</p>}
       {small > 0 && (
         <details className="connected-check">
           <summary><span className="connected-row"><Mark tone="pending" /><span>{plural(small, 'small change')} since this check</span><small>Not checked yet</small></span></summary>

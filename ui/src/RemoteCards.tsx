@@ -1,3 +1,4 @@
+import { rememberRun } from './RunReturn';
 import { useEffect, useState } from 'react';
 import type { HealthArea, HealthListItem, HealthReview } from '../../contracts/health';
 import type { SiteCategory, SiteCheck, SiteCheckListItem } from '../../contracts/site';
@@ -16,10 +17,12 @@ export async function startRemote(target: Extract<Target, { kind: 'github' | 'we
   if (target.kind === 'github') {
     const { review_id } = await post<{ review_id: string }>('/api/health-reviews', { repository: 'https://github.com/' + target.value, allow_runs: false });
     if (typeof review_id !== 'string' || !ID.test(review_id)) throw Error('Invalid report identifier');
+    rememberRun('review', review_id);
     return { kind: 'github', id: review_id, target: target.value, at };
   }
   const { site_check_id } = await post<{ site_check_id: string }>('/api/site-checks', { url: target.value, allowed: true, max_pages: pages, flows: [] });
   if (typeof site_check_id !== 'string' || !ID.test(site_check_id)) throw Error('Invalid report identifier');
+  rememberRun('site', site_check_id);
   return { kind: 'website', id: site_check_id, target: target.value, at };
 }
 
@@ -99,7 +102,7 @@ function GitHubCard({ item, unfold, again }: { item: Remote; unfold: boolean; ag
   return <ResultCard kind="github" title={item.target.split('/')[1] ?? item.target} address={'github.com/' + item.target} status={error ? 'Needs attention' : status(data?.status)} tone={error ? 'error' : tone(data?.status)}
     reason={`${time(data?.started_at ?? item.at)}. Source only, nothing was run`} message={error || data?.error}
     live={live} now={running ? { step: step || data.summary || 'Starting' } : undefined}
-    numbers={data?.status === 'finished' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: data.sourceReceipt?.read.length ?? 0, label: 'Files read' } : undefined}
+    numbers={data?.status === 'finished' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: data.sourceReceipt?.read.length, label: 'Files read' } : undefined}
     checks={checks} unfold={unfold} open={(id) => location.assign(report + '#finding-' + encodeURIComponent(id))}
     actions={<><a className="connected-open" href={report}>{running ? 'Open live report' : 'Open full report'}</a><Again item={item} again={again} active={running} /></>} />;
 }

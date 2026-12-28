@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Mtool</title>
+  <rect width="64" height="64" rx="16" fill="#224DD3"/>
+  <path fill="#FFF" d="M10 48V16h9l13 15 13-15h9v32H44V31L32 45 20 31v17z"/>
+  <path fill="#84F1E6" d="M25 14h14l-7 8z"/>
+</svg>

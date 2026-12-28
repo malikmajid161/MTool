@@ -13,6 +13,7 @@ export interface CardCheck {
   /** What it covered, such as "15 files". */
   covered?: string;
   message?: string;
+  found?: number;
   findings: CardFinding[];
   files?: { names: string[]; total: number };
   footer?: string;
@@ -24,11 +25,11 @@ export function ResultCard({ kind, title, address, status, tone, reason, message
   title: string; address: string; status: string; tone: 'idle' | 'running' | 'error';
   reason: string; message?: string | null;
   now?: { step: string; done?: number; total?: number };
-  numbers?: { problems: number; warnings: number; notes: number; covered: number; label: string };
+  numbers?: { problems: number; warnings: number; notes: number; covered?: number; label: string };
   live?: LiveStep[]; checks: CardCheck[]; folder?: string; open: (finding: string) => void;
   children?: ReactNode; actions: ReactNode; unfold?: boolean;
 }) {
-  const found = checks.filter((c) => c.findings.length).length;
+  const found = checks.filter((c) => c.found || c.findings.length).length;
   return (
     <article className="connected-folder" data-status={tone} aria-label={title}>
       <header>
@@ -45,7 +46,7 @@ export function ResultCard({ kind, title, address, status, tone, reason, message
       {live.length > 0 && <Live steps={live} running={!!now} />}
       {numbers && !now && (
         <div className="report-numbers">
-          {([[numbers.problems, 'Problems', 'problem'], [numbers.warnings, 'Warnings', 'warning'], [numbers.notes, 'Notes', 'note'], [numbers.covered, numbers.label, 'files']] as const).map(([value, label, look]) => (
+          {([[numbers.problems, 'Problems', 'problem'], [numbers.warnings, 'Warnings', 'warning'], [numbers.notes, 'Notes', 'note'], [numbers.covered, numbers.label, 'files']] as const).map(([value, label, look]) => value !== undefined && (
             <div key={label} data-tone={value ? look : 'none'}><strong>{value}</strong>{label}</div>
           ))}
         </div>
@@ -80,8 +81,8 @@ const STATE = { waiting: 'Waiting', running: 'Checking', blocked: 'Blocked', ski
 
 function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; open: (finding: string) => void }) {
   const has = (severity: string) => c.findings.some((f) => f.severity === severity);
-  const tone = has('problem') ? 'problem' : has('warning') ? 'warning' : c.findings.length ? 'note' : c.state;
-  const result = c.findings.length ? plural(c.findings.length, 'finding') : c.state === 'clear' ? 'nothing found' : STATE[c.state];
+  const tone = has('problem') ? 'problem' : has('warning') ? 'warning' : c.findings.length ? 'note' : c.found || c.files?.total === 0 ? 'pending' : c.state;
+  const result = c.found !== undefined ? plural(c.found, 'finding') : c.findings.length ? plural(c.findings.length, 'finding') : c.state === 'clear' ? 'nothing found' : STATE[c.state];
   return (
     <details className="connected-check" data-tone={tone}>
       <summary><span className="connected-row">
@@ -90,6 +91,7 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
         <small>{[c.covered, result].filter(Boolean).join(', ')}</small>
       </span></summary>
       <div className="connected-detail">
+        {c.found !== undefined && c.found !== c.findings.length && <p>The check count is recorded before findings are grouped and linked in the report.</p>}
         {!c.findings.length && c.message && <p>{c.message}</p>}
         {c.findings.map((f) => (
           <div key={f.id} className="connected-finding">

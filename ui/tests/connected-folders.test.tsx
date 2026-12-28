@@ -49,6 +49,50 @@ it('shows the step that runs now', () => {
   expect(screen.getByRole('img', { name: 'Browser: Checked the page' }).getAttribute('src')).toBe('/api/site-checks/s1/screenshots/p1-desktop');
   expect(screen.getByText('Checking now')).toBeTruthy();
 });
+it('never borrows progress or findings from the previous report while queued', async () => {
+  const { emit } = stub(), open = vi.fn();
+  render(<Panel open={open} />);
+  emit({ kind: 'snapshot', folders: [base] });
+  await screen.findByText('Review fixes');
+  emit({ kind: 'folder', state: { ...base, status: 'queued' } });
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.queryByText('Review fixes')).toBeNull();
+  expect(screen.queryByText('Database schema and queries')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'Open previous report'}));
+  expect(open).toHaveBeenCalledWith('e1');
+});
+it('keeps the engine finding count before grouping, even without linked details', async () => {
+  const { emit } = stub();
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...report, status: 'running',
+    steps: [step({ found: 3, message: '3 findings' })], problems: [] }));
+  render(<Panel open={vi.fn()} />);
+  emit({ kind: 'snapshot', folders: [{ ...base, status: 'running' }] });
+  const row = (await screen.findByText('Secrets and dangerous code')).closest('details')!;
+  expect(within(row).getByText('2 files, 3 findings')).toBeTruthy();
+  expect(row).not.toHaveAttribute('data-tone', 'clear');
+  expect(row).not.toHaveTextContent('nothing found');
+});
+it('does not claim a stopped report is complete or advertise its repairs', async () => {
+  const { emit } = stub();
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...report, status: 'stopped', sourceReceipt: undefined }));
+  render(<Panel open={vi.fn()} />);
+  emit({ kind: 'snapshot', folders: [{ ...base, allow_runs: true }] });
+  await screen.findByText('Database schema and queries');
+  expect(screen.getByText(/check stopped/i)).toBeVisible();
+  expect(screen.queryByText('Files read')).toBeNull();
+  expect(screen.queryByText('Review fixes')).toBeNull();
+  expect(screen.queryByText(/tests and pages run too/i)).toBeNull();
+});
+it('retries a failed report read without requesting a new examination', async () => {
+  const { emit, sent } = stub();
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+  render(<Panel open={vi.fn()} />);
+  emit({ kind: 'snapshot', folders: [base] });
+  fireEvent.click(await screen.findByRole('button', {name: 'Reload details'}));
+  await screen.findByText('Database schema and queries');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(sent).toEqual([]);
+});
 it('runs project code only after the person allows it in so many words', async () => {
   const { emit, sent } = stub(); render(<Panel open={vi.fn()} />);
   emit({ kind: 'snapshot', folders: [base] });

@@ -11,6 +11,7 @@ import type {
 } from '../../contracts/toolbox';
 import type { Project } from '../../contracts/evidence';
 import { Header } from './Header';
+import { refreshShortcut, rememberRun } from './RunReturn';
 import { Findings } from './ReportDetails';
 import { request } from './api';
 import './toolbox.css';
@@ -265,7 +266,18 @@ export function Toolbox() {
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState<ToolRun>();
-  const [id, view] = useState('');
+  const [id, view] = useState(() => {
+    const run = new URLSearchParams(location.search).get('run');
+    return run && /^[\w-]{1,128}$/.test(run) ? run : '';
+  });
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('tools')) return;
+    if (id) params.set('run',id);
+    else params.delete('run');
+    window.history.replaceState(window.history.state, '', '?' + params.toString() + location.hash);
+    refreshShortcut();
+  }, [id]);
   const [version, refresh] = useState(0);
   const [retry, setRetry] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
@@ -320,9 +332,10 @@ export function Toolbox() {
         if (c.signal.aborted) return;
         if (report.run_id !== id) throw Error('Unexpected run ID.');
         setRun(report);
-        if (report.status === 'running')
+        if (report.status === 'running') {
+          rememberRun('run',id);
           timer = window.setTimeout(update, 1200);
-        else refresh((n) => n + 1);
+        } else refresh((n) => n + 1);
       } catch (e) {
         if (!c.signal.aborted) fail(String(e));
       }
@@ -344,6 +357,7 @@ export function Toolbox() {
         body: JSON.stringify({ ...body, project_id: project.project_id }),
       });
       if (response.run_id) {
+        rememberRun('run',response.run_id);
         setRun(undefined);
         view(response.run_id);
         choose('');

@@ -1,11 +1,13 @@
 import {StepInfo} from './SourceList';
+import {rememberRun,trackInlineReview} from './RunReturn';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthEvent, HealthReview } from '../../contracts/health';
-import { request } from './api';
+import { ApiFailure, request } from './api';
 
 export function useReview(id: string, startedHere = false) {
   const [data, setData] = useState<HealthReview>();
   const [error, setError] = useState('');
+  const [missingId, setMissingId] = useState('');
   const [events, setEvents] = useState<HealthEvent[]>([]);
   const [interrupted, setInterrupted] = useState(false);
   const [revision, retry] = useState(0);
@@ -14,6 +16,7 @@ export function useReview(id: string, startedHere = false) {
     setEvents([]);
     setData(undefined);
     setError('');
+    setMissingId('');
     setInterrupted(false);
     if (!id) return;
     if (!/^[\w-]+$/.test(id)) {
@@ -28,10 +31,13 @@ export function useReview(id: string, startedHere = false) {
     let fetching = false;
     let refreshPending = false;
     let ended = false;
+    let poll = startedHere;
     const seen = new Set<string>();
     function connect() {
       if (source || ended || typeof EventSource === 'undefined') return;
-      const stream = source = new EventSource(url + '/events');
+      let stream: EventSource;
+      try { stream = source = new EventSource(url + '/events'); }
+      catch { ended = true; return; } // The report endpoint still works without a stream.
       stream.onopen = () => setInterrupted(false);
       stream.onerror = () => {
         if (!ended && !finished) setInterrupted(true);
@@ -75,21 +81,34 @@ export function useReview(id: string, startedHere = false) {
         setData(review);
         setError('');
         if (finished) source?.close();
-        else connect();
-      } catch {
-        if (!controller.signal.aborted) setError('Cannot confirm review status. Check the server connection.');
+        else {
+          if (!poll) rememberRun('review', id);
+          poll = true;
+          connect();
+        }
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        if (cause instanceof ApiFailure && cause.status === 404 && cause.code === 'not_found') {
+          finished = true;
+          source?.close();
+          setData(undefined);
+          setMissingId(id);
+          setError('This report is no longer available. Start a new review to check the repository again.');
+        } else setError('Cannot confirm review status. Check the server connection.');
       } finally {
         fetching = false;
-        if (!finished && !controller.signal.aborted && (source || startedHere || refreshPending)) {
+        if (!finished && !controller.signal.aborted && (poll || refreshPending)) {
           timer = window.setTimeout(refresh, refreshPending ? 0 : 1500);
           refreshPending = false;
         }
       }
     }
+    const leave = startedHere ? trackInlineReview(id) : undefined;
     if (startedHere) connect();
     void refresh();
     return () => {
       controller.abort();
+      leave?.();
       window.clearTimeout(timer);
       source?.close();
     };
@@ -97,7 +116,7 @@ export function useReview(id: string, startedHere = false) {
 
   const current = data?.review_id === id ? data : undefined;
   return {data:current, events, interrupted, error, retry,
-    active:!!id && (!current || current.status === 'running')};
+    active:!!id && missingId !== id && (!current || current.status === 'running')};
 }
 
 type Review = ReturnType<typeof useReview>;
@@ -129,7 +148,7 @@ export function ReviewStream({review, id, inline=false}: {review:Review; id:stri
       {active && !error && <div className="stream-track" aria-hidden="true"><i /></div>}
       {active && interrupted && <p>Stream interrupted. Checking report status while reconnecting.</p>}
       {active && age >= 15 && <small>No new step for {age}s. Waiting for the server.</small>}
-      {inline && <a href={'?review=' + encodeURIComponent(id)}>Open repository report</a>}
+      {inline && (active || data) && <a href={'?review=' + encodeURIComponent(id)}>Open repository report</a>}
     </div>
     <div className="stream-history">
       <strong>Step history</strong>

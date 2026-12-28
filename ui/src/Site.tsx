@@ -1,4 +1,5 @@
 import { Welcome } from './Welcome';
+import { rememberRun } from './RunReturn';
 import { LiveWatch } from './LocalTools';
 import {Recipes} from './Recipes';
 import {Toolbox} from './Toolbox';
@@ -84,6 +85,7 @@ export function Site({ id = '' }: { id?: string }) {
       }
       const data = await response.json();
       if (typeof data.site_check_id !== 'string' || !/^[\w-]+$/.test(data.site_check_id)) throw Error();
+      rememberRun('site', data.site_check_id);
       location.assign('?site=' + data.site_check_id);
     } catch {
       setError('Cannot start the check. Check the local Mtool server and retry.');
@@ -120,7 +122,8 @@ export function Site({ id = '' }: { id?: string }) {
           stream?.close();
           return;
         }
-        if (!stream) {
+        rememberRun('site', id);
+        if (!stream && typeof EventSource !== 'undefined') {
           stream = new EventSource(path + '/events');
           stream.onmessage = (e) => {
             try {

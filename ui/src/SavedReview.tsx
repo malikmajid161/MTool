@@ -50,7 +50,7 @@ export function SavedReview({ id }: { id: string }) {
           {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
             <p className="result-status" role="status">{data.summary}</p>}
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')
-            ? 'No supported source files were found. This checker skips Markdown files such as README.md and SKILL.md. No code verdict is available.'
+            ? 'No supported source files were found in this saved review. Start a fresh review to check current coverage.'
             : data.error}</p>}
           {data.sourceReceipt && <p className="review-scope">Source files read · {data.sourceReceipt.read.length} of {data.sourceReceipt.seen} encountered. {data.sourceReceipt.limited && 'Inventory limit reached. '}Findings cover only the checks that ran.</p>}
           {!unsupported && <div className="review-layout">

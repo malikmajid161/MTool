@@ -451,7 +451,7 @@
 .app-bar .appearance label span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
 .workbench .app-bar .appearance label { width:36px; height:34px; min-height:34px; padding:0; }
 .workbench .app-bar .destinations a svg { display:block; width:17px; }
-.workbench .app-bar .brand svg {padding:4px; width:32px; height:32px; border-radius:9px; color:var(--on-accent); background:var(--accent);}
+.workbench .app-bar .brand img {width:32px; height:32px;}
 .workbench .app-bar .destinations a {padding-inline:clamp(7px,.73vw,14px);gap:7px}
 .workbench .app-bar .destinations a[aria-current] { background:var(--wash); color:var(--accent); }
 .workbench .app-bar .destinations a:hover {color:var(--accent)}
@@ -481,7 +481,7 @@
   .workbench .tool-layout .tool-list button.review-row svg {grid-row:span 2;}
   .workbench .tool-groups button {padding:6px;}
   .workbench .app-bar .brand {font-size:16px;gap:4px}
-  .workbench .app-bar .brand svg {width:25px;height:25px;}
+  .workbench .app-bar .brand img {width:25px;height:25px;}
   .workbench .app-bar .appearance label {width:32px}
 }
 @media(max-width:365px) {
@@ -1260,3 +1260,20 @@
 .report-chat .report-stream {display:grid;gap:8px}
 .report-chat .report-stream small {color:var(--muted);line-height:1.5}
 .report-chat .report-stream p {white-space:pre-wrap;overflow-wrap:anywhere}
+.workbench .run-return {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  padding:4px clamp(12px,3vw,52px); background:var(--wash); color:var(--ink);
+  border-bottom:1px solid var(--line); font-size:14px; line-height:1.4;
+}
+.run-return > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; min-width:0; }
+.run-return[data-running=true] { position:sticky; top:0; z-index:4; }
+.run-return [role=status] { color:var(--muted); }
+.run-return a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600; white-space:nowrap; text-underline-offset:3px; }
+.workbench .run-return button { min-height:44px; width:44px; flex:none; padding:0; color:var(--muted); background:transparent; border:none; font-size:22px; }
+.workbench .run-return button:hover { color:var(--ink); background:var(--surface); }
+.run-return :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+@media (max-width:540px) {
+  .workbench .run-return { gap:6px; font-size:13px; }
+  .run-return > div { flex:1; flex-direction:column; }
+}
+@media print { .workbench .run-return { display:none; } }

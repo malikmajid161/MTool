@@ -1,4 +1,5 @@
 import {ProjectTitle} from './ProjectTitle';
+import {refreshShortcut, rememberRun} from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
 import { Robot } from './Robot';
 import { useEffect, useRef, useState } from 'react';
@@ -154,6 +155,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
       next ? '?examination=' + encodeURIComponent(next) : '?projects',
     );
     setId(next);
+    refreshShortcut();
     document.getElementById('main')?.scrollIntoView?.();
     setLocked(false);
   };
@@ -172,6 +174,8 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
       .then((rows) => {
         if (!Array.isArray(rows) || controller.signal.aborted) return;
         setHistory(rows);
+        const running = rows.find(row => row.status === 'running');
+        if (running) rememberRun('examination', running.examination_id);
         if (!chosenTab.current) setTab((previous) =>
           previous === 'Scan folder' ? 'Analyze' : previous,
         );
@@ -192,7 +196,9 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
       signal: controller.signal,
     })
       .then((list) => {
-        if (!Array.isArray(list)) throw Error();
+        if (!Array.isArray(list) || controller.signal.aborted) return;
+        const running = list.find(row => row.status === 'running');
+        if (running) rememberRun('review', running.review_id);
         setSaved(
           list.filter(
             (r) =>
