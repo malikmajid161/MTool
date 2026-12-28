@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {DisclosureIcon} from './DisclosureIcon';
 import {rank,synthesize} from './retrieve';
 
 export function extractPage(html:string){
@@ -24,7 +25,7 @@ export function LocalAnswer({question,evidence,manual=false}:{manual?:boolean;qu
       .catch(()=>{}).finally(()=>clearTimeout(timeout));
     return ()=>{clearTimeout(timeout);c.abort()};
   },[key,question,manual]);
-  return answer?<div className="local-answer"><strong>On-device summary</strong><p>{answer}</p>{refs.map(r=><details key={r.line}><summary>README � line {r.line}</summary>{r.text}</details>)}</div>:null;
+  return answer?<div className="local-answer"><strong>On-device summary</strong><p>{answer}</p>{refs.map(r=><details key={r.line}><summary>README · line {r.line}</summary>{r.text}</details>)}</div>:null;
 }
 
 export function WebSources(){
@@ -53,21 +54,22 @@ export function WebSources(){
   const rows=doc.split('\n').filter(Boolean);
   const excerpts=q.trim()?rank(q,rows).slice(0,4).map(i=>rows[i]):rows.slice(0,4);
   return <div className="web-sources">
-    <label>Search terms<input type="search" value={q} placeholder="Search a topic" onChange={e=>edit(e.target.value)} maxLength={180}/></label>
-    {q.trim() && <a href={'https://www.google.com/search?q='+encodeURIComponent(q.trim())} target="_blank" rel="noopener noreferrer">Search Google in a new tab ↗</a>}
-    <small>Only the terms above go to Google when you click.</small>
-    <label>Read a saved HTML file<input type="file" accept=".htm,.html,text/html" onChange={async e=>{
+    <section><label><strong><DisclosureIcon name="inspect"/>Google search</strong><input type="search" value={q} placeholder="Search a topic" onChange={e=>edit(e.target.value)} maxLength={180}/></label>
+    {q.trim() && <a href={'https://www.google.com/search?q='+encodeURIComponent(q.trim())} target="_blank" rel="noopener noreferrer">Search Google in a new tab â†—</a>}
+    <small>Search opens in a new tab when you click.</small></section>
+    <section><label><strong><DisclosureIcon name="folder"/>Saved HTML</strong><input type="file" accept=".htm,.html,text/html" onChange={async e=>{
       const file=e.target.files?.[0];set('');source('');fail('');
       if(!file)return;
       if(file.size>2000000)return fail('Choose a file under 2 MB.');
       try{const text=extractPage(await file.text());set(text);source(file.name);if(!text)fail('No readable text found.')}catch{fail('Could not read that file.')}
     }}/></label>
+    <small>Read on this device &middot; Up to 2 MB</small></section>
     {doc && <section><strong>{name}</strong>
       {!excerpts.length && <p>No matching passages.</p>}
       {q.trim() && <LocalAnswer question={q} evidence={excerpts}/>}
       {excerpts.map((s,i)=><p key={i}>{s.slice(0,650)}</p>)}</section>}
-    <button disabled={busy} onClick={load}>{busy?'Reading…':'Read latest 3 website reports'}</button>
-    <a href="?site">Check an authorized website</a>
+    <section><strong><DisclosureIcon name="globe"/>Website checks</strong><button disabled={busy} onClick={load}>{busy?'Readingâ€¦':'Read latest 3 website reports'}</button>
+    <a href="?site">Check an authorized website</a></section>
     {error && <p role="status">{error}</p>}
     {sites.filter(p=>(p.title+' '+p.url).toLowerCase().includes(q.trim().toLowerCase())).map((p,i)=>
       <a key={i} href={p.href}>{p.title || p.url}</a>)}

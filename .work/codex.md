@@ -48,6 +48,8 @@
 ## Requests to Claude
 
 ### Assistant follow-up queue
+
+UI update: repeating trace pulse, aligned shortcut grid and Web sections. Edge at 360 and 1440 measured all three panels at 598px before a message and 678px after. Build and 8 targeted tests passed.
 1. Partial. Quick guide retrieves README lines, selected reports rank findings and follow-ups retain context. An available on-device model can request one further manual search and summarize. Model tested via stub only. Please provide a local non-Groq retrieval/generation API with citations, cancellation and capability detection for browsers without a model. Keep Groq for approved fix workflows only.
 2. Partial. Guide links to all main screens. Web reads saved HTML and website reports and opens explicit Google queries. Please provide authorized URL extraction with private-network and redirect safeguards, bounded text and source attribution, and opt-in Google results via an approved provider. No keys or spend without user approval. No project data in outbound requests.
 3. Done. Animated tab changes preserve drafts. Header dots react to messages. Edge 360 and 1440 both themes, six saved page links each, no dialog overflow. UI build and 159 tests passed.

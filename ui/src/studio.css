@@ -683,8 +683,8 @@
   .trace-choices button:nth-child(2) {animation-delay:.29s}
   .trace-choices button:nth-child(3) {animation-delay:.4s}
   .trace-choices button[aria-pressed=true] svg {animation:tap .4s var(--settle)}
-  .route-dot {animation:travel .85s ease-in-out 2}
-  @keyframes travel {from{stroke-dashoffset:0}to{stroke-dashoffset:-90}}
+  .route-dot {animation:travel 1.65s ease-in-out infinite}
+  @keyframes travel {0%{opacity:0;stroke-dashoffset:-2}15%,75%{opacity:1}92%,100%{opacity:0;stroke-dashoffset:-96}}
   #stage-answer div {animation:settle .42s var(--settle)}
 }
 .welcome-hero h1 { font-size:clamp(44px,4.8vw,84px); font-weight:670; line-height:1.04; margin:22px 0 18px; letter-spacing:-.055em; }
@@ -1185,4 +1185,39 @@
   .chat-mode::before {transition:transform .36s cubic-bezier(.2,.75,.25,1)}
   .chat-panes>div:not([hidden]) {animation:chat-slide .32s var(--settle)}
   @keyframes chat-slide {from{opacity:.35;transform:translateX(var(--direction))}}
+}
+
+/* Keep the shell steady as sources change. Grow once for the conversation. */
+.workbench dialog.report-chat[open] {display:flex;flex-direction:column;height:min(600px,94dvh);max-height:94dvh;overflow:hidden;padding:0}
+.workbench dialog.report-chat[open]:has(.chat-turn) {height:min(680px,94dvh)}
+.workbench .report-chat .chat-title {margin:0;padding:10px 16px}
+.workbench .report-chat .chat-mode {margin:10px 14px;flex:none}
+.workbench .report-chat .chat-mode button {font-weight:500;line-height:1.25;min-height:40px}
+.report-chat .chat-panes {min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.inline-chat .chat-panes {height:min(510px,80dvh)}
+.report-chat .chat-panes>div {grid-area:1/1;min-height:0;display:flex;flex-direction:column;overflow:auto;padding-bottom:12px}
+.report-chat .chat-panes>div[hidden] {display:none}
+.report-chat .chat-panes>div>* {flex-shrink:0}
+.workbench .report-chat .chat-panes .conversation {flex:1 1 auto;height:auto;min-height:108px;max-height:none;overflow:auto;padding:12px 14px}
+.workbench .report-chat .chat-panes .suggestions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 14px}
+.workbench .report-chat .chat-panes .suggestions button {height:100%;border-radius:12px;padding:6px 3px;line-height:1.25;animation:none}
+.workbench .report-chat .chat-panes form {margin:0 14px}
+.report-chat .chat-panes .source-date {margin:0 16px 8px;color:var(--muted)}
+.workbench .report-chat .chat-links nav {display:grid;padding:4px 0;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workbench .report-chat .chat-links nav a,.report-chat .web-sources strong {display:flex;align-items:center;gap:8px;font-size:14px;font-weight:550;color:var(--ink);text-decoration:none}
+.workbench .report-chat .chat-links nav a {background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:44px}
+.workbench .report-chat .chat-links nav a:hover {border-color:var(--accent);color:var(--accent)}
+.report-chat :is(.web-sources,.chat-links) .disclosure-icon {width:18px;height:18px;color:var(--accent);flex:none}
+.report-chat .web-sources {display:flex;flex-direction:column;padding:0 14px;gap:10px;max-height:none;overflow:visible;font-size:14px}
+.web-sources>section {display:grid;gap:8px;padding:13px;border:1px solid var(--line);background:var(--bg);border-radius:14px;grid-template-columns:minmax(0,1fr)}
+.report-chat .web-sources label {font-size:14px;gap:8px}
+.workbench .web-sources :is(input,button) {height:44px;min-height:44px;font-size:14px;background:var(--surface);border:1px solid var(--line)}
+.workbench .web-sources input[type=file] {padding:4px}
+.web-sources input::file-selector-button {border:0;background:var(--bg);color:var(--accent);padding:8px;border-radius:7px;margin-right:10px;cursor:pointer}
+.web-sources small {font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ .workbench dialog.report-chat[open] {transition:height .38s cubic-bezier(.22,.7,.25,1)}
+ .report-chat .chat-panes>div:not([hidden]) {animation:pane-in .36s cubic-bezier(.22,.7,.25,1)}
+ .report-chat .chat-mode::before {transition:transform .36s cubic-bezier(.22,.7,.25,1)}
+ @keyframes pane-in {from{opacity:0;transform:translateX(var(--direction))}to{opacity:1;transform:none}}
 }

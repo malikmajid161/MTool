@@ -147,7 +147,11 @@ function Conversation({source}:{source?:Source}) {
   }
   return <>
     <div className="conversation" ref={log} role="log" aria-label={source?'Report search history':'Guide conversation'} tabIndex={0}>
-      {!turns.length && <p>{source?'Search this report by keyword, file or area. Results come directly from saved findings.':'What do you want to check? I can guide you through a website check, a code review or a local trace.'}</p>}
+      {!turns.length && <p>{source?'Search this report by keyword, file or area. Results come directly from saved findings.':'What would you like to check?'}</p>}
+    {!source && <details className="chat-links" open={!turns.length}><summary>Go to a screen</summary>
+      <nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
+        <a key={path} href={path}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav>
+    </details>}
       {turns.map((turn,i)=><div key={turn.id} className="chat-turn">
         <div className="user-message">
           <p className="question">{turn.text}</p>
@@ -176,10 +180,6 @@ function Conversation({source}:{source?:Source}) {
         </div>
       </div>)}
     </div>
-    {!source && <details className="chat-links"><summary>Go to a screen</summary>
-      <nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
-        <a key={path} href={path}>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav>
-    </details>}
     <div className="suggestions">{(source ? [...new Set(problems?.map(p=>p.area))].slice(0,3) : ['Check a website','Review code','Trace a bug']).map(area=>
       <button key={area} disabled={pending} onClick={()=>search(area)}>{area}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();search(text)}}>
@@ -191,6 +191,7 @@ function Conversation({source}:{source?:Source}) {
   </>;
 }
 
+const shortcutIcons=['home','globe','branch','list','folder','watch','inspect','setup'] as const;
 const paths = {
   '/': ['Inspect','Trace','Recheck'],
   '?site': ['URL','Check','Report'],

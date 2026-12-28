@@ -1,4 +1,7 @@
 const paths = {
+  home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',
+  globe:'M2 12h20M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2q-9 10 0 20 9-10 0-20',
+  inspect:'M17 17l5 5M10 2a8 8 0 1 0 0 16 8 8 0 1 0 0-16M7 10h6m-3-3v6',
   branch: 'M6 3v12a4 4 0 0 0 4 4h8M6 8h12M15 5l3 3-3 3M15 16l3 3-3 3',
   cleanup: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
   folder: 'M3 5h6l3 3h9v12H3zM3 11h18',
