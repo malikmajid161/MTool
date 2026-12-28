@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Examination } from '../../contracts/examination';
+import { preview } from './repairPreview';
 import { FileHelp, planFor } from './FileHelp';
 import { request } from './api';
 export function FolderFixes({
@@ -19,6 +20,19 @@ export function FolderFixes({
   prepare: () => Promise<void>;
   recheck: () => Promise<void>;
 }) {
+  const [texts,setTexts]=useState<Record<string,string|null>>({});
+  useEffect(()=>{
+    let active=true;
+    for(const item of data.problems){
+      const plan=planFor(item);
+      if(!plan || !/^\+ create .* \(\d+ lines\)$/.test(plan.diff)) continue;
+      const key=JSON.stringify([data.folder,plan.plan_id,plan.diff]);
+      void preview(plan.diff,plan.plan_id,data.folder).catch(()=>null).then(text=>{
+        if(active) setTexts(old=>({...old,[key]:text}));
+      });
+    }
+    return ()=>{active=false};
+  },[data]);
   const [guide, showGuide] = useState(false);
   const [attempt, setAttempt] = useState('');
   const id = data.examination_id;
@@ -104,10 +118,13 @@ export function FolderFixes({
                       <FileHelp project={data.project} item={item} />
                     </>
                   );
+                const full=/^\+ create .* \(\d+ lines\)$/.test(plan.diff)
+                  ? texts[JSON.stringify([data.folder,plan.plan_id,plan.diff])] : plan.diff;
+                if(!full) return <p role="status">{full===null ? 'Full preview unavailable. Approval disabled. Recheck this folder.' : 'Checking the proposed file…'}</p>;
                 return (
                   <>
                     <strong className="copy-proof">Tested in a copy</strong>
-                    <pre dir="ltr" aria-label="Proposed change">{plan.diff}</pre>
+                    <pre dir="ltr" aria-label="Proposed change">{full}</pre>
                     <p>
                       After applying this change, Mtool will retest the project.{' '}
                       {plan.retest}

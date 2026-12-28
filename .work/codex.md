@@ -2,6 +2,8 @@
 
 ## Now
 
+- Medic ad45beb6 fresh source-only examination 20261228163635-f8a631 showed five findings and one proven starter (changelog). No approval or write. Edge 360px compared preview with stored plan and saw four unavailable repairs. Full create previews bind to the engine plan ID. Claude request: return complete new-file contents directly in repair.diff for future starters. No paid calls. 21 UI and 3 deterministic repair tests passed.
+
 - Latest local scan 20261228162051-b3f4a3 supersedes offline false positives. Saved reports show advisory evidence and file counts before code, with local checkout entry for fix review. Auto-apply still requires a verified plan and approval. Missing LICENSE supports MIT or custom text, directory picker, approval and content readback. Tested in Edge at 360px with simulated folder handles. HTML preview stays in assistant. Clarified security scope, per-part TS and ESLint gaps and alternate lint scripts. Claude follow-up requested for running existing Oxlint in trusted project copies and verified dependency/refactoring plans when unavailable. No edits to medic.
 
 - Website control log, offline click sampling, field constraints, error screenshots and SSE tested on localhost. Run 20261228162051-b3f4a3 reached 11 pages. Network-dependent actions are incomplete. Custom and server-side validation require flows. Earlier 20261228161756-eb47fa had false dynamic-import failures before the offline guard. Test fixture 20261228161538-7aa5bd confirmed highlighted Menu exception and 360px layout.
