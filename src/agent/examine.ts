@@ -370,7 +370,12 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     // Second-reading verdicts (deterministic, no AI) for every finding before we save the report.
     try {
       const { findings, total, confirmed, suspect, needs_human } = await verifyFindings(path, e.problems);
-      e.problems = e.problems.map((p, i) => findings[i] ? { ...p, verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : p);
+      e.problems = e.problems.map((p, i) => {
+        const v = findings[i] ? { verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : {};
+        // When a tested repair is attached, surface the full new file content as a ready preview.
+        const preview = p.repair?.verified && /^\+ create .+\n\n[\s\S]+/.test(p.repair.diff) ? { preview: { status: "ready" as const, file: p.repair.diff.match(/^\+ create (.+?) \(/)![1]!, content: p.repair.diff.split("\n\n").slice(1).join("\n\n") } } : {};
+        return { ...p, ...v, ...preview };
+      });
       (e as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
     } catch { /* verifier is best-effort */ }
     await remember(path, memory);

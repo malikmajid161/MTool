@@ -151,7 +151,13 @@ export async function runReview(review: HealthReview, root: string, output: stri
   try {
     if (Array.isArray((result as { problems?: unknown }).problems)) {
       const { confirmed, suspect, needs_human, total, findings } = await verifyFindings(root, (result as { problems: HealthProblem[] }).problems);
-      const annotated = (result as { problems: HealthProblem[] }).problems.map((p, i) => findings[i] ? { ...p, verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : p);
+      const isClone = options.install === true || options.runs === false && /mtool-agent-/.test(root);
+      const annotated = (result as { problems: HealthProblem[] }).problems.map((p, i) => {
+        const v = findings[i] ? { verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : {};
+        // A GitHub review runs in a disposable clone, so there is nothing a user can "apply" from here.
+        const preview = isClone ? { preview: { status: "unavailable" as const, reason: "This review ran on a downloaded copy. Apply fixes on a local checkout." } } : {};
+        return { ...p, ...v, ...preview };
+      });
       (result as { problems: HealthProblem[]; verification?: unknown }).problems = annotated;
       (result as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
     }

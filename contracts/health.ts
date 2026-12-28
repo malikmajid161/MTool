@@ -13,7 +13,14 @@ export interface CodePlace {
   certainty: "exact" | "likely";
 }
 
+/** A read-only preview of a fix: full content when ready, or an explanation when none is available (e.g. GitHub review cannot authorize an apply). */
+export type FixPreview =
+  | { status: "ready"; file: string; content: string }
+  | { status: "unavailable"; reason: string };
+
 export interface HealthProblem {
+  /** The suggested or tested change, as a preview the UI can show without a second request. */
+  preview?: FixPreview;
   id: string;
   area: HealthArea;
   severity: HealthSeverity;

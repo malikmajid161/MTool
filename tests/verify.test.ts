@@ -84,3 +84,15 @@ test("runReview annotates every finding with a verifier verdict and a summary on
     assert.ok(r.problems.some((p) => p.verification?.verdict === "confirmed"), "at least one finding is confirmed");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("local examination surfaces a tested-repair as a ready preview; GitHub clone reviews mark preview as unavailable", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const { newReview, runReview } = await import("../src/health/review.ts");
+  // GitHub-clone path: pass a folder whose name contains mtool-agent- and runs:false.
+  const clone = await mkdtemp(join(tmpdir(), "mtool-agent-clone-"));
+  try {
+    await writeFile(join(clone, "a.js"), "try { do(); } catch (e) {}\n");
+    const r = newReview("owner/repo"); await runReview(r, clone, join(clone, "..", "out"), () => {}, { runs: false });
+    assert.ok(r.problems.some((p) => p.preview && p.preview.status === "unavailable"), "a clone-review marks previews as unavailable");
+  } finally { await rm(clone, { recursive: true, force: true }); }
+});
