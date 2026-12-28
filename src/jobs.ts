@@ -8,6 +8,7 @@ interface Job { kind: Kind; id: string; events: AnyEvent[]; listeners: Set<(e: A
 /** One heavy job at a time: browsers and databases would otherwise disturb each other's timing. */
 export class Jobs {
   #current: Job | null = null;
+  #waiting: (() => void)[] = [];
 
   isRunning(kind: Kind, id: string) { return this.#current?.kind === kind && this.#current.id === id; }
 
@@ -32,7 +33,15 @@ export class Jobs {
     } finally {
       this.#current = null;
       publish(last ?? { type: "done" });
+      for (const go of this.#waiting.splice(0)) go();
     }
+  }
+
+  /** For work that Mtool starts by itself: waits for the slot instead of failing. Aborting ends the wait. */
+  async runWhenFree<E extends AnyEvent, T>(kind: Kind, id: string, signal: AbortSignal, work: (send: (e: E) => void) => Promise<T>): Promise<T> {
+    while (this.#current && !signal.aborted) await new Promise<void>((go) => { const done = () => { signal.removeEventListener("abort", done); go(); }; this.#waiting.push(done); signal.addEventListener("abort", done, { once: true }); });
+    signal.throwIfAborted();
+    return this.run(kind, id, work);
   }
 
   stream(kind: Kind, id: string, req: IncomingMessage, res: ServerResponse, finished: AnyEvent) {

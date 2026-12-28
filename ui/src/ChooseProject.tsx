@@ -8,6 +8,7 @@ import { inspectFiles } from './inspectFiles';
 import { ProjectSetup } from './ProjectSetup';
 import { RepositorySetup } from './RepositorySetup';
 import { SavedReview } from './SavedReview';
+import { ConnectedFolders } from './ConnectedFolders';
 import './trace-start.css';
 import './projects.css';
 
@@ -282,8 +283,9 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
           </div>
           {tab === 'Analyze' && (
             <div className="hub-content">
+              <ConnectedFolders open={open} />
               <h2>Analyze a folder</h2>
-              <p>Review source files without running the app.</p>
+              <p>Check a folder once, without watching it. Reviews source files without running the app.</p>
               <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
               <ProjectSetup
                 key="analyze"

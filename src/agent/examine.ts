@@ -96,7 +96,9 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
   const add = (x: Plan) => plan.push(x), day = new Date().toISOString().slice(0, 10);
   add({ id: "security", name: "Secrets and dangerous code", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(security(root, files)) });
   add({ id: "reliability", name: "Hidden errors and missing time limits", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(reliability(files)) });
-  if (files.some((f) => f.file.endsWith(".sql"))) add({ id: "database", name: "Database schema and queries", why: "The project has SQL files", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(database(files)) });
+  // Queries live in code as often as in .sql files, so either one is a reason to look.
+  const schema = files.some((f) => f.file.endsWith(".sql")), queries = files.some((f) => code(f.file) && /\b(SELECT\b[\s\S]{0,400}?\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/i.test(f.text));
+  if (schema || queries) add({ id: "database", name: "Database schema and queries", why: schema ? "The project has SQL files" : "The code contains SQL", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(database(files)) });
   add({ id: "structure", name: "Structure", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(structure(files)) });
   add({ id: "delivery", name: "Delivery and documents", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: async () => { const a = await delivery(root, u.packages, files), b = await documents(root, u.packages); return { problems: [...a.problems, ...b.problems], area: a.result, message: `${a.result.message}. ${b.result.message}` }; } });
   const at = async (root: string) => u.packages.map((x) => ({ ...x, folder: join(root, x.name) }));
@@ -313,7 +315,6 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     // One after the other: a test, a browser and a compiler at once make a laptop unusable and results unreliable.
     for (const [i, step] of plan.entries()) {
       const shown = e.steps[i]!, looked = files.filter((f) => step.looks(f.file)), key = keyOf(step.id, looked, step.extra ?? ""), old = memory.steps[step.id];
-      shown.checked = { files: looked.length }; // transparency: how many source files this step examined
       if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; shown.reason = "stopped"; continue; }
       if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; shown.reason = "needs_permission"; e.limits.push(`${step.name}: not run`); continue; }
       let result: Result;
@@ -330,6 +331,8 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
       if (shown.status === "blocked") shown.reason = result.reason ?? "missing_packages";
       if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
       else finished.add(step.id);
+      // Only a step with a result looked at anything. A skipped or blocked step must not claim a file count.
+      if (shown.status === "done" || shown.status === "reused") shown.checked = { files: looked.length };
       shown.found = result.problems.length;
       say(step.name+" · "+shown.status+" · "+shown.found+" findings");
       if (result.area) e.areas.push(result.area);
