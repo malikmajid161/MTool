@@ -844,3 +844,31 @@
   .past-runs[open] .history-entry:nth-of-type(3) {animation-delay:90ms!important}
   .past-runs[open] .history-entry:nth-of-type(4) {animation-delay:135ms!important}
 }
+
+.workbench main .review-layout details.local-fix {
+  padding:0 16px; margin:16px 0; border-radius:14px;
+}
+.workbench main .review-layout .local-fix > summary {
+  display:flex; align-items:center; gap:11px; list-style:none; cursor:pointer;
+  padding:11px 16px; margin-inline:-16px; border-radius:13px; min-height:54px;
+}
+.local-fix > summary::-webkit-details-marker {display:none}
+.local-fix > summary svg {
+  width:32px; height:32px; flex:none; padding:6px; border-radius:9px;
+  color:var(--accent); background:var(--wash);
+}
+.local-fix > summary::after {
+  content:""; width:8px; height:8px; flex:none; margin-inline:auto 4px;
+  border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.local-fix[open] > summary::after {transform:rotate(225deg)}
+.workbench main .review-layout .local-fix[open] {padding-bottom:16px}
+.workbench main .review-layout .local-fix[open] > summary {
+  border-bottom:1px solid var(--line); border-radius:13px 13px 0 0; margin-bottom:14px;
+}
+.local-fix > summary:is(:hover,:focus-visible) {background:var(--wash);color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .local-fix > summary::after {transition:transform .22s var(--settle)}
+  .local-fix > summary svg {transition:transform .26s var(--settle)}
+  .local-fix[open] > summary svg {transform:rotate(-12deg)}
+}

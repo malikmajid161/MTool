@@ -51,8 +51,13 @@ export function SavedReview({ id }: { id: string }) {
             <section>
 
               {data.status === 'finished' && data.problems.length > 0 && (
-                <details className="local-tool">
-                  <summary>Fix in local project</summary>
+                <details className="local-tool local-fix">
+                  <summary>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                      <path d="M21 7a6 6 0 0 1-7.9 6.7L6 20.8a2 2 0 0 1-2.8-2.8l7.1-7.1A6 6 0 0 1 17 3l-4 4 4 4z"/>
+                    </svg>
+                    Fix in local project
+                  </summary>
                   <p>This report reviewed a downloaded repository copy. Choose your local checkout to prepare fixes for the files you work on.</p>
                   <p>Mtool shows tested changes when available. Review and approve the exact plan before applying a change, then follow the fresh report.</p>
                   <ProjectSetup onFolder={async folder => {
