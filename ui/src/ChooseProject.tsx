@@ -7,6 +7,7 @@ import type { HealthListItem } from '../../contracts/health';
 import { request } from './api';
 import { inspectFiles } from './inspectFiles';
 import { ProjectSetup } from './ProjectSetup';
+import { RepositorySetup } from './RepositorySetup';
 import { RemoteCard, startRemote, useRemotes } from './RemoteCards';
 import { SavedReview } from './SavedReview';
 import { ConnectedFolders, connect, useWorkspace } from './ConnectedFolders';
@@ -273,6 +274,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
               ...(history ? ['Analyze'] : []),
               'Scan folder',
               'Project setup',
+              'GitHub',
             ].map((name) => (
               <button
                 key={name}
@@ -314,6 +316,10 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
           {tab === 'Project setup' ? (
             <div className="hub-content">
               <ProjectSetup onLock={setLocked} />
+            </div>
+          ) : tab === 'GitHub' ? (
+            <div className="hub-content">
+              <RepositorySetup />
             </div>
           ) : null}
         </section>

@@ -126,6 +126,19 @@ it('choosing a folder connects it, without running its code', async () => {
   await waitFor(() => expect(sent).toEqual([{ url: '/api/workspace', body: { folder: 'C:/new', allow_runs: false } }]));
 });
 
+it('keeps a dedicated GitHub tab alongside the unified Analyze form', async () => {
+  const {sent} = stub();
+  render(<ChooseProject/>);
+  await screen.findByLabelText(/Folder, GitHub link or website/);
+  const tab = screen.getByRole('button',{name:'GitHub'});
+  fireEvent.click(tab);
+  expect(tab).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByLabelText('GitHub repository')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Analyze'}));
+  expect(screen.getByLabelText(/Folder, GitHub link or website/)).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
 it('one box takes a repository and a website, and a website needs permission first', async () => {
   const { sent } = stub();
   const reply = vi.mocked(fetch).getMockImplementation()!;
