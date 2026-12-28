@@ -1,3 +1,4 @@
+import { unityRoot, generatedUnity } from "./unity-scope.ts";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
@@ -15,11 +16,13 @@ const LEFT_OUT = /^(\.git|\.env.*|dist.*|.*[-_]dist|build|out|release|coverage|_
 const BIGGEST = 20_000_000;
 /** Everything that runs, runs here. Secrets and local databases stay behind, so a test cannot reach real data. */
 export async function workingCopy(root: string): Promise<{ root: string; remove: () => Promise<void> }> {
+  const unity = unityRoot(root);
   const copy = await realpath(await mkdtemp(join(tmpdir(), "mtool-agent-")));
   const remove = () => rm(copy, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }).catch((e: Error) => console.error(`Cleanup failed: ${e.message}`));
   const walk = async (folder: string): Promise<void> => {
     await mkdir(join(copy, relative(root, folder)), { recursive: true });
     for (const d of await readdir(folder, { withFileTypes: true })) {
+      if (unity && folder === root && generatedUnity.has(d.name)) continue;
       const from = join(folder, d.name), to = join(copy, relative(root, from));
       if (LINKED.has(d.name) && (await stat(from).catch(() => null))?.isDirectory()) { await symlink(await realpath(from), to, "junction"); continue; }
       if ((LEFT_OUT.test(d.name) && d.name !== ".env.example") || SECRET.test(d.name) || d.isSymbolicLink()) continue;

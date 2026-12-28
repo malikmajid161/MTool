@@ -1,3 +1,4 @@
+import { unityRoot, generatedUnity } from "../agent/unity-scope.ts";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { CodePlace } from "../../contracts/health.ts";
@@ -11,20 +12,28 @@ export const BUILT = /^dist[-_.]|[-_.]dist$|^release$|^\.qa|^site-packages$/;
 export const isTest = (file: string) => /(^|\/)(tests?|__tests__|e2e|fixtures|examples|samples)\/|\.(test|spec)\.[a-z]+$/i.test(file);
 
 export async function readSource(root: string): Promise<SourceFile[]> {
+  return (await readWithReceipt(root)).files;
+}
+export async function readWithReceipt(root: string) {
+  const unity = unityRoot(root);
+  let seen=0, excluded=0, limited=false;
   const files: SourceFile[] = [];
   const walk = async (folder: string): Promise<void> => {
     for (const name of (await readdir(folder)).sort()) {
-      if (SKIP.has(name) || BUILT.test(name) || files.length >= 5000) continue;
+      if (unity && folder === root && generatedUnity.has(name)) {excluded++;continue;}
+      if (SKIP.has(name) || BUILT.test(name)) {excluded++;continue;}
+      if (files.length >= 5000) {limited=true;break;}
       const path = join(folder, name), info = await lstat(path);
+      if (info.isFile()) seen++;
       if (info.isDirectory()) await walk(path);
-      else if (info.isFile() && TEXT.has(extname(name)) && info.size < 500_000 && !/^(package-lock|\.env)/.test(name)) {
+      else if (info.isFile() && (TEXT.has(extname(name)) || (unity && name.endsWith(".cs"))) && info.size < 500_000 && !/^(package-lock|\.env)/.test(name)) {
         const text = await readFile(path, "utf8");
         files.push({ file: relative(root, path).split(sep).join("/"), text, lines: text.split(/\r?\n/) });
       }
     }
   };
   await walk(root);
-  return files;
+  return {files,receipt:{seen,read:files.map(f=>f.file),excluded,limited,unity}};
 }
 
 export function placeAt(files: SourceFile[], file: string, line: number, certainty: CodePlace["certainty"] = "exact"): CodePlace | null {

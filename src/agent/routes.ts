@@ -10,9 +10,9 @@ import { examine, newExamination } from "./examine.ts";
 import { applyFix, applyRepair, undoFix, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
-interface Tools { json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
+interface Tools { sitesFolder?: string; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
 
-export function examinationRoutes(output: string, { json, readBody, jobs }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => void } {
+export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => void } {
   const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
   const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
   return {
@@ -27,7 +27,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         jobs.assertFree();
         const e = newExamination(path, allow_runs === true), id = e.examination_id, stop = new AbortController();
         all.hold(id, e); stops.set(id, stop);
-        void jobs.run<ExaminationEvent, unknown>("examination", id, (send) => examine(e, output, send, { ai: repairs, fresh: repairs || fresh === true, signal: stop.signal, ...(memory && { memory }) }))
+        void jobs.run<ExaminationEvent, unknown>("examination", id, (send) => examine(e, output, send, { ai: repairs, fresh: repairs || fresh === true, signal: stop.signal, ...(sitesFolder && {sitesFolder}), ...(memory && { memory }) }))
           .catch((error: Error) => { Object.assign(e, { status: "error", summary: "The project could not be examined", error: error.message }); }).finally(() => { stops.delete(id); all.release(id); });
         json(res, 202, { examination_id: id });
       },
@@ -177,7 +177,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
         // A fresh full report, so the user sees the fix in context.
         const next = newExamination(e.folder, e.runs), stop = new AbortController();
         all.hold(next.examination_id, next); stops.set(next.examination_id, stop);
-        void jobs.run("examination", next.examination_id, (send) => examine(next, output, send, { signal: stop.signal, ...(memory && { memory }), fresh: true })).catch(() => {}).finally(() => { stops.delete(next.examination_id); all.release(next.examination_id); });
+        void jobs.run("examination", next.examination_id, (send) => examine(next, output, send, { signal: stop.signal, ...(sitesFolder && {sitesFolder}), ...(memory && { memory }), fresh: true })).catch(() => {}).finally(() => { stops.delete(next.examination_id); all.release(next.examination_id); });
         json(res, 200, { examination_id: next.examination_id, applied: result });
       },
       "POST examinations/:id/fixes": async (req, res, [id]) => {

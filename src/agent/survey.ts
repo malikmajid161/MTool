@@ -1,3 +1,4 @@
+import { unityRoot, generatedUnity } from "./unity-scope.ts";
 /**
  * The project companion. It reads a folder of any language and reports what the project is made of:
  * its languages and frameworks, its folder layout, duplicate files, clutter, possibly unused files
@@ -27,6 +28,7 @@ const MAX_FILES = 40_000;
 async function walkProject(root: string): Promise<{ all: string[]; pruned: { path: string; why: string }[]; truncated: boolean }> {
   const all: string[] = [], pruned: { path: string; why: string }[] = [];
   let truncated = false, since = 0;
+  const unity = unityRoot(root);
   const walk = async (dir: string, left: number) => {
     if (all.length >= MAX_FILES) { truncated = true; return; }
     let entries; try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
@@ -35,6 +37,7 @@ async function walkProject(root: string): Promise<{ all: string[]; pruned: { pat
       if (++since >= 2000) { since = 0; await new Promise((r) => setImmediate(r)); } // give other requests a turn
       const full = join(dir, e.name);
       if (e.isDirectory()) {
+        if (unity && dir === root && generatedUnity.has(e.name)) continue;
         if (e.name in PRUNE) { const why = PRUNE[e.name]; if (why) pruned.push({ path: posix(relative(root, full)), why }); continue; }
         if (left) await walk(full, left - 1);
       } else if (e.isFile()) all.push(full);
@@ -164,7 +167,7 @@ function trackedFiles(root: string): string[] | null {
 export async function survey(root: string): Promise<Survey> {
   // On a git repo, survey the TRACKED source — not 40k generated/downloaded files that would crowd it out.
   // Tracked files that sit under a build/dependency folder are set aside as committed clutter, reported once.
-  const tracked = trackedFiles(root);
+  const tracked = unityRoot(root) ? null : trackedFiles(root);
   let all: string[], pruned: { path: string; why: string }[], truncated: boolean;
   if (tracked) {
     const kept: string[] = [], prunedDirs = new Map<string, string>();

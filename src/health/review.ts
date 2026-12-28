@@ -1,3 +1,4 @@
+import { readWithReceipt } from "./source.ts";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,10 +17,11 @@ import { interfaceReport } from "./interface.ts";
 import { opinions } from "./opinion.ts";
 import { healthReport } from "./report.ts";
 import { database, delivery, documents, reliability, structure } from "./signals.ts";
-import { readSource } from "./source.ts";
+
 import { execute, lint, packages, parts, security, tests, types, type AreaReport, type Found } from "./tools.ts";
 
 export interface ReviewOptions {
+  sitesFolder?: string;
   /** Address of a running copy of the interface. Without it the project's own app is started, when it has a manifest. */
   url?: string;
   flows?: SiteFlow[];
@@ -51,7 +53,8 @@ async function openInterface(root: string, o: ReviewOptions, say: (t: string) =>
     }
     if (!url) return { check: null, reason: "No address was given and the project has no mtool.manifest.json" };
     const request = parseSiteRequest({ url, allowed: true, max_pages: 15, flows: o.flows ?? [] });
-    return { check: await runSiteCheck(newSiteCheck(request), request, folder, (e) => { if (e.type === "progress") say(e.step); }), reason: "" };
+    say("Opening the interface in a browser · "+new URL(request.url).origin+" · Desktop 1280×800 and mobile 390×844");
+    return { check: await runSiteCheck(newSiteCheck(request), request, o.sitesFolder ?? folder, (e) => { if (e.type === "progress") say(e.step); }), reason: "" };
   } catch (e) { return { check: null, reason: `The interface could not be opened: ${(e as Error).message}` }; }
   finally { await close?.().catch(() => {}); await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {}); }
 }
@@ -79,15 +82,18 @@ export async function runReview(review: HealthReview, root: string, output: stri
     say("Reading the source files");
     // Windows can name one folder in two ways. Tools answer with the long name.
     root = await realpath(root);
-    const files = await readSource(root), all = await parts(root);
+    const {files,receipt}=await readWithReceipt(root), all = await parts(root);
+    review.sourceReceipt=receipt;
+    say(`Read ${files.length} source files from ${receipt.seen} files encountered`);
     if (!files.length) throw new Error(`No source files were found in ${root}`);
     const reports: AreaReport[] = [];
     const runs = options.runs !== false;
-    const step = async (text: string, work: () => Promise<AreaReport> | AreaReport) => { say(text); reports.push(await work()); };
+    const step = async (text: string, work: () => Promise<AreaReport> | AreaReport) => { say(text); const report=await work(); reports.push(report); say(text+" · "+report.result.status+" · "+report.problems.length+" findings"); };
     const running = (area: AreaReport["result"]["area"], text: string, work: () => Promise<AreaReport>) => step(text, runs ? work : () => ({ problems: [], result: { area, status: "not_checked", message: UNTRUSTED } }));
     if (runs && options.install) for (const p of all.filter((x) => existsSync(join(x.folder, "package-lock.json")))) {
       say(`Installing packages for ${p.name || "the project"}`);
-      await execute(["npm", "ci", "--no-audit", "--no-fund"], p.folder, 400);
+      const install=await execute(["npm", "ci", "--no-audit", "--no-fund"], p.folder, 400);
+      say("npm ci · "+(install.late?"timeout":install.code===null?"no exit code":"exit "+install.code));
     }
     await step("Looking for secrets", () => security(root, files));
     await running("types", "Checking the types", () => types(root, all, files));
@@ -99,8 +105,14 @@ export async function runReview(review: HealthReview, root: string, output: stri
     await step("Checking the structure", () => structure(files));
     await step("Asking npm about known weaknesses", () => packages(root, all, files));
     await running("tests", "Running the tests", () => tests(root, all, files, say));
-    say("Opening the interface in a browser");
+    say("Checking whether a browser preview is available");
     const { check, reason } = !runs && !options.url ? { check: null, reason: UNTRUSTED } : await openInterface(root, options, say);
+    if(check && options.sitesFolder) review.siteCheckId=check.site_check_id;
+    if(check) for(const page of check.pages) {
+      const target = new URL(page.url);
+      say("Browser result · "+target.origin+target.pathname+" · "+(page.status?"HTTP "+page.status:"No HTTP status"));
+    }
+    else say("Browser check skipped · "+reason);
     reports.push(interfaceReport(check, reason, files, root));
 
     const found = reports.flatMap((r) => r.problems);

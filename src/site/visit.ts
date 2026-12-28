@@ -114,7 +114,10 @@ function tally(list: string[]) {
 
 async function shoot(page: Page, o: VisitOptions, kind: string): Promise<string | null> {
   const name = `${o.id}-${kind}`;
-  try { await page.screenshot({ path: join(o.folder, `${name}.png`), timeout: 10_000 }); return o.screenshotUrl(name); } catch { return null; }
+  try {
+    const bounds = await page.evaluate(() => ({width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight}));
+    const fullPage = bounds.width <= 2400 && bounds.height <= 10000 && bounds.width*bounds.height <= 12000000;
+    await page.screenshot({ fullPage, path: join(o.folder, `${name}.png`), timeout: 10_000 }); return o.screenshotUrl(name); } catch { return null; }
 }
 
 /** Limits are the published "good" and "poor" thresholds for Core Web Vitals. */

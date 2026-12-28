@@ -1,3 +1,4 @@
+import { unityRoot, generatedUnity } from "./unity-scope.ts";
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
@@ -47,6 +48,7 @@ async function serviceAt(folder: string, requirements: string | null): Promise<S
 
 /** Finds every page, service and package of a project, whatever its layout. It only reads. */
 export async function understand(root: string): Promise<Understanding> {
+  const unity = unityRoot(root);
   const packages: Part[] = [], services: Service[] = [], sites: Understanding["sites"] = [], parts: ProjectPart[] = [];
   const walk = async (folder: string, depth: number): Promise<void> => {
     const own = await readFile(join(folder, "package.json"), "utf8").catch(() => null);
@@ -57,7 +59,7 @@ export async function understand(root: string): Promise<Understanding> {
     const marked = !inside && (/^\s*(fastapi|flask|django)\b/im.test(requirements ?? "") || names.includes("manage.py") || (await Promise.all(scripts.map((n) => readFile(join(folder, n), "utf8").catch(() => "")))).some((t) => /^\s*(from|import)\s+(flask|fastapi)\b/m.test(t)));
     if (marked) { const s = await serviceAt(folder, requirements); if (s) services.push(s); }
     if (!own && names.includes("index.html") && !packages.some((p) => p.folder !== root && folder.startsWith(p.folder + sep)) && !names.includes("vite.config.ts")) sites.push({ folder, name: posix(relative(root, folder)) || "." });
-    if (depth < DEEP) for (const d of await readdir(folder, { withFileTypes: true })) if (d.isDirectory() && !SKIP.test(d.name)) await walk(join(folder, d.name), depth + 1);
+    if (depth < DEEP) for (const d of await readdir(folder, { withFileTypes: true })) if (d.isDirectory() && !(unity && depth === 0 && generatedUnity.has(d.name)) && !SKIP.test(d.name)) await walk(join(folder, d.name), depth + 1);
   };
   await walk(root, 0);
   const deps = (p: Part) => ({ ...p.pkg.dependencies, ...p.pkg.devDependencies });

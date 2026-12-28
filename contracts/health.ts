@@ -44,7 +44,10 @@ export interface ExpertView {
 
 export interface AreaResult { area: HealthArea; status: "good" | "problems" | "not_checked"; message: string }
 
+export interface SourceReceipt { seen: number; read: string[]; excluded: number; limited: boolean; unity: boolean }
 export interface HealthReview {
+  siteCheckId?: string;
+  sourceReceipt?: SourceReceipt;
   schema_version: 1;
   review_id: string;
   project: string;

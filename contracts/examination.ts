@@ -61,6 +61,8 @@ export interface Survey {
 export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
 export interface Examination {
+  siteCheckIds?: string[];
+  sourceReceipt?: import("./health.ts").SourceReceipt;
   schema_version: 1;
   examination_id: string;
   folder: string;

@@ -86,7 +86,8 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
         (linkedFrom.get(link.href) ?? linkedFrom.set(link.href, new Set()).get(link.href)!).add(page.page_id);
         if (seen.has(link.href)) continue;
         seen.add(link.href);
-        const path = link.origin + link.pathname;
+        // Different query keys can identify different application screens.
+        const path = link.origin + link.pathname + "?" + [...new Set(link.searchParams.keys())].sort().map(encodeURIComponent).join("&");
         const count = variants.get(path) ?? 0;
         if (link.search && count >= MAX_QUERY_VARIANTS) { droppedLinks++; continue; }
         if (link.search) variants.set(path, count + 1);

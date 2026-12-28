@@ -20,6 +20,8 @@ test("live watch streams console errors, script errors and bad responses from a 
   const run = watchPage(url, (e) => { events.push(e); if (events.filter((x) => x.kind !== "started" && x.kind !== "navigated").length >= 3) setTimeout(() => stop.abort(), 300); }, stop.signal);
   const counts = await run;
   server.close();
+  assert.deepEqual(events.filter(e => ["document","dom-ready","loaded"].includes(e.kind)).map(e=>e.kind), ["document","dom-ready","loaded"]);
+  assert.ok(events.some(e => e.kind === "document" && e.message.includes("200")));
   assert.ok(counts.scriptErrors >= 1, `script error seen: ${JSON.stringify(counts)}`);
   assert.ok(counts.consoleErrors >= 1, "console error seen");
   assert.ok(counts.badResponses >= 1, "404 response seen");

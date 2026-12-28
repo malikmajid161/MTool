@@ -309,7 +309,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
           if (repo) { send({ type: "progress", step: `Copying ${review.project}`, at: new Date().toISOString() }); copy = await cloneRepository(repo); }
           const self = !repo && resolve(PROJECT) === resolve(HOME);
           const serve = async () => { const app = await serveSelf(join(healthFolder, "app")); flows = selfFlows(app.url); return app; };
-          await runReview(review, copy?.root ?? PROJECT, healthFolder, send, { ...(self && { serve }), get flows() { return flows; }, ai: ai === true, runs: !repo || allow_runs === true, install: !!repo && allow_runs === true });
+          await runReview(review, copy?.root ?? PROJECT, healthFolder, send, { sitesFolder, ...(self && { serve }), get flows() { return flows; }, ai: ai === true, runs: !repo || allow_runs === true, install: !!repo && allow_runs === true });
         } catch (e) {
           Object.assign(review, { status: "error", summary: "The review could not start", error: (e as Error).message, finished_at: new Date().toISOString() });
           await mkdir(join(healthFolder, review.review_id), { recursive: true });
@@ -365,7 +365,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     },
   };
   const setup = setupRoutes({ project: PROJECT, list: options.projectList ?? join(HOME, "mtool-output", "projects.json"), open: options.open, init: options.init }, { json, readBody, jobs });
-  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs }, options.memory);
+  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs, sitesFolder }, options.memory);
   const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
   const table = Object.entries({ ...routes, ...toolbox.routes, ...setup, ...agent.routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];

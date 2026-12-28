@@ -19,6 +19,8 @@ import { install, toolPython } from "../toolbox/install.ts";
 import { findTool } from "../toolbox/registry.ts";
 import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
 import { joinCauses } from "./causes.ts";
+import { readWithReceipt } from "../health/source.ts";
+import { unityRoot } from "./unity-scope.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
 import { pythonFor, serveFolder, startNodeService, startService, workingCopy } from "./run-parts.ts";
@@ -89,7 +91,7 @@ async function useTool(id: string, inputs: Record<string, string>, project: stri
   return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python: toolPython(tool), program: never, serve: never as Context["serve"], onStop: () => {} });
 }
 
-function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () => Promise<string>, say: (t: string) => void, limits: string[]): Plan[] {
+function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () => Promise<string>, say: (t: string) => void, limits: string[], captures?: {folder:string; ids:string[]}): Plan[] {
   const code = (f: string) => /\.([cm]?[jt]sx?|vue|svelte)$/.test(f), json = (f: string) => /(package|tsconfig[^/]*)\.json$/.test(f), any = () => true, plan: Plan[] = [];
   const add = (x: Plan) => plan.push(x), day = new Date().toISOString().slice(0, 10);
   add({ id: "security", name: "Secrets and dangerous code", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(security(root, files)) });
@@ -182,7 +184,8 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
         }
         try {
           const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] });
-          const check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), e => { if (e.type === "progress") say(e.step); });
+          const check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), e => { if (e.type === "progress") say(e.step); });
+          captures?.ids.push(check.site_check_id);
           const first = check.pages[0];
           const requests = check.pages.reduce((total, page) => total + page.metrics.requests, 0);
           const context = `${owner ? "Flask" : "Static files"} · ${plural(requests, "browser request")}`;
@@ -239,8 +242,9 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     let app: Awaited<ReturnType<typeof startPage>> | undefined;
     try {
       app = await startPage({ folder: page.name || ".", start: ["npx", "vite", "--port", "{port}", "--strictPort", "--host", "127.0.0.1"], api_urls: urls }, c, service?.url ?? "http://127.0.0.1:9", {}, 90_000);
-      say("Opening the page in a browser");
-      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); });
+      say("Opening the page in a browser · "+new URL(app.url).origin);
+      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); });
+          captures?.ids.push(check.site_check_id);
       // The dev server's own error window is not part of the page.
       check.findings = check.findings.filter((f) => !/vite-error-overlay/.test(JSON.stringify(f)));
       if (!service) { const all = check.findings.length; check.findings = check.findings.filter((f) => f.category !== "failed_request" && !/ERR_|fetch|50[24]|network/i.test(f.title)); if (check.findings.length < all) limits.push(`${page.name || "The page"}: ${plural(all - check.findings.length, "failed request")} not counted, because no server of the project could be started`); }
@@ -289,19 +293,22 @@ export async function runOneStep(folder: string, stepId: string, runs: boolean, 
   } finally { if (made && !baseCopy) await made.remove(); }
 }
 
-export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { fresh?: boolean; memory?: string; signal?: AbortSignal; ai?: boolean } = {}): Promise<Examination> {
-  const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? memoryPath(root), now = new Date().toISOString();
+export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { sitesFolder?:string; fresh?: boolean; memory?: string; signal?: AbortSignal; ai?: boolean } = {}): Promise<Examination> {
+  const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? (unityRoot(root) ? memoryPath(root)+".unity-v2" : memoryPath(root)), now = new Date().toISOString();
   let copied: Promise<Awaited<ReturnType<typeof workingCopy>>> | undefined;
   try {
     say("Reading the project");
-    const files = await readSource(root), memory = await recall(path), u = await understand(root);
+    const {files,receipt}=await readWithReceipt(root);
+    e.sourceReceipt=receipt;
+    say(`Read ${files.length} source files from ${receipt.seen} files encountered`);
+    const memory = await recall(path), u = await understand(root);
     e.parts = u.parts;
     say("Reading what the project is made of");
     e.survey = await survey(root).catch(() => undefined);
     // A project Mtool cannot read line by line (Go, Rust, Java, ...) is still a project if it ships a check or the companion saw code.
     if (!files.length && !findChecks(root).length && !(e.survey?.languages.length)) throw new Error("There is no source code in this folder");
     const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
-    const plan = makePlan(u, files, root, copy, say, e.limits), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
+    const plan = makePlan(u, files, root, copy, say, e.limits, options.sitesFolder ? {folder:options.sitesFolder,ids:e.siteCheckIds=[]} : undefined), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
     e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));
     // One after the other: a test, a browser and a compiler at once make a laptop unusable and results unreliable.
     for (const [i, step] of plan.entries()) {
@@ -323,6 +330,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
       if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
       else finished.add(step.id);
       shown.found = result.problems.length;
+      say(step.name+" · "+shown.status+" · "+shown.found+" findings");
       if (result.area) e.areas.push(result.area);
       found.push(...result.problems.map((problem) => ({ step: step.id, problem })));
     }
