@@ -1,4 +1,6 @@
 import { DisclosureIcon } from './DisclosureIcon';
+import { repository } from './RepositorySetup';
+import { post } from './api';
 import { validateRequest } from './siteValidation';
 import { useState, useLayoutEffect, useRef } from 'react';
 import type { NewSiteCheck, SiteStep } from '../../contracts/site';
@@ -14,6 +16,9 @@ type Flow = { id: string; name: string; steps: ReturnType<typeof step>[] };
 
 export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSiteCheck) => void; busy: boolean; initialUrl?:string }) {
   const [pages,setPages] = useState('10');
+  const [address, setAddress] = useState(initialUrl ?? '');
+  const [reviewing, setReviewing] = useState(false);
+  const repo = repository(address);
   const [issue, setIssue] = useState('');
   const [flows, setFlows] = useState<Flow[]>([]);
   const focus = useRef<string | null>(null);
@@ -27,8 +32,23 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
   return (
     <form
       autoComplete="off"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
+        if (busy || reviewing) return;
+        if (repo) {
+          setIssue('');
+          setReviewing(true);
+          try {
+            const result = await post<{review_id:string}>('/api/health-reviews', {
+              repository: 'https://github.com/' + repo, allow_runs:false, ai:false,
+            });
+            if (typeof result.review_id !== 'string' || !/^[\w-]+$/.test(result.review_id)) throw Error();
+            location.assign('?review=' + encodeURIComponent(result.review_id));
+          } catch {
+            setIssue('Could not start source review. Check repository access and wait for any running scan to finish.');
+          } finally { setReviewing(false); }
+          return;
+        }
         const data = new FormData(e.currentTarget);
         const request = {
           url: String(data.get('url')),
@@ -52,7 +72,9 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
             required
             maxLength={2000}
             name="url"
-            defaultValue={initialUrl}
+            value={address}
+            disabled={reviewing}
+            onChange={e=>{setAddress(e.target.value);setIssue('')}}
             type="text"
             inputMode="url"
             placeholder="https://example.com"
@@ -61,6 +83,12 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
           />
         </label>
       </div>
+      {repo ? <section className="review-scope" aria-label="GitHub source review">
+        <strong>GitHub · {repo}</strong>
+        <p>Review source files in a temporary copy. Project scripts will not run. No changes will be pushed.</p>
+        <button className="primary" disabled={busy || reviewing}>{reviewing ? 'Starting review…' : 'Check repository'}</button>
+        {issue && <p role="alert">{issue}</p>}
+      </section> : <>
       <div className="consent">
         {' '}
         <label>
@@ -234,6 +262,7 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
           </button>
         </details>
       </div>{' '}
+      </>}
     </form>
   );
 }

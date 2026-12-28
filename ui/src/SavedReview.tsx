@@ -48,7 +48,9 @@ export function SavedReview({ id }: { id: string }) {
           </div>
           {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
             <p className="result-status" role="status">{data.summary}</p>}
-          {data.error && <p role="alert">{data.error}</p>}
+          {data.error && <p role="alert">{data.error.startsWith('No source files were found')
+            ? 'No supported source files were found. This checker skips Markdown files such as README.md and SKILL.md. No code verdict is available.'
+            : data.error}</p>}
           <div className="review-layout">
             <section>
 

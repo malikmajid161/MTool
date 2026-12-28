@@ -187,3 +187,6 @@ Recent search placeholder now fits Home and Activity at 320, 360, 541, 768, 1024
 
 Assistant now handles M tools purpose questions and repeats the header wave per message. Build and three chat tests passed. Edge confirmed two consecutive waves and correct topic links.
 UI design requests now offer one shared skill download. Entry instructions reduced from 1327 to 142 words. Build, focused test and exact ZIP response passed. No automatic project edits.
+ 
+## GitHub routing
+Website Check now detects GitHub repository roots and routes them to read-only review. Edge, 4 UI tests and build passed. Claude request: add Markdown skill review for repositories like mrismail-m/spec-driven (6 files, none supported by code scan), and cancellation for long link probes.
