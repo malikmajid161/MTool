@@ -76,29 +76,45 @@ export function ConnectedFolders({ folders, lost, notifications, open }: { folde
 
 function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: string, problem?: string) => void }) {
   const [report, setReport] = useState<Examination>();
+  const [unavailable, setUnavailable] = useState(false);
+  const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [asking, ask] = useState(false);
   const active = f.status === 'running' || f.status === 'queued';
+  // While queued the workspace still holds the previous examination's id.
+  const reportId = f.status === 'queued' ? null : f.examination_id;
 
   // The steps and findings come from the examination itself, also while it runs.
   useEffect(() => {
-    if (!f.examination_id) return;
+    setUnavailable(false);
+    if (!reportId) return;
     const stop = new AbortController();
-    request<Examination>('/api/examinations/' + encodeURIComponent(f.examination_id), { cache: 'no-store', signal: stop.signal })
-      .then((next) => { if (!stop.signal.aborted && Array.isArray(next.steps) && Array.isArray(next.problems)) setReport(next); })
-      .catch(() => { /* The card keeps the last report. The next event asks again. */ });
+    request<Examination>('/api/examinations/' + encodeURIComponent(reportId), {
+      cache: 'no-store', signal: AbortSignal.any([stop.signal, AbortSignal.timeout(15000)])
+    }).then((next) => {
+      if (stop.signal.aborted) return;
+      if (next.examination_id !== reportId || next.folder !== f.folder ||
+          !Array.isArray(next.steps) || !Array.isArray(next.problems) ||
+          !['running','finished','stopped','error'].includes(next.status) ||
+          (!active && next.status === 'running')) {
+        setUnavailable(true);
+        return;
+      }
+      setReport(next);
+    }).catch(() => { if (!stop.signal.aborted) setUnavailable(true); });
     return () => stop.abort();
-  }, [f.examination_id, f.status, f.step]);
+  }, [reportId, f.folder, f.status, f.step, active, revision]);
 
   async function act(work: () => Promise<unknown>) {
     setBusy(true); setError('');
     try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
-  const current = report?.examination_id === f.examination_id ? report : undefined;
+  const current = !unavailable && report?.examination_id === reportId && (active || report.status !== 'running') ? report : undefined;
+  const complete = !active && current?.status === 'finished';
   const count = (severity: string) => current!.problems.filter((p) => p.severity === severity).length;
-  const fixes = active ? 0 : current?.problems.filter((p) => p.repair?.verified).length ?? 0;
+  const fixes = complete ? current.problems.filter((p) => p.repair?.verified).length : 0;
   const small = f.pending.added + f.pending.changed + f.pending.deleted;
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
@@ -110,8 +126,12 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
         <b className="connected-status" role="status">{LABEL[f.status]}</b>
       </header>
 
-      <p className="connected-reason">{f.reason}{f.allow_runs ? '. Tests and pages run too' : '. Source only, nothing was run'}</p>
+      <p className="connected-reason">{f.reason} · {f.allow_runs ? 'Tests and browser checks allowed' : 'Source only'}</p>
       {f.message && <p role="alert">{f.message}</p>}
+      {unavailable && reportId && <p role="alert">Could not load the latest check details.{' '}
+        <button type="button" onClick={() => reload(n => n + 1)}>Reload details</button>
+      </p>}
+      {current?.status === 'stopped' && <p role="status">Check stopped. Results are incomplete.</p>}
 
       {active && <div className="connected-now">
         <span>{f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting')}</span>
@@ -121,13 +141,16 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
         </>}
       </div>}
 
-      {current && !active && current.status !== 'error' && (
+      {complete && (
         <div className="report-numbers">
-          {([[count('problem'), 'Problems', 'problem'], [count('warning'), 'Warnings', 'warning'], [count('note'), 'Notes', 'note'], [current.sourceReceipt?.read.length ?? 0, 'Files read', 'files']] as const).map(([value, label, tone]) => (
+          {([[count('problem'), 'Problems', 'problem'], [count('warning'), 'Warnings', 'warning'], [count('note'), 'Notes', 'note']] as const).map(([value, label, tone]) => (
             <div key={label} data-tone={value ? tone : 'none'}><strong>{value}</strong>{label}</div>
           ))}
+          {current.sourceReceipt && <div><strong>{current.sourceReceipt.read.length}</strong>Files read</div>}
         </div>
       )}
+      {complete && current.sourceReceipt?.read.length === 0 && <p>No source files were read. Other checks may still have results.</p>}
+      {complete && current.sourceReceipt?.limited && <p>Source file limit reached. Coverage is partial.</p>}
 
       {current && current.steps.length > 0 && (
         <div className="connected-checks">
@@ -162,7 +185,7 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
         </div>
       )}
       <div className="connected-actions">
-        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
+        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'queued' ? 'Open previous report' : f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
         <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, f.allow_runs))}>Check now</button>
         {f.allow_runs
           ? <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, false))}>Source only</button>
@@ -178,16 +201,17 @@ const STATE: Record<ExaminationStep['status'], string> = { waiting: 'Waiting', r
 /** One check: what it looked at and what it found. Everything here was recorded by the engine. */
 function Check({ step: s, problems, folder, open }: { step: ExaminationStep; problems: ExaminedProblem[]; folder: string; open: (problem: string) => void }) {
   const names = s.checked?.names ?? [], had = s.status === 'done' || s.status === 'reused';
-  const worst = problems.some((p) => p.severity === 'problem') ? 'problem' : problems.some((p) => p.severity === 'warning') ? 'warning' : problems.length ? 'note' : had ? 'clear' : s.status;
+  const worst = problems.some((p) => p.severity === 'problem') ? 'problem' : problems.some((p) => p.severity === 'warning') ? 'warning' : problems.length ? 'note' : had && s.found === 0 && s.checked?.files !== 0 ? 'clear' : s.status;
   return (
     <details className="connected-check" data-tone={worst}>
       <summary><span className="connected-row">
         <Mark tone={worst} />
         <span>{s.name}</span>
-        <small>{had ? [s.checked && plural(s.checked.files, 'file'), problems.length ? plural(problems.length, 'finding') : 'nothing found'].filter(Boolean).join(', ') : STATE[s.status]}</small>
+        <small>{had ? [s.checked && plural(s.checked.files, 'file'), plural(s.found, 'finding')].filter(Boolean).join(', ') : STATE[s.status]}</small>
       </span></summary>
       <div className="connected-detail">
         {(!had || !problems.length) && <p>{s.message || s.why}</p>}
+        {had && s.found !== problems.length && <p>The check count is recorded before findings are grouped and linked in the report.</p>}
         {problems.map((p) => (
           <div key={p.id} className="connected-finding">
             <span className={'severity ' + p.severity}>{p.severity}</span>
