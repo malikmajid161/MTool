@@ -70,3 +70,17 @@ test("verifier confirms an empty catch and spots the Python pass case", async ()
     assert.equal(r.findings[1]!.verdict, "confirmed");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("runReview annotates every finding with a verifier verdict and a summary on the review", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const { runReview, newReview } = await import("../src/health/review.ts");
+  const root = await mkdtemp(join(tmpdir(), "mtool-rv-verify-"));
+  try {
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "a", version: "0.0.1", scripts: {} }));
+    await writeFile(join(root, "a.js"), "const q = `SELECT * FROM t WHERE id = ${id}`;\ntry { do(); } catch (e) {}\n");
+    await mkdir(join(root, ".git"), { recursive: true });
+    const r = newReview("a"); await runReview(r, root, join(root, "..", "out"), () => {}, { runs: false });
+    assert.ok(r.verification, "a verifier summary is attached");
+    assert.ok(r.problems.some((p) => p.verification?.verdict === "confirmed"), "at least one finding is confirmed");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

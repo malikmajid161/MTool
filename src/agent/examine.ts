@@ -1,3 +1,4 @@
+import { verifyFindings } from "./verify.ts";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -366,6 +367,12 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
       const { aiState } = await import("../team/client.ts");
       if (aiState().status === "ready") { e.hadAi = true; const { generateRepairs } = await import("./repair.ts"); await generateRepairs(e, output, { calls: 0, max_calls: 18, tokens: 0, max_tokens: 300_000 }, options.signal ?? new AbortController().signal, say).catch((err: Error) => e.limits.push(`Fix suggestions stopped: ${err.message}`)); }
     }
+    // Second-reading verdicts (deterministic, no AI) for every finding before we save the report.
+    try {
+      const { findings, total, confirmed, suspect, needs_human } = await verifyFindings(path, e.problems);
+      e.problems = e.problems.map((p, i) => findings[i] ? { ...p, verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : p);
+      (e as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
+    } catch { /* verifier is best-effort */ }
     await remember(path, memory);
 
     const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;

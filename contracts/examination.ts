@@ -94,6 +94,8 @@ export interface Examination {
   /** What nobody looked at, and why. */
   limits: string[];
   error: string | null;
+  /** Summary of the verifier agent run. */
+  verification?: { total: number; confirmed: number; suspect: number; needs_human: number };
 }
 export interface ExaminationEvent { type: "progress" | "done"; step: string; at: string; /** GET this path for a picture of what the browser shows. */ shot?: string }
 export type ExaminationListItem = Pick<Examination, "examination_id" | "folder" | "project" | "status" | "verdict" | "summary" | "started_at">;

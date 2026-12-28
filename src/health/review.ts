@@ -1,10 +1,12 @@
+// verifier runs after the review so every finding gets a second-reading verdict
+import { verifyFindings } from "../agent/verify.ts";
 import { ANY_CODE, readWithReceipt } from "./source.ts";
 import { withPictures } from "./assets.ts";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import type { HealthEvent, HealthReview } from "../../contracts/health.ts";
+import type { HealthEvent, HealthProblem, HealthReview } from "../../contracts/health.ts";
 import type { SiteCheck, SiteFlow } from "../../contracts/site.ts";
 import { loadManifest } from "../check.ts";
 import { startEnvironment } from "../environment.ts";
@@ -145,6 +147,15 @@ export async function runReview(review: HealthReview, root: string, output: stri
       ],
     } satisfies Partial<HealthReview>);
   } catch (e) { Object.assign(result, { status: "error", summary: "The review could not finish", error: (e as Error).message }); }
+  // Second-reading verdicts: deterministic, no AI, reads only files already in the folder. Never changes the engine's claim, only annotates it.
+  try {
+    if (Array.isArray((result as { problems?: unknown }).problems)) {
+      const { confirmed, suspect, needs_human, total, findings } = await verifyFindings(root, (result as { problems: HealthProblem[] }).problems);
+      const annotated = (result as { problems: HealthProblem[] }).problems.map((p, i) => findings[i] ? { ...p, verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : p);
+      (result as { problems: HealthProblem[]; verification?: unknown }).problems = annotated;
+      (result as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
+    }
+  } catch (e) { say(`verifier skipped: ${(e as Error).message}`); }
   const final: HealthReview = { ...review, ...result, finished_at: new Date().toISOString() };
   const folder = join(output, review.review_id);
   await mkdir(folder, { recursive: true });

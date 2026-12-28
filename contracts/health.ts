@@ -24,6 +24,8 @@ export interface HealthProblem {
   fix: string;
   /** null when no line can be named. "why" or "evidence" then says what is known. */
   place: CodePlace | null;
+  /** Second-reading verdict from the verifier agent. Absent until the verifier runs. */
+  verification?: { verdict: "confirmed" | "false-alarm" | "needs-human"; reason: string };
   evidence: string[];
   /** Further places with the same problem. */
   more_places: { file: string; line: number }[];
@@ -66,6 +68,8 @@ export interface HealthReview {
   /** What the review did not look at. */
   limits: string[];
   error: string | null;
+  /** Summary of the verifier agent run, when it ran. */
+  verification?: { total: number; confirmed: number; suspect: number; needs_human: number };
 }
 export type HealthListItem = Pick<HealthReview, "review_id" | "project" | "status" | "verdict" | "summary" | "started_at">;
 export interface HealthEvent { type: "progress" | "done"; step: string; at: string }
