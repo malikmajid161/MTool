@@ -100,7 +100,7 @@ export async function deterministicRepairs(e: Examination, output: string): Prom
       const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id: stepId, file: starter.file, before: "", after: content, changed: content, sha_before: sha("") };
       await mkdir(join(output, e.examination_id), { recursive: true });
       await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
-      problem.repair = { verified: true, plan_id, diff: `+ create ${starter.file} (${content.split("\n").length} lines)`, retest: `Mtool will create ${starter.file}, run the delivery check again and confirm the problem is gone.` };
+      problem.repair = { verified: true, plan_id, diff: `+ create ${starter.file} (${content.split("\n").length} lines)\n\n${content}`, retest: `Mtool will create ${starter.file}, run the delivery check again and confirm the problem is gone.` };
     } finally { await copy.remove(); }
   }
 }
