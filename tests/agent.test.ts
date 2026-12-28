@@ -313,6 +313,7 @@ test("the apply route can put the fix in a new copy of the folder, leaving the o
   assert.ok(e.problems[0]!.repair?.plan_id, "the deterministic repair prepared a plan");
   const result = await applyRepair(e, "d1", e.problems[0]!.repair!.plan_id, output, true);
   assert.equal(result.status, "applied");
+  assert.ok(e.problems[0]!.repair!.diff.includes("# app"), "the diff ships the full new file content for UI preview");
   assert.ok(result.folder && basename(result.folder) === "app-mtool-fixes", "the new sibling folder was created");
   assert.ok(!existsSync(join(root, "README.md")), "the original folder was NOT touched");
   assert.ok(existsSync(join(result.folder!, "README.md")), "the README was written in the new copy");
