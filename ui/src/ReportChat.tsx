@@ -220,6 +220,13 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
         <a key={path} href={path}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav></article>;
   if(/^(?:hi|hey|hello|salam|assalam[ -]?o?[ -]?alaikum)[!.? ]*$/i.test(query))
     return <Answer text={/salam|alaikum/i.test(query)?'Wa alaikum assalam! Aaj website check karni hai, code review karna hai ya koi bug samajhna hai?':'Hello! What are you working on today? I can help you check a site, review code or trace a bug.'}/>;
+  if(/\b(ui|ux|interface|redesign|design skill)\b/i.test(query))
+    return <article className="guide-answer">
+      <strong>Improve your project’s UI</strong>
+      <p>Install the skill in Codex or Claude Code using START-HERE.txt. Open your project and ask:</p>
+      <blockquote>Use majid-ui-skill to polish this screen. Keep the brand, fix spacing and test mobile and desktop.</blockquote>
+      <a href="/majid_ui_skill.zip" download>Download UI skill</a>
+    </article>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);
   const evidence=refs.map(r=>r.text);

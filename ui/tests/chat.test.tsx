@@ -80,3 +80,10 @@ it('does not present an upload or Google redirect as live search',async()=>{
   expect(await screen.findByText(/Live web search is unavailable/,{},{timeout:2500})).toBeVisible();
   expect(document.querySelector('input[type=file],a[href*=google]')).toBeNull();
 });
+it('offers the UI skill only for design requests',async()=>{
+  render(<ReportChat guide/>);
+  expect(screen.queryByText('Download UI skill')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Ask the guide'),{target:{value:'UI improve karo'}});
+  fireEvent.click(screen.getByLabelText('Send message'));
+  expect(await screen.findByText('Download UI skill',{},{timeout:2400})).toHaveAttribute('download');
+});

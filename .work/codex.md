@@ -146,3 +146,4 @@ Hidden scrollbar chrome across the workbench outside forced colors. Build passed
 Recent search placeholder now fits Home and Activity at 320, 360, 541, 768, 1024 and 1440 CSS pixels in Edge. Build passed.
 
 Assistant now handles M tools purpose questions and repeats the header wave per message. Build and three chat tests passed. Edge confirmed two consecutive waves and correct topic links.
+UI design requests now offer one shared skill download. Entry instructions reduced from 1327 to 142 words. Build, focused test and exact ZIP response passed. No automatic project edits.
