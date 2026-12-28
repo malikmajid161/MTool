@@ -30,7 +30,7 @@ await Promise.all([320,390,1440].map(async width=>{
      for(const [name,body] of [['bad.exe','x'],['large.json','x'.repeat(500001)]]){
        await pick(name,body);await p.getByRole('alert').waitFor();
      }
-     await pick('test.json','{');await p.getByText(/Invalid JSON syntax/).waitFor();
+     await pick('test.json','{');await p.getByRole('status').getByText(/Invalid JSON syntax/).waitFor();
    }
    if(i===1){
      await p.getByRole('button',{name:'Paste HTML'}).tap();

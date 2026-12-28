@@ -1,3 +1,6 @@
+import {ProjectTitle} from './ProjectTitle';
+import {Robot} from './Robot';
+import './projects.css';
 import {useState,useRef,useEffect} from 'react';
 import {Header} from './Header';
 import {Welcome} from './Welcome';
@@ -121,6 +124,45 @@ function Desk({route}:{route:Route}){
     }catch(e){fail(controller.signal.aborted?'Scan stopped.':e instanceof Error?e.message:'Could not read this input.')}
     finally{setBusy(false)}
   }
+  const project=route==='projects';
+  const form=<><section className={project?'hub-main':undefined}>
+      <div data-scan={busy?'running':error?'error':result?'finished':undefined}>
+      {(route==='projects'||route==='site')&&<div className="source-picker" role="group" aria-label="Check source">
+        {(route==='projects'?['Files','GitHub','Website']:['Website','Paste HTML']).map(option=>
+          <button key={option} disabled={busy} aria-pressed={option===mode} onClick={()=>{if(option!==mode){reset();choose(option);setAddress('');setFiles([]);allow(false)}}}>
+            <DisclosureIcon name={option==='Files'?'folder':option==='GitHub'?'branch':option==='Website'?'globe':'terminal'}/>{option}</button>)}
+      </div>}
+      {project&&<h2 key={mode} className="source-name">{mode==='Files'?'Inspect project files':mode==='GitHub'?'Review a repository':'Check a website'}</h2>}
+      {remote?<><label>{mode==='GitHub'?'Public GitHub repository':'Website URL'}
+        <input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={address} disabled={busy} placeholder={mode==='GitHub'?'owner/repository':'https://example.com'} onChange={e=>{reset();allow(false);setAddress(e.target.value)}}/>
+        <small>{mode==='GitHub'?'Checks all readable text files up to 2 MB each for conflict markers, plus HTML, JSON and CSS checks. No code runs.':'Sends the URL to Mtool for an HTTPS scan of up to 30 pages or 40 seconds. No scripts or forms run. Avoid private links.'}</small></label>
+        {mode==='Website'&&<><label className="site-consent"><input type="checkbox" disabled={busy} checked={permission} onChange={e=>allow(e.target.checked)}/>I have permission to check this page</label>
+        {route==='projects'&&<a className="paste-option" href="?site&paste">Paste HTML instead</a>}</>}</>:
+      route==='projects'?<label className="file-drop"><DisclosureIcon name="folder"/><strong>{files.length?files.length+' files selected':'Choose project files'}</strong><input aria-label="Project files" type="file" multiple disabled={busy} accept=".html,.htm,.json,.js,.ts,.tsx,.jsx,.css,.py,.txt" onChange={e=>{reset();setFiles(Array.from(e.target.files??[]))}}/><small>{files.length?files.slice(0,3).map(f=>f.name).join(', '):'HTML, JSON, code or text · 20 files, 500 KB each'}</small></label>:
+        <label>{route==='trace'?'Expected response':route==='tools'?'JSON input':'HTML source'}<textarea spellCheck={false} maxLength={500000} value={left} onChange={e=>{reset();edit(e.target.value)}}/></label>}
+      {route==='trace'&&<label>Actual response<textarea spellCheck={false} maxLength={500000} value={right} onChange={e=>{reset();compare(e.target.value)}}/></label>}
+      <button className="primary" onClick={run} disabled={busy||(remote?!address.trim()||(mode==='Website'&&!permission):route==='projects'?!files.length:!left.trim()||(route==='trace'&&!right.trim()))}>
+        {busy?'Reading…':mode==='GitHub'?'Inspect repository':mode==='Website'?'Check website':route==='site'?'Check markup':route==='projects'?'Inspect files':route==='trace'?'Compare responses':'Format JSON'}</button>
+      {busy&&remote&&<div className="scan-progress"><progress aria-label="Scan running"/><p role="status">{progress}</p><button onClick={()=>active.current?.abort()}>Stop scan</button></div>}
+      {error&&<p role="alert">{error}</p>}
+    </div></section>
+    {result&&<section role="status"><h2>{result.summary}</h2>{output&&<pre>{output}</pre>}{result.issues.map((s,i)=><p key={i}>{s}</p>)}<a href="?activity">View activity</a></section>}</>;
+  if(project)return <div className="workbench trace desk browser-desk hosted-projects">
+    <a className="skip-link" href="#main">Skip to content</a><Header/>
+    <main id="main"><div className="project-hub">
+      <ProjectTitle/>
+      <div className="hub-layout">
+        <div className="project-inputs">{form}</div>
+        <Robot task={mode}/>
+        <aside className="previous-reviews">
+          <div className="recent-heading"><h2>Recent reports</h2><a href="?activity">View activity</a></div>
+          {rows.length?<div className="recent-grid">{rows.slice(0,3).map(r=><details className="compact-report" key={r.time}>
+            <summary>{r.summary}</summary><small>{new Date(r.time).toLocaleString()}</small>
+            {r.issues.map((s,i)=><p key={i}>{s}</p>)}</details>)}</div>:<p>Run your first check to see its summary here. Reports stay in this browser tab.</p>}
+        </aside>
+      </div>
+    </div></main>
+  </div>;
   return <div className="workbench browser-desk"><Header/><main id="main">
     <span className="journey">Browser workspace</span>
     <h1><DisclosureIcon name={icon}/>{title}</h1><p>{description}</p>
@@ -130,25 +172,6 @@ function Desk({route}:{route:Route}){
         {r.issues.map((s,i)=><p key={i}>{s}</p>)}<a href={'?'+r.route}>Run again</a></section>)}
     </>:route==='recipes'?<nav>{(['site','trace','tools','projects'] as const).map(k=><a key={k} href={'?'+k}>
       <DisclosureIcon name={screens[k][2]}/><strong>{screens[k][0]}</strong><span>{screens[k][1]}</span></a>)}</nav>:
-    <><section>
-      {(route==='projects'||route==='site')&&<div className="source-picker" role="group" aria-label="Check source">
-        {(route==='projects'?['Files','GitHub','Website']:['Website','Paste HTML']).map(option=>
-          <button key={option} disabled={busy} aria-pressed={option===mode} onClick={()=>{if(option!==mode){reset();choose(option);setAddress('');setFiles([]);allow(false)}}}>
-            <DisclosureIcon name={option==='Files'?'folder':option==='GitHub'?'branch':option==='Website'?'globe':'terminal'}/>{option}</button>)}
-      </div>}
-      {remote?<><label>{mode==='GitHub'?'Public GitHub repository':'Website URL'}
-        <input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={address} disabled={busy} placeholder={mode==='GitHub'?'owner/repository':'https://example.com'} onChange={e=>{reset();allow(false);setAddress(e.target.value)}}/>
-        <small>{mode==='GitHub'?'Checks all readable text files up to 2 MB each for conflict markers, plus HTML, JSON and CSS checks. No code runs.':'Sends the URL to Mtool for an HTTPS scan of up to 30 pages or 40 seconds. No scripts or forms run. Avoid private links.'}</small></label>
-        {mode==='Website'&&<><label className="site-consent"><input type="checkbox" disabled={busy} checked={permission} onChange={e=>allow(e.target.checked)}/>I have permission to check this page</label>
-        {route==='projects'&&<a className="paste-option" href="?site&paste">Paste HTML instead</a>}</>}</>:
-      route==='projects'?<label>Project files<input type="file" multiple disabled={busy} accept=".html,.htm,.json,.js,.ts,.tsx,.jsx,.css,.py,.txt" onChange={e=>{reset();setFiles(Array.from(e.target.files??[]))}}/><small>Up to 20 files · 500 KB per file</small></label>:
-        <label>{route==='trace'?'Expected response':route==='tools'?'JSON input':'HTML source'}<textarea spellCheck={false} maxLength={500000} value={left} onChange={e=>{reset();edit(e.target.value)}}/></label>}
-      {route==='trace'&&<label>Actual response<textarea spellCheck={false} maxLength={500000} value={right} onChange={e=>{reset();compare(e.target.value)}}/></label>}
-      <button className="primary" onClick={run} disabled={busy||(remote?!address.trim()||(mode==='Website'&&!permission):route==='projects'?!files.length:!left.trim()||(route==='trace'&&!right.trim()))}>
-        {busy?'Reading…':mode==='GitHub'?'Inspect repository':mode==='Website'?'Check website':route==='site'?'Check markup':route==='projects'?'Inspect files':route==='trace'?'Compare responses':'Format JSON'}</button>
-      {busy&&remote&&<div className="scan-progress"><progress aria-label="Scan running"/><p role="status">{progress}</p><button onClick={()=>active.current?.abort()}>Stop scan</button></div>}
-      {error&&<p role="alert">{error}</p>}
-    </section>
-    {result&&<section role="status"><h2>{result.summary}</h2>{output&&<pre>{output}</pre>}{result.issues.map((s,i)=><p key={i}>{s}</p>)}<a href="?activity">View activity</a></section>}</>}
+    form}
   </main></div>
 }

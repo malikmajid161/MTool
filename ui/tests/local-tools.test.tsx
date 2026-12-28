@@ -57,6 +57,9 @@ it('shows events as text and disconnects', () => {
     target: { value: 'http://localhost:3000' },
   });
   fireEvent.click(screen.getByText('Start watching'));
+  screen.getByText('Connecting to the watcher…');
+  act(() => source.onmessage({data:JSON.stringify({kind:'navigated',message:'http://localhost:3000',at:new Date().toISOString()})}));
+  screen.getByText('Listening for browser errors');
   act(() =>
     source.onmessage({
       data: JSON.stringify({
@@ -68,5 +71,6 @@ it('shows events as text and disconnects', () => {
   );
   screen.getByText('<img>');
   fireEvent.click(screen.getByText('Stop watching'));
+  expect(screen.queryByText('Listening for browser errors')).toBeNull();
   expect(close).toHaveBeenCalled();
 });

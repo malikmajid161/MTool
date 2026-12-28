@@ -1,3 +1,4 @@
+import {unityReview} from './unityReview';
 const extensions: Record<string, string> = {
   py: 'Python',
   pyw: 'Python',
@@ -71,6 +72,7 @@ const packages: Record<string, string> = {
   tensorflow: 'TensorFlow',
 };
 export async function inspectFiles(files: File[], signal?: AbortSignal) {
+  const unity = await unityReview(files,signal);
   const stack: Record<string, string[]> = Object.create(null);
   const suites: string[] = [],
     skipped: string[] = [];
@@ -83,7 +85,7 @@ export async function inspectFiles(files: File[], signal?: AbortSignal) {
       !parts.length ||
       parts.some(
         (p) =>
-          p.startsWith('.') ||
+          p.startsWith('.') || (unity && ['Library','Logs','Temp','obj'].includes(p)) ||
           [
             'node_modules',
             'dist',
@@ -146,12 +148,13 @@ export async function inspectFiles(files: File[], signal?: AbortSignal) {
     }
   }
   return {
+    unity,
     folder: files[0]?.webkitRelativePath.split('/')[0],
     count,
     stack,
     suites,
     skipped,
     scope:
-      'File inventory only. No commands executed. First 128 KiB of up to 500 package.json, requirements.txt and Python files. Up to five example paths per technology.',
+      'No commands executed. First 128 KiB of up to 500 package.json, requirements.txt and Python files. Up to five example paths per technology.',
   };
 }

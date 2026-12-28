@@ -1,8 +1,8 @@
-.workbench.browser-desk main {width:min(100% - 32px,820px);margin:clamp(24px,6vw,68px) auto;overflow-wrap:anywhere}
-.browser-desk main h1 {display:flex;gap:12px;align-items:center;font-size:clamp(25px,4vw,38px);margin:12px 0}
+.workbench.browser-desk:not(.hosted-projects) main {width:min(100% - 32px,820px);margin:clamp(24px,6vw,68px) auto;overflow-wrap:anywhere}
+.browser-desk:not(.hosted-projects) main h1 {display:flex;gap:12px;align-items:center;font-size:clamp(25px,4vw,38px);margin:12px 0}
 .browser-desk main .disclosure-icon {width:26px;height:26px;color:var(--accent)}
 .browser-desk main p,.browser-desk main small,.browser-desk main nav span {color:var(--muted);line-height:1.55}
-.browser-desk main section,.browser-desk main nav a {background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift);padding:clamp(15px,3vw,26px);border-radius:16px;margin:16px 0}
+.browser-desk main section:not(.hub-main),.browser-desk main nav a {background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift);padding:clamp(15px,3vw,26px);border-radius:16px;margin:16px 0}
 .browser-desk main label {display:grid;gap:8px;margin-bottom:16px;font-weight:550;grid-template-columns:minmax(0,1fr)}
 .browser-desk main :is(textarea,input) {border-radius:10px;background:var(--bg);border:1px solid var(--control);padding:12px;box-sizing:border-box;width:100%;min-width:0;color:var(--ink);font-size:16px}
 .browser-desk main textarea {min-height:140px;resize:vertical}
@@ -11,8 +11,8 @@
 .browser-desk main nav a {display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-decoration:none}
 .browser-desk main nav span {grid-column:2;font-size:14px}
 .browser-desk main nav a:hover {border-color:var(--accent)}
-@media(prefers-reduced-motion:no-preference){.browser-desk main section,.browser-desk main nav a {animation:settle .32s ease-out}}
-@media(max-width:500px){.browser-desk main button {width:100%}}
+@media(prefers-reduced-motion:no-preference){.browser-desk main section:not(.hub-main),.browser-desk main nav a {animation:settle .32s ease-out}}
+@media(max-width:500px){.browser-desk main button.primary {width:100%}}
 .browser-desk main .source-picker {display:flex;gap:4px;padding:4px;background:var(--bg);border-radius:14px;margin-bottom:22px}
 .browser-desk main .source-picker button {display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;border:1px solid transparent;color:var(--muted);font-size:14px;padding:8px 2px;background:transparent;border-radius:11px;transition:background .2s,color .2s}
 .browser-desk main .source-picker button[aria-pressed=true] {color:var(--accent);background:var(--surface);border-color:var(--line);box-shadow:var(--lift)}
@@ -25,3 +25,15 @@
 .browser-desk main .scan-progress {margin-top:16px}
 .browser-desk main progress {accent-color:var(--accent);width:100%}
 .browser-desk main section[role=status] pre {max-height:35dvh;overflow:auto;padding:12px;background:var(--bg);border-radius:10px}
+
+.hosted-projects .project-inputs {min-width:0}
+.hosted-projects .hub-main {height:100%;box-sizing:border-box}
+.hosted-projects .project-inputs:has([role=status]) .hub-main {height:auto}
+.hosted-projects main .source-name {margin:0 0 14px}
+.hosted-projects main .file-drop {position:relative;justify-items:center;text-align:center;gap:6px;padding:22px 12px;border:1px dashed var(--control);border-radius:14px;background:var(--bg);cursor:pointer}
+.hosted-projects main .file-drop small {margin:0;font-weight:400}
+.hosted-projects main .file-drop input[type=file] {position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.hosted-projects .file-drop:is(:hover,:focus-within) {outline:2px solid var(--accent)}
+.hosted-projects main .project-hub .robot-motion {min-height:32px}
+.hosted-projects .hub-layout:has(.project-inputs [role=status]) {align-items:start}
+@media(prefers-reduced-motion:no-preference){.hosted-projects .source-name,.hosted-projects .hub-main label {animation:settle .3s ease-out}}

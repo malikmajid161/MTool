@@ -47,6 +47,18 @@
 
 ## Requests to Claude
 
+Local live watch now explains idle listening, counts received events and times the session. Please add explicit DOM ready, load, main-document HTTP status and connection heartbeat events to /api/observe. The UI cannot infer these from navigation. Reproduced navigation followed by a real console error and manual stop in Edge at 360px. Project folder scan now checks Unity text scene and prefab m_Script references locally, including files outside Git. It does not execute Unity or prove gameplay.
+
+### Unity coverage and real failure verification (high priority)
+
+Source-only reproduction on 7466840 using POST /api/examinations with fresh true and allow_runs false. A Unity Windows player folder inventoried 211 files, identified no components, skipped game execution and reported only CI, license and changelog findings. A matching Unity project root listed 47 parts and 25 of 28 observed findings mentioned Library/PackageCache. The .NET step was skipped. This does not establish gameplay correctness.
+
+The Assets-only survey counted 69 C# files. Disk enumeration found 96, with exactly 27 untracked. Offer an explicit working-tree survey including non-ignored untracked files, with separate counts. Do not require staging changes.
+
+Please detect player builds separately from Unity source roots. Exclude generated Library, Temp, Logs and obj from package discovery, copy and starter proposals. Report actual eligible, checked and skipped paths per detector with reasons. Keep an unsupported or incomplete run distinct from a clean run. Prioritize authored scripts, scene references and compiler evidence over CI starter suggestions. For trusted projects offer explicit opt-in Unity EditMode and PlayMode runs on a copy with timeout, progress and cancellation. Show file, line and reproducible failure, then exact patch preview, approval, rerun and undo. Add build-only, cache-heavy and failing-script fixtures. Hosted projects need isolated workers before offering native tests or edits.
+
+Codex UI now places scope before summary, flags missing components and Unity cache and links to step evidence. Hosted Projects uses the shared header with browser-specific sources. Production browser sweep passed at 320, 390 and 1440 across eight routes.
+
 ### Hybrid deployment - Claude backend handoff
 
 Production update at https://mtool-majid161.vercel.app. All mobile routes stay hosted. Replaced five-file sampling with commit-pinned GitHub traversal, four concurrent readers and coverage reporting. Public HTTPS scanner streams page results under ui/hosted-api, with public IPv4 pinning, same-origin limits, 30 URLs and 40 seconds. Claude please review and cover remaining desktop parity through pairing, including rendered JS, authorized private repos and local execution. Local examination report search now offers explicit Ask AI streaming with finding links, off/error and stop. Tests used simulated streams, no paid provider calls. 170 UI and scanner tests passed. Both builds passed.

@@ -215,6 +215,26 @@ export function ExaminationReport({
           </p>
         )}
 
+        {(!running || data.survey) && (
+          <section className="review-scope" aria-label="Review scope">
+            <strong>{data.runs ? 'Check execution details' : 'Source only · App and tests were not run'}</strong>
+            {!running && !data.parts.length && (
+              <p>No application components identified. A packaged build can hide the original code. Choose the source folder instead. For Unity, look for Assets, Packages and ProjectSettings together.</p>
+            )}
+            {data.parts.some(part => /(^|[\\/])Library[\\/]PackageCache[\\/]/i.test(part.folder)) && (
+              <p>This review includes the Unity package cache. Package warnings can come from dependencies. Choose the Assets subfolder to focus on game scripts. This does not verify gameplay.</p>
+            )}
+            {data.survey?.totals && (
+              <div>
+                <b>Inventory · {data.survey.totals.files} files</b>
+                <p>In Git projects the inventory can omit untracked files. Individual checks may cover fewer files.</p>
+                {data.survey.languages?.map(lang => <span key={lang.name}>{lang.name} · {lang.files}</span>)}
+              </div>
+            )}
+            <a href="#steps" onClick={() => document.querySelector<HTMLDetailsElement>('#steps')?.setAttribute('open','')}>See checks and skipped steps</a>
+            {!running && !data.parts.length && <a href="?projects">Choose source folder</a>}
+          </section>
+        )}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
           {[
@@ -440,11 +460,6 @@ export function ExaminationReport({
         </div>
       )}
       {!running && <SecuritySummary problems={data.problems} />}
-      {!data.parts.length && !running && (
-        <p>
-          No application components identified. Runtime coverage may be limited.
-        </p>
-      )}
       {data.parts.length > 0 && (
         <>
           <details className="report-group"><summary><DisclosureIcon name="folder"/>Project structure</summary>

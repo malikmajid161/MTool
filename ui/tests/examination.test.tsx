@@ -470,3 +470,16 @@ it('keeps the backend report ID distinct from generated temporary folder names',
   fireEvent.click(screen.getByText('Project details'));
   expect(screen.getByText('/tmp/'+project,{selector:'.report-path code'})).toBeVisible();
 });
+it('makes a build-only review gap visible before the summary', async () => {
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json(report));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  const scope = await screen.findByRole('region',{name:'Review scope'});
+  expect(scope).toHaveTextContent('No application components identified');
+  expect(scope).toHaveTextContent('Assets');
+  expect(scope.compareDocumentPosition(screen.getByText('Read source')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+it('distinguishes Unity cache packages from game code', async () => {
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report, parts:[{folder:'Library/PackageCache/pkg',name:'pkg',missing:[],kind:'package'}]}));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  expect(await screen.findByRole('region',{name:'Review scope'})).toHaveTextContent('Unity package cache');
+});

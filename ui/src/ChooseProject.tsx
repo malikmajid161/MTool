@@ -1,3 +1,4 @@
+import {ProjectTitle} from './ProjectTitle';
 import { DisclosureIcon } from './DisclosureIcon';
 import { Robot } from './Robot';
 import { useEffect, useRef, useState } from 'react';
@@ -63,7 +64,7 @@ function Inventory() {
           />
         </svg>
         <h2>{data?.folder || 'Scan a local folder'}</h2>
-        <p>Find languages, frameworks and test files on this device.</p>
+        <p>Find languages, frameworks and test files on this device. For Unity, select Assets to check scene and prefab script references, including untracked files.</p>
         <input
           id="local-files"
           className="sr-only"
@@ -84,6 +85,15 @@ function Inventory() {
       </div>
       {data && (
         <div className="inventory">
+          {data.unity && <section className="review-scope" aria-label="Unity references">
+            <h2>Unity script references</h2>
+            <p>{data.unity.scripts} C# files · {data.unity.inspected} scenes and prefabs read · {data.unity.matched} references matched to local scripts</p>
+            <p>Checks serialized script links in text files up to 16 MiB. External packages may supply unresolved scripts. Gameplay was not tested.</p>
+            {Object.entries({'Empty script references':data.unity.empty,'Unresolved in selected folder':data.unity.external,'Skipped files':data.unity.skipped}).map(([label, paths]) =>
+              paths.length ? <details key={label}><summary>{label} ({paths.length})</summary>
+                {paths.map(path => <div key={path}><code>{path}</code></div>)}
+              </details> : <p key={label}>{label} · 0</p>)}
+          </section>}
           <h2>Technology inventory</h2>
           <p>
             {data.count} files included · {data.skipped.length} files skipped
@@ -243,16 +253,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
     );
   return (
     <div className="project-hub">
-      <header className="project-title">
-        <div>
-          <h1>{forTrace?'Local trace':'Projects'}</h1>
-          <p>{forTrace?'Choose your project folder to set up a trace. Inspect the folder first, then review the setup steps.':'Inspect a codebase or pick up a previous review.'}</p>
-        </div>
-
-        <a className="tools-link" href="?tools">
-          Open toolbox →
-        </a>
-      </header>
+      <ProjectTitle forTrace={forTrace}/>
       <div className="hub-layout">
         <section className="hub-main">
           <div className="hub-tabs" role="group" aria-label="Project source">
@@ -281,6 +282,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
             <div className="hub-content">
               <h2>Analyze a folder</h2>
               <p>Review source files without running the app.</p>
+              <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
               <ProjectSetup
                 key="analyze"
                 onLock={setLocked}

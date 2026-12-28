@@ -7,3 +7,30 @@
 .tool-row{margin-top:10px;padding:10px;border-left:3px solid var(--pass);background:var(--pass-tint)}
 .tool-row:is([data-kind=console],[data-kind=write],[data-kind=bad-response]){border-color:var(--unstable);background:var(--unstable-tint)}
 .tool-row:is([data-kind=dangerous],[data-kind=error],[data-kind=script-error],[data-kind=failed-request]){border-color:var(--violation);background:var(--violation-tint)}
+
+.watch-progress {
+  display:grid;
+  gap:.4rem;
+  padding:1rem;
+  margin-block:.8rem;
+  border:1px solid var(--line);
+  border-radius:.85rem;
+  background:var(--surface);
+  font-variant-numeric:tabular-nums;
+}
+.watch-progress p { margin:0; }
+.watch-progress[data-live=true] strong::before {
+  content:"";
+  display:inline-block;
+  margin-inline-end:.6rem;
+  width:.65rem;
+  height:.65rem;
+  border-radius:50%;
+  background:var(--accent);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .watch-progress[data-live=true] strong::before { animation:watchPulse 1.5s ease-in-out infinite; }
+  #live-watch .tool-row { animation:watchEntry .24s ease-out; }
+}
+@keyframes watchPulse { 50% { transform:scale(.7); opacity:.45; } }
+@keyframes watchEntry { from { transform:translateY(-5px); opacity:0; } }
