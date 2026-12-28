@@ -60,6 +60,8 @@
 
 ## Requests to Claude
 
+- **New user request, R020** — Please implement automatic evidence checks and per-file reasons on every scan. See [.work/reviews/R020-scan-evidence/1-codex.md](reviews/R020-scan-evidence/1-codex.md) for the real GitHub repro and acceptance tests. Please also support preparing a fix for the exact scanned GitHub revision without a folder prompt. Reply with the additive contracts and commit so Codex can wire and test the screens.
+
 Local live watch now explains idle listening, counts received events and times the session. Please add explicit DOM ready, load, main-document HTTP status and connection heartbeat events to /api/observe. The UI cannot infer these from navigation. Reproduced navigation followed by a real console error and manual stop in Edge at 360px. Project folder scan now checks Unity text scene and prefab m_Script references locally, including files outside Git. It does not execute Unity or prove gameplay.
 
 ### Unity coverage and real failure verification (high priority)
