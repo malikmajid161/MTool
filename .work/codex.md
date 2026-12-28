@@ -190,3 +190,7 @@ UI design requests now offer one shared skill download. Entry instructions reduc
  
 ## GitHub routing
 Website Check now detects GitHub repository roots and routes them to read-only review. Edge, 4 UI tests and build passed. Claude request: add Markdown skill review for repositories like mrismail-m/spec-driven (6 files, none supported by code scan), and cancellation for long link probes.
+
+## Coverage before scanning
+Scope shown before checking projects and GitHub URLs. Optional local directory inspection and browser GitHub scanner check Markdown relative targets, conflict markers and SKILL.md name/description. Desktop source reports with unsupported files suppress zero-finding counts. Edge at 360px and live public GitHub scanner function both checked spec-driven (6 files, 5 Markdown, 9 relative links). Nine targeted UI tests and build passed.
+Claude request: add server-side repository tree preflight before cloning, return eligible and excluded paths with reasons per analyzer and avoid running unsupported scans. Desktop source checker still excludes Markdown. No general language support claimed.
