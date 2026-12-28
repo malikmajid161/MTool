@@ -66,6 +66,21 @@ export function Welcome(){
           </a>
         </nav>
         <ProjectGuide/>
+        <h2>Pick up where you left off</h2>
+        <nav className="quick-actions" aria-label="Saved work">
+          <a href="?activity">
+            <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M21 8h31l12 12v44H21zM52 8v13h12"/><g><path d="M31 32h22M31 42h22M31 52h12"/></g></svg>
+            <span><strong>Browse reports</strong>Reopen a past check and review its findings.</span>
+          </a>
+          <a href="?investigation">
+            <svg aria-hidden="true" viewBox="0 0 84 72"><circle cx="36" cy="30" r="20"/><path d="M51 45l16 16"/><g><path d="M27 30h18M36 21v18"/></g></svg>
+            <span><strong>Open investigations</strong>Review the evidence behind a failure.</span>
+          </a>
+          <a href="?recipes">
+            <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M17 13h49v48H17zM26 7v12M56 7v12"/><g><path d="M28 38l9 9 18-20"/></g></svg>
+            <span><strong>Explore recipes</strong>Find repeatable checks for your project.</span>
+          </a>
+        </nav>
       </div>
     </main>
   </div>;

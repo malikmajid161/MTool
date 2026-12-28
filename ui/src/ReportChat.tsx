@@ -3,7 +3,7 @@ import type { HealthProblem } from '../../contracts/health';
 import { request } from './api';
 
 type Source = { key:string; label:string; date:string; url:string; id:string; field:string };
-type Turn = { text:string; hits:HealthProblem[] };
+type Turn = { id:number; text:string; hits:HealthProblem[] };
 
 async function sources(signal:AbortSignal) {
   const kinds = [
@@ -60,6 +60,9 @@ function Conversation({source}:{source:Source}) {
   const [revision,retry]=useState(0);
   const [text,edit]=useState('');
   const [turns,update]=useState<Turn[]>([]);
+  const sequence=useRef(0);
+  const [pending,setPending]=useState(false);
+  const field=useRef<HTMLInputElement>(null);
   const log=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const c=new AbortController();
@@ -73,39 +76,60 @@ function Conversation({source}:{source:Source}) {
     }).catch(()=>{if(!c.signal.aborted)fail(true)});
     return ()=>c.abort();
   },[source,revision]);
-  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[turns]);
+  useEffect(()=>{
+    if (!pending) return;
+    const timer=window.setTimeout(()=>setPending(false),1100);
+    return ()=>window.clearTimeout(timer);
+  },[pending]);
+  useEffect(()=>{
+    const box=log.current;
+    const turn=box?.lastElementChild;
+    if (!box || !turn || !turns.length) return;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollTo?.({top: Math.min(box.scrollHeight-box.clientHeight,
+      box.scrollTop+turn.getBoundingClientRect().top-box.getBoundingClientRect().top-12),
+      behavior: reduced?'auto':'smooth'});
+  },[turns,pending]);
   if(failed)return <p role="alert">Cannot read this report. <button onClick={()=>retry(n=>n+1)}>Retry</button></p>;
   if(!problems)return <p role="status" className="reading-report">Reading findings <i/><i/><i/></p>;
   if(!problems.length)return <p>This report has no recorded findings. <a href={'?'+source.key}>Check coverage</a></p>;
   function search(query:string) {
     const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if(!words.length || !problems)return;
+    if(!words.length || !problems || pending)return;
     const hits=problems.filter(p=>{
       const content=[p.title,p.area,p.why,p.fix,p.place?.file].join(' ').toLowerCase();
       return words.every(word=>content.includes(word));
     }).slice(0,3);
-    update(old=>[...old.slice(-19),{text:query,hits}]);
+    const id=++sequence.current;
+    setPending(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    update(old=>[...old.slice(-19),{id,text:query.trim(),hits}]);
+    field.current?.focus({preventScroll:true});
     edit('');
   }
   return <>
     <div className="conversation" ref={log} role="log" aria-label="Report search history" tabIndex={0}>
       <p>Search this report by keyword, file or area. Results come directly from saved findings.</p>
-      {turns.map((turn,i)=><div key={i}>
+      {turns.map((turn,i)=><div key={turn.id} className="chat-turn">
         <p className="question">{turn.text}</p>
+        {pending && i===turns.length-1 ?
+          <div className="reply-dots" role="status" aria-label="Preparing report matches">
+            <i/><i/><i/>
+          </div> : <div className="chat-reply">
         {!turn.hits.length && <p>No matching findings. Try a shorter keyword.</p>}
         {turn.hits.map(p=><article key={p.id}>
           <a href={'?'+source.key+'#finding-'+encodeURIComponent(p.id)}>{p.title} ↗</a>
           <p>{p.why}</p><p>{p.fix}</p>
           {p.place && <code>{p.place.file}:{p.place.line}</code>}
         </article>)}
+        </div>}
       </div>)}
     </div>
     <div className="suggestions">{[...new Set(problems.map(p=>p.area))].slice(0,3).map(area=>
-      <button key={area} onClick={()=>search(area)}>{area}</button>)}</div>
+      <button key={area} disabled={pending} onClick={()=>search(area)}>{area}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();search(text)}}>
-      <input aria-label="Search findings" type="search" maxLength={180} placeholder="Search findings…" value={text} onChange={e=>edit(e.target.value)}/>
-      <button className="primary" disabled={!text.trim()} aria-label="Search">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+      <input ref={field} aria-label="Search findings" type="search" maxLength={180} placeholder="Search findings…" value={text} onChange={e=>edit(e.target.value)}/>
+      <button className="primary" disabled={pending || !text.trim()} aria-label="Search">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 20V4m-7 7 7-7 7 7"/></svg>
       </button>
     </form>
   </>;

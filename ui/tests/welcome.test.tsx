@@ -18,3 +18,8 @@ it('lets readers explore the trace without starting a check',async()=>{
   expect(screen.getByText(/stored value/)).toBeVisible();
   expect(screen.getByRole('button',{name:'Browser'})).toHaveAttribute('aria-pressed','false');
 });
+
+it('links to saved work',()=>{
+  render(<Home/>);
+  expect(screen.getByRole('link',{name:/Browse reports/})).toHaveAttribute('href','?activity');
+});

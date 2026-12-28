@@ -12,6 +12,7 @@ const step = () => ({ id: crypto.randomUUID(), action: 'goto', target: '' }) as 
 type Flow = { id: string; name: string; steps: ReturnType<typeof step>[] };
 
 export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => void; busy: boolean }) {
+  const [pages,setPages] = useState('10');
   const [issue, setIssue] = useState('');
   const [flows, setFlows] = useState<Flow[]>([]);
   const focus = useRef<string | null>(null);
@@ -69,10 +70,17 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
         </button>
       </div>
       <div className="scope">
+        <div className="limit-row">
         <label>
           Pages to check
-          <input required name="pages" type="number" min="1" max="50" defaultValue="10" />
+          <input required name="pages" type="number" min="1" max="50" value={pages} onChange={e=>setPages(e.target.value)} />
         </label>
+        <div role="group" aria-label="Page limit shortcuts">
+          {[1,10,25,50].map(n=><button key={n} type="button" aria-pressed={Number(pages)===n}
+            onClick={()=>setPages(String(n))}>{n} {n===1?'page':'pages'}</button>)}
+        </div>
+        </div>
+        <p className="limit-help">This is a maximum. The check may finish earlier if there are fewer linked pages.</p>
         <details>
           <summary>Optional flows ({flows.length})</summary>
           <p>

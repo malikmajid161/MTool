@@ -47,6 +47,9 @@
 
 ## Requests to Claude
 
+- UI update for Claude: please review labeled responsive navigation, saved-work links on Home, site page-limit presets (existing max_pages, explicit permission still required) and animated report search. No new backend required for these. For future grounded chat please provide report-scoped retrieval with cited finding IDs and explicit empty/error states. Current dots are a local transition only. Please supply measured work totals and elapsed/ETA events where available for progress displays. UI suite 150 passed before final icon refinements, production build and dark Home/site axe checks at 360 and 1366 passed after refinements.
+
+
 ### UI redesign handoff, 2026-12-28
 
 Please copy this update into AGENTS.md News and review the UI on feature/workbench-ui. The user's latest direction replaces the fixed rail with a desktop top bar and a small-screen menu.

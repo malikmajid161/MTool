@@ -27,9 +27,9 @@ export function Header() {
     }
     return () => media.removeEventListener('change', apply);
   }, [theme]);
-  const [wide,setWide] = useState(() => matchMedia('(min-width: 1150px)').matches);
+  const [wide,setWide] = useState(() => matchMedia('(min-width: 1240px)').matches);
   useEffect(() => {
-    const media = matchMedia('(min-width: 1150px)');
+    const media = matchMedia('(min-width: 1240px)');
     const sync = () => setWide(media.matches);
     media.addEventListener('change',sync);
     return () => media.removeEventListener('change',sync);
@@ -50,7 +50,7 @@ export function Header() {
       '/',
       'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
     ],
-    ['Projects', '?projects', 'M3 5h6l3 3h9v12H3zM3 11h18'],
+    ['Projects', '?projects', 'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2zM3 11h18'],
     ['Activity', '?activity', 'M2 12h5l3-8 4 16 3-8h5'],
     [
       'Website check',
@@ -65,10 +65,10 @@ export function Header() {
     [
       'Investigations',
       '?investigation',
-      'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5L21 21M8 10.5h5M10.5 8v5',
+      'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5M7 12l3-3 2 2 2-2',
     ],
-    ['Recipes', '?recipes', 'M5 4h14v17H5zM8 2v4m8-4v4M9 11h6m-6 4h4'],
-    ['Toolbox', '?tools', 'M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4'],
+    ['Recipes', '?recipes', 'M7 18h12V3H7a3 3 0 0 0-3 3v13a2 2 0 0 0 2 2h13M9 8h6M9 12h4M18 18v3'],
+    ['Toolbox', '?tools', 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 13h20M7 12v3m10-3v3'],
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
@@ -89,7 +89,7 @@ export function Header() {
         <a
           key={url}
           href={url}
-          title={name}
+          aria-label={name}
           aria-current={current === url ? 'page' : undefined}
         >
           <svg

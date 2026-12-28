@@ -759,3 +759,54 @@
  .report-numbers div:nth-child(3){animation-delay:.16s}
  .report-numbers div:nth-child(4){animation-delay:.24s}
 }
+
+/* Balance the navigation between brand and utility controls. */
+@media(min-width:1240px) {
+  .workbench .app-bar .destinations:not([popover]) {
+    margin-inline:auto; gap:clamp(4px,calc(4vw - 46px),26px);
+  }
+  .workbench .app-bar .chat-launch {margin-left:0}
+  .workbench .app-bar .destinations a {padding-inline:clamp(7px,.65vw,12px);gap:7px}
+  @media(prefers-reduced-motion:no-preference) {
+    .destinations a svg {transition:transform .2s var(--settle)}
+    .destinations a:hover svg {transform:translateY(-2px)}
+  }
+}
+.workbench dialog.report-chat { width:min(478px,95vw); padding:0; overflow:auto; }
+.report-chat .chat-title { margin:0 0 14px; padding:14px 18px; border-bottom:1px solid var(--line); }
+.report-chat .chat-title h2 {display:flex;align-items:center;gap:10px}
+.report-chat .chat-title h2::before {content:'';width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px var(--wash);margin-inline:5px}
+.report-chat > :is(label,.source-date,.suggestions,form,p) { margin-inline:18px; }
+.workbench .report-chat select {display:block;margin:4px 18px;width:calc(100% - 36px)}
+.source-date {display:block;color:var(--muted);font-size:12px;margin-block:6px 0}
+.workbench .report-chat .conversation { background:var(--surface);padding:16px 18px; height:clamp(190px,37dvh,360px);border-radius:0;overscroll-behavior:contain; }
+.workbench .conversation > p:first-child,.conversation .chat-reply > p,.conversation .chat-reply article {
+  background:var(--bg);color:var(--ink);border-radius:16px 16px 16px 5px;padding:12px 15px;max-width:90%;margin:0 0 8px;
+}
+.workbench .conversation .question { background:var(--wash);color:var(--ink); margin:12px 0 12px auto; padding:10px 15px; }
+.reply-dots {display:flex;gap:5px;align-items:center;justify-content:center;width:62px;height:36px;border-radius:18px 18px 18px 6px;background:var(--bg);}
+.reply-dots i {width:7px;height:7px;border-radius:50%;background:var(--accent);}
+.report-chat form {margin-block:12px 18px;background:var(--bg);border-color:var(--line)}
+.workbench .report-chat form input {background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  .workbench .conversation .question {animation:message-arrive .26s var(--settle) both}
+  .reply-dots {animation:show-dots .94s .16s both}
+  .reply-dots i {animation:dot-wave .6s .16s ease-in-out infinite}
+  .reply-dots i:nth-child(2) {animation-delay:.27s}
+  .reply-dots i:last-child {animation-delay:.38s}
+  .chat-reply {animation:reply-arrive .36s var(--settle) both;transform-origin:left top}
+  .workbench .conversation .chat-reply article {animation:none}
+  @keyframes message-arrive {from {opacity:0;transform:translate(14px,8px) scale(.97)}}
+  @keyframes show-dots {0%,100%{opacity:0;transform:scale(.86)}18%,84%{opacity:1;transform:scale(1)}}
+  @keyframes dot-wave {0%,70%,100%{transform:translateY(1px);opacity:.38}35%{transform:translateY(-4px);opacity:1}}
+  @keyframes reply-arrive {from {opacity:0;transform:translateY(7px) scale(.96)}}
+}
+.limit-row,.limit-row [role=group],.site .limit-row label {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.limit-row {justify-content:space-between}
+.site .limit-row button {padding:6px 10px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px}
+.site .limit-row button:is(:hover,[aria-pressed=true]) {border-color:var(--accent);color:var(--accent);background:var(--wash)}
+.site .limit-help {font-size:13px;color:var(--muted);margin:10px 0 16px}
+.welcome-content h2:has(+ [aria-label="Saved work"]) {margin-top:36px}
+@media(prefers-reduced-motion:no-preference){
+  .site .limit-row button[aria-pressed=true] {animation:theme-in .32s var(--settle)}
+}

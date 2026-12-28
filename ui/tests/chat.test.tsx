@@ -10,9 +10,12 @@ it('keeps report search local and cites only matching findings', async()=>{
   const field=await screen.findByRole('searchbox');
   fireEvent.change(field,{target:{value:'route'}});
   fireEvent.click(screen.getByRole('button',{name:'Search'}));
-  expect(await screen.findByRole('link',{name:/Missing route/})).toHaveAttribute('href','?review=r1#finding-p1');
+  expect(screen.getByText('route')).toBeVisible();
+  expect(screen.getByRole('status').querySelectorAll('i')).toHaveLength(3);
+  expect(screen.queryByText(/Missing route/)).toBeNull();
+  expect(await screen.findByRole('link',{name:/Missing route/},{timeout:2500})).toHaveAttribute('href','?review=r1#finding-p1');
   fireEvent.change(field,{target:{value:'unknown'}});
   fireEvent.click(screen.getByRole('button',{name:'Search'}));
-  expect(screen.getByText(/No matching findings/)).toBeVisible();
+  expect(await screen.findByText(/No matching findings/,{},{timeout:2500})).toBeVisible();
   expect(get.mock.calls.every(([,opts])=>!opts?.method || opts.method==='GET')).toBe(true);
 });

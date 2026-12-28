@@ -99,3 +99,13 @@ it.each(['counts', 'flows', 'limits', 'findings', 'pages', 'status', 'summary', 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load');
   },
 );
+
+it('sets the requested limit without starting a check',()=>{
+  const start=vi.fn();
+  render(<SiteForm start={start} busy={false}/>);
+  prepare();
+  fireEvent.click(screen.getByRole('button',{name:'25 pages'}));
+  expect(start).not.toHaveBeenCalled();
+  submit();
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({max_pages:25}));
+});

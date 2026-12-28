@@ -19,6 +19,7 @@ it.each([
     const nav = within(screen.getByRole('navigation', { name: 'Workbench' }));
     const links = nav.getAllByRole('link');
     expect(links[0]).toHaveAccessibleName('Home');
+    expect(links[0]).toHaveAttribute('aria-label','Home');
     expect(links[0]).toHaveAttribute('href', '/');
     expect(nav.getByRole('link', { current: 'page' })).toHaveAccessibleName(
       name,
