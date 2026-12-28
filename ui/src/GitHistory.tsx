@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { useState } from 'react';
 import { post } from './api';
 type Change = { commit: string; author: string; date: string; summary: string };
@@ -72,7 +73,7 @@ export function HistoryScan({ folder }: { folder: string }) {
   });
   return (
     <details className="local-tool">
-      <summary>Secrets in Git history</summary>
+      <summary><DisclosureIcon name="shield"/>Secrets in Git history</summary>
       <p>
         Check up to 300 recent commits for credentials, including ones deleted
         later.

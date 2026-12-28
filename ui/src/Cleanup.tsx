@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import {useState} from 'react';
 import {post} from './api';
 type Candidate={path:string;why:string;bytes:number;age_days:number|null;protected:boolean;protected_reason?:string};
@@ -21,7 +22,7 @@ export function Cleanup({folder}:{folder:string}){
  setPlan(undefined);
  await refreshTrash();
  }
- return <details className="local-tool"><summary>Review cleanup and restore files</summary>
+ return <details className="local-tool"><summary><DisclosureIcon name="cleanup"/>Review cleanup and restore files</summary>
  <p>Review one file at a time. Approval moves that file into .mtool-trash inside this project. Restore puts it back if its original path is free.</p>
  <code>{folder}</code>
  <fieldset disabled={busy}>

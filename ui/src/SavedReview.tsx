@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
 import { ToolchainSetup } from './ToolchainSetup';
 import { ProjectSetup } from './ProjectSetup';
@@ -68,7 +69,7 @@ export function SavedReview({ id }: { id: string }) {
               )}
               <Findings problems={data.problems} />
               
-              <details className="report-group" id="coverage"><summary>Coverage and limitations</summary>
+              <details className="report-group" id="coverage"><summary><DisclosureIcon name="list"/>Coverage and limitations</summary>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
               {data.areas.map((area) => (
                 <div key={area.area} className="step-row">
@@ -88,7 +89,7 @@ export function SavedReview({ id }: { id: string }) {
               </details>
               {!!data.experts.length && (
                 <>
-                  <details className="report-group"><summary>Review perspectives</summary>
+                  <details className="report-group"><summary><DisclosureIcon name="list"/>Review perspectives</summary>
                   <p>Automated checks grouped by role. Related findings link to their evidence. Questions still need human judgment.</p>
                   {data.experts.map((view) => (
                     <details key={view.role}>

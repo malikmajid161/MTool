@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { validateRequest } from './siteValidation';
 import { useState, useLayoutEffect, useRef } from 'react';
 import type { NewSiteCheck, SiteStep } from '../../contracts/site';
@@ -82,7 +83,7 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
         </div>
         <p className="limit-help">This is a maximum. The check may finish earlier if there are fewer linked pages.</p>
         <details>
-          <summary>Optional flows ({flows.length})</summary>
+          <summary><DisclosureIcon name="branch"/>Optional flows ({flows.length})</summary>
           <p>
             Use steps to test actions such as signing in or adding an item to a cart. Flows can submit forms
             and change data. Mark sensitive values as secret before typing.

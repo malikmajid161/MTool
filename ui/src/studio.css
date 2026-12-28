@@ -872,3 +872,49 @@
   .local-fix > summary svg {transition:transform .26s var(--settle)}
   .local-fix[open] > summary svg {transform:rotate(-12deg)}
 }
+
+/* Keep native details keyboard and toggle behavior, including nested evidence. */
+@media screen {
+  .workbench main details:not(.local-fix,.past-runs) > summary {
+    position:relative; display:block; list-style:none; width:100%; min-height:44px;
+    padding:11px 36px 11px 10px; line-height:1.55; border-radius:10px;
+    cursor:pointer; overflow-wrap:anywhere; text-align:start;
+  }
+  .workbench main details > summary::-webkit-details-marker {display:none}
+  .workbench main details:not(.local-fix,.past-runs) > summary::after {
+    content:""; position:absolute; top:50%; right:14px; width:8px; height:8px;
+    border:solid var(--muted); border-width:0 2px 2px 0; margin:0;
+    transform:translateY(-70%) rotate(45deg);
+  }
+  .workbench main details:not(.local-fix,.past-runs)[open] > summary::after {
+    transform:translateY(-30%) rotate(225deg); border-color:var(--accent);
+  }
+  .workbench main details:not(.local-fix,.past-runs) > summary:is(:hover,:focus-visible) {
+    background:var(--wash);
+  }
+  .workbench main details:is(.local-tool,.report-group):not(.local-fix) {
+    padding:0 14px; border-radius:14px; min-width:0;
+  }
+  .workbench main details:is(.local-tool,.report-group):not(.local-fix)[open] {padding-bottom:14px}
+  .workbench main details:not(.local-fix,.past-runs) > summary:has(.disclosure-icon),
+  .workbench main .guide-steps details > summary {
+    display:flex; align-items:center; gap:10px; min-height:54px;
+    padding:10px 34px 10px 4px;
+  }
+  .workbench main details:is(.local-tool,.report-group):not(.local-fix) > summary {
+    margin-inline:-14px; width:calc(100% + 28px); padding-inline:14px 38px;
+  }
+  .workbench main details:is(.local-tool,.report-group):not(.local-fix)[open] > summary {
+    border-bottom:1px solid var(--line); border-radius:13px 13px 0 0; margin-bottom:12px;
+  }
+  .workbench main summary .disclosure-icon {
+    flex:none; width:30px; height:30px; padding:6px; border-radius:9px;
+    background:var(--wash); color:var(--accent);
+  }
+  .workbench main .additional details > summary strong {display:block;margin:4px 0 0}
+  .workbench main .past-runs > summary {min-height:44px}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .workbench main details > summary::after,.disclosure-icon {transition:transform .22s var(--settle)}
+  .workbench main details[open] > summary .disclosure-icon {transform:scale(1.08)}
+}

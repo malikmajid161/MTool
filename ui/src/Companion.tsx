@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { ContextGraph } from './ContextGraph';
 import { Cleanup } from './Cleanup';
 import { useState } from 'react';
@@ -189,7 +190,7 @@ function MapView({ data: s }: { data: Survey }) {
         )}
       </div>
       <details className="map-layout">
-        <summary>Folder layout ({s.structure.length})</summary>
+        <summary><DisclosureIcon name="folder"/>Folder layout ({s.structure.length})</summary>
         {s.structure.map((d) => (
           <div key={d.path}>
             <code>{d.path}/</code>

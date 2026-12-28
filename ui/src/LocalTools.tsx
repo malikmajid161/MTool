@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { useState, useEffect, useRef } from 'react';
 import { post } from './api';
 import './local-tools.css';
@@ -83,7 +84,7 @@ export function Command({ folder }: { folder: string }) {
   }
   return (
     <details className="local-tool">
-      <summary>Run a command</summary>
+      <summary><DisclosureIcon name="terminal"/>Run a command</summary>
       <p>
         Read commands run immediately in a copy. Writes require approval and are
         logged. Keep credentials out of commands.
@@ -237,7 +238,7 @@ export function LiveWatch() {
         if (!e.currentTarget.open) stop();
       }}
     >
-      <summary>Live watch{active ? ' · active' : ''}</summary>
+      <summary><DisclosureIcon name="watch"/>Live watch{active ? ' · active' : ''}</summary>
       <p>
         Open one page in a separate browser and follow the latest 200 events.
         Closing this panel stops watching.

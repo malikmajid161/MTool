@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
 import { repository } from './RepositorySetup';
 import { Command } from './LocalTools';
@@ -247,7 +248,7 @@ export function ProjectSetup({
               )}
             {recent.length > 0 && (
               <details>
-                <summary>Recent projects</summary>
+                <summary><DisclosureIcon name="folder"/>Recent projects</summary>
                 {recent.map((p) => (
                   <button
                     key={p.project_id}

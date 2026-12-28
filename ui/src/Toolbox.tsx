@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { ToolProgress, duration } from './ToolProgress';
 import { useState, useEffect, useRef } from 'react';
 import type {
@@ -223,7 +224,7 @@ function Result({ run }: { run: ToolRun }) {
       ))}
       {run.text && (
         <details>
-          <summary>Tool output</summary>
+          <summary><DisclosureIcon name="terminal"/>Tool output</summary>
           <pre>{run.text}</pre>
         </details>
       )}

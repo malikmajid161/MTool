@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { useEffect, useRef, useState } from 'react';
 type Finding = { file: string; line: number | null; title: string; why: string; fix: string; severity: string; impact?: { importers: number } };
 function valid(f: Finding) {
@@ -34,7 +35,7 @@ export function ProjectLive({ folder }: { folder: string }) {
     } catch { stop(); setError('Could not start watching project files.'); }
   }
   return <details className="local-tool" onToggle={e => { if (!e.currentTarget.open) stop(); }}>
-    <summary>Watch project changes{active ? ' · active' : ''}</summary>
+    <summary><DisclosureIcon name="watch"/>Watch project changes{active ? ' · active' : ''}</summary>
     <p>Static checks on saved files. Tests and runtime checks stay on demand. Up to 100 latest findings are shown.</p>
     <button type="button" onClick={active ? stop : start}>{active ? 'Stop file watch' : 'Watch project files'}</button>
     <p role="status">{active ? message : 'File watch stopped'}</p>

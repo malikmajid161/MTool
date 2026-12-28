@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { Robot } from './Robot';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthListItem } from '../../contracts/health';
@@ -100,7 +101,7 @@ function Inventory() {
             <p>No supported technology markers found.</p>
           )}
           <details>
-            <summary>Test files and scripts ({data.suites.length})</summary>
+            <summary><DisclosureIcon name="list"/>Test files and scripts ({data.suites.length})</summary>
             {data.suites.map((s) => (
               <code key={s}>{s}</code>
             ))}

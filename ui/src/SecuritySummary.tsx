@@ -1,9 +1,10 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import type { ExaminedProblem } from '../../contracts/examination';
 
 export function SecuritySummary({problems}:{problems:ExaminedProblem[]}) {
  const findings=problems.filter(p=>p.area==='security');
  return <details className="local-tool">
- <summary>Security findings and coverage</summary>
+ <summary><DisclosureIcon name="shield"/>Security findings and coverage</summary>
  <p>These are the security findings recorded by the checks that ran. This does not establish that the project is secure.</p>
  {findings.length ? <ul>{findings.map(p=><li key={p.id}>
  <a href={'#finding-'+p.id}>{p.title}</a>

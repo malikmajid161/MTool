@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { Signal } from './Signal';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
@@ -192,7 +193,7 @@ function Findings({ data: d }: { data: Investigation }) {
         </>
       )}
       <details className="review-scope">
-        <summary>Review scope and next checks</summary>
+        <summary><DisclosureIcon name="list"/>Review scope and next checks</summary>
         <h3>Reproduce the failure</h3>
         <p>{d.trigger?.statement ?? 'No trigger isolated. Inspect the experiments and their inputs.'}</p>
         <h3>Data integrity</h3>

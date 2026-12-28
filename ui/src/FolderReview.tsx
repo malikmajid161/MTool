@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { Findings } from './ReportDetails';
 import { useEffect, useState } from 'react';
 import type { HealthListItem, HealthReview } from '../../contracts/health';
@@ -67,7 +68,7 @@ export function FolderReview({ folder }: { folder: string }) {
           {report.error && <p role="alert">{report.error}</p>}
           <Findings problems={report.problems} />
           <details>
-            <summary>Checks and limitations</summary>
+            <summary><DisclosureIcon name="list"/>Checks and limitations</summary>
             {report.areas.map((area) => (
               <p key={area.area}>
                 <b>

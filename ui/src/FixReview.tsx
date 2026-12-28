@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { useState } from 'react';
 import type { Proposal, VerificationPhase, CodeLocation } from '../../contracts/investigation';
 import { post } from './api';
@@ -206,7 +207,7 @@ export function FixReview({
             ))}
           </div>
           <details open={reviewed} onToggle={(e) => review(e.currentTarget.open)}>
-            <summary>Review test cases</summary>
+            <summary><DisclosureIcon name="list"/>Review test cases</summary>
             {verification.phases.map((phase) => (
               <Phase key={phase.phase} phase={phase} />
             ))}

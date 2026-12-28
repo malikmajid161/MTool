@@ -1,3 +1,4 @@
+import { DisclosureIcon } from './DisclosureIcon';
 import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
@@ -24,7 +25,7 @@ function ReportIdentity({data}:{data:Examination}) {
       }}>{copied || 'Copy ID'}</button>
       <time dateTime={data.started_at}>{new Date(data.started_at).toLocaleString()}</time>
     </div>
-    <details className="report-path"><summary>Project details</summary>
+    <details className="report-path"><summary><DisclosureIcon name="folder"/>Project details</summary>
       <p>Project <code>{data.project}</code></p>
       <p>Folder <code>{data.folder}</code></p>
     </details>
@@ -443,7 +444,7 @@ export function ExaminationReport({
       )}
       {data.parts.length > 0 && (
         <>
-          <details className="report-group"><summary>Project structure</summary>
+          <details className="report-group"><summary><DisclosureIcon name="folder"/>Project structure</summary>
           {data.parts.map((part, i) => (
             <p key={i}>
               <b>{part.name}</b> · {part.kind} · {part.what}{' '}
@@ -454,14 +455,14 @@ export function ExaminationReport({
         </>
       )}
       {(!running || data.survey) && (
-        <details className="report-group"><summary>Explore project files</summary><Companion
+        <details className="report-group"><summary><DisclosureIcon name="folder"/>Explore project files</summary><Companion
           key={'companion-' + id}
           folder={data.folder}
           survey={data.survey}
         /></details>
       )}
       {!running && <HistoryScan key={'history-' + id} folder={data.folder} />}
-      <details className="report-group" id="steps" open={running}><summary>Analysis steps</summary>
+      <details className="report-group" id="steps" open={running}><summary><DisclosureIcon name="branch"/>Analysis steps</summary>
       {data.saved_ms > 0 && (
         <p>Reusing previous results saved {data.saved_ms} ms.</p>
       )}
