@@ -1,3 +1,4 @@
+import { FileScope } from './FileScopePanel';
 import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
 import { repository } from './RepositorySetup';
@@ -204,6 +205,7 @@ export function ProjectSetup({
         </legend>
         {!info ? (
           <>
+            <FileScope remote={!!remoteInput}/>
             <form
               className="folder-action"
               onSubmit={(e) => {

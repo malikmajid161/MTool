@@ -1,3 +1,4 @@
+import {inspectDocuments} from './fileScope';
 export function repository(raw:string){
  const slug=raw.trim().replace(/^(?:https:\/\/)?github\.com\//i,'').replace(/\/$/,'').replace(/\.git$/i,'');
  if(!/^[a-z0-9][a-z0-9-]{0,38}\/[\w.-]{1,100}$/i.test(slug)||/\/\.+$/.test(slug))
@@ -56,6 +57,11 @@ export async function scanRepository(input:string,progress:Progress,signal:Abort
      }
    }
  }
+ const known=new Set<string>();
+ for(const entry of entries){
+   const parts=entry.path.split('/');
+   while(parts.length){known.add(parts.join('/'));parts.pop()}
+ }
  const files=entries.filter(f=>f.type!=='tree');
  const lines:string[]=[],issues:string[]=[];
  let next=0,checked=0,skipped=0,failed=0;
@@ -79,8 +85,16 @@ export async function scanRepository(input:string,progress:Progress,signal:Abort
        if(/\.json$/i.test(path)){try{JSON.parse(text)}catch{notes.push('Invalid JSON')}}
        if(/\.html?$/i.test(path)&&markup){try{notes.push(...markup(text))}catch{notes.push('No HTML markup')}}
        if(/\.css$/i.test(path)&&/outline\s*:\s*(none|0)\s*[;}]/i.test(text))notes.push('Check keyboard focus styling');
+       let coverage='conflict markers only';
+       if(/\.md$/i.test(path)){
+         const result=inspectDocuments(new Map([[path,text]]),known);
+         coverage='Markdown · '+result.links+' relative links'+(/(^|\/)SKILL\.md$/.test(path)?' · skill metadata':'');
+         notes.push(...result.issues.map(x=>'line '+x.line+' · '+x.reason));
+       }else if(/\.json$/i.test(path))coverage='JSON syntax';
+       else if(/\.html?$/i.test(path)&&markup)coverage='HTML markup';
+       else if(/\.css$/i.test(path))coverage='CSS outline rule';
        issues.push(...notes.map(note=>path+' · '+note));
-       lines[i]=path+' · '+(text?text.split('\n').length:0)+' lines';
+       lines[i]=path+' · '+(text?text.split('\n').length:0)+' lines · '+coverage;
        checked++;
      }catch(e){
        signal.throwIfAborted();

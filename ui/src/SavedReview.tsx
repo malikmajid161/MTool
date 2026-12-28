@@ -10,6 +10,7 @@ import {SourceList} from './SourceList';
 export function SavedReview({ id }: { id: string }) {
   const review = useReview(id);
   const {data, error, retry} = review;
+  const unsupported=data?.error?.startsWith('No source files were found');
   return (
     <div className="project-hub saved-report">
       <div className="report-toolbar">
@@ -39,7 +40,7 @@ export function SavedReview({ id }: { id: string }) {
             <div>
               <div className="proof-strip">
                 <b>Source review</b>
-                <b>{(data.verdict || data.status).replaceAll('_', ' ')}</b>
+                <b>{unsupported ? 'Outside scan coverage' : (data.verdict || data.status).replaceAll('_', ' ')}</b>
               </div>
               <h1>{data.project.split(/[\\/]/).pop()}</h1>
               <code>{data.project}</code>
@@ -51,7 +52,8 @@ export function SavedReview({ id }: { id: string }) {
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')
             ? 'No supported source files were found. This checker skips Markdown files such as README.md and SKILL.md. No code verdict is available.'
             : data.error}</p>}
-          <div className="review-layout">
+          {data.sourceReceipt && <p className="review-scope">Source files read · {data.sourceReceipt.read.length} of {data.sourceReceipt.seen} encountered. {data.sourceReceipt.limited && 'Inventory limit reached. '}Findings cover only the checks that ran.</p>}
+          {!unsupported && <div className="review-layout">
             <section>
 
               {data.status === 'finished' && data.problems.length > 0 && (
@@ -154,7 +156,7 @@ export function SavedReview({ id }: { id: string }) {
               <p>{data.status === 'running' ? 'Review in progress. Findings are incomplete.' : 'Saved snapshot. Files may have changed since this review.'}</p>
               <a href="#coverage">See what was checked ↓</a>
             </aside>
-          </div>
+          </div>}
         </>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { FileScope } from './FileScopePanel';
 import { ReviewStream, useReview } from './ReviewStream';
 import { post } from './api';
 import { useState } from 'react';
@@ -49,6 +50,7 @@ export function RepositorySetup() {
         Check a public GitHub repository without running its code, or prepare a local checkout. Pasting a link does not run
         code.
       </p>
+      <FileScope remote/>
       <form
         className="repo-url"
         onSubmit={(event) => {
