@@ -1,12 +1,13 @@
 import {useState} from 'react';
 import {Header} from './Header';
 import {Welcome} from './Welcome';
+import {fromGitHub,pageSource,webAddress} from './remote-input';
 import {DisclosureIcon} from './DisclosureIcon';
 import './browser-desk.css';
 
 const screens={
- projects:['Projects','Inspect up to 20 files from this device. HTML and JSON get structural checks. Code files get line counts and a merge marker check.','folder'],
- site:['Website check','Paste page source to inspect titles, headings, viewport and image descriptions. This does not crawl a live URL.','globe'],
+ projects:['Projects','Choose a source to start your review.','folder'],
+ site:['Website check','Check one page for a title, heading, viewport and image descriptions.','globe'],
  trace:['Local trace','Compare two response bodies line by line. The first difference is a starting point for investigation.','branch'],
  tools:['Toolbox','Validate and format JSON in this browser.','setup'],
  activity:['Activity','Recent browser checks in this tab. Closing it clears the history.','watch'],
@@ -33,7 +34,7 @@ export function inspectMarkup(input:string){
   const issues:string[]=[];
   if(!root.querySelector('title')?.textContent?.trim())issues.push('Add a descriptive page title.');
   if(!root.querySelector('meta[name="viewport"]'))issues.push('Add a viewport meta tag for mobile layouts.');
-  if(!root.querySelector('h1'))issues.push('No top-level heading found.');
+  if(!root.querySelector('h1'))issues.push('No H1 in the HTML source. JavaScript-rendered headings were not checked.');
   const missing=root.querySelectorAll('img:not([alt])').length;
   if(missing)issues.push(missing+' images lack an alt attribute.');
   return issues;
@@ -52,6 +53,10 @@ function Desk({route}:{route:Route}){
   const [result,report]=useState<Entry>();
   const [busy,setBusy]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
+  const [mode,choose]=useState(route==='site'?(new URLSearchParams(location.search).has('paste')?'Paste HTML':'Website'):new URLSearchParams(location.search).has('github')?'GitHub':'Files');
+  const [address,setAddress]=useState('');
+  const [permission,allow]=useState(false);
+  const remote=mode==='Website'||mode==='GitHub';
   const history=route==='activity'||route==='investigation';
   const visible=route==='investigation'?rows.filter(row=>row.issues.length):rows;
   function reset(){fail('');show('');report(undefined)}
@@ -60,10 +65,12 @@ function Desk({route}:{route:Route}){
     try{
       const issues:string[]=[];
       let summary='';
-      if(route==='projects'){
-        if(!files.length||files.length>20||files.some(f=>f.size>500000))throw Error('Select 1–20 files, up to 500 KB each.');
+      if(route==='projects'&&mode!=='Website'){
+        const repo=mode==='GitHub'?await fromGitHub(address):undefined;
+        const selected=repo?.files??files;
+        if(!selected.length||selected.length>20||selected.some(f=>f.size>500000))throw Error('Select 1–20 files, up to 500 KB each.');
         const lines=[];
-        for(const [i,file] of files.entries()){
+        for(const [i,file] of selected.entries()){
           if(!/\.(html?|json|js|ts|tsx|jsx|css|py|txt)$/i.test(file.name))throw Error('Select HTML, JSON, JavaScript, TypeScript, CSS, Python or text files.');
           const text=await file.text();
           const prefix='File '+(i+1)+' · ';
@@ -74,9 +81,11 @@ function Desk({route}:{route:Route}){
           }else if(/^(<<<<<<< |>>>>>>> )/m.test(text))issues.push(prefix+'Possible unresolved merge marker.');
           lines.push(prefix+file.name+' · '+(text?text.split('\n').length:0)+' lines');
         }
-        summary=files.length+' files inspected';show(lines.join('\n'));
-      }else if(route==='site'){
-        issues.push(...inspectMarkup(left));summary='4 markup checks completed';
+        summary=repo?repo.slug+' · '+selected.length+' of '+repo.total+(repo.truncated?'+':'')+' eligible files inspected':selected.length+' files inspected';show(lines.join('\n'));
+      }else if(route==='site'||mode==='Website'){
+        if(mode==='Website'&&!permission)throw Error('Confirm permission to check this site.');
+        const source=mode==='Website'?await pageSource(address):left;
+        issues.push(...inspectMarkup(source));summary=(mode==='Website'?new URL(webAddress(address)).hostname+' · ':'')+'4 markup checks completed';
       }else if(route==='tools'){
         let parsed;
         try{parsed=JSON.parse(left)}catch{throw Error('Invalid JSON. Check the quotes, commas and brackets.')}
@@ -92,7 +101,7 @@ function Desk({route}:{route:Route}){
           show('Expected  '+(a[first]??'[missing]')+'\nActual    '+(b[first]??'[missing]'));
         }
       }
-      const entry={route,time:Date.now(),summary,issues};
+      const entry={route:mode==='Website'?'site' as const:route,time:Date.now(),summary,issues};
       report(entry);
       const next=[entry,...rows].slice(0,30);save(next);
       try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{fail('This browser blocked history storage.')}
@@ -109,11 +118,21 @@ function Desk({route}:{route:Route}){
     </>:route==='recipes'?<nav>{(['site','trace','tools','projects'] as const).map(k=><a key={k} href={'?'+k}>
       <DisclosureIcon name={screens[k][2]}/><strong>{screens[k][0]}</strong><span>{screens[k][1]}</span></a>)}</nav>:
     <><section>
-      {route==='projects'?<label>Project files<input type="file" multiple disabled={busy} accept=".html,.htm,.json,.js,.ts,.tsx,.jsx,.css,.py,.txt" onChange={e=>{reset();setFiles(Array.from(e.target.files??[]))}}/><small>Up to 500 KB per file</small></label>:
+      {(route==='projects'||route==='site')&&<div className="source-picker" role="group" aria-label="Check source">
+        {(route==='projects'?['Files','GitHub','Website']:['Website','Paste HTML']).map(option=>
+          <button key={option} disabled={busy} aria-pressed={option===mode} onClick={()=>{if(option!==mode){reset();choose(option);setAddress('');setFiles([]);allow(false)}}}>
+            <DisclosureIcon name={option==='Files'?'folder':option==='GitHub'?'branch':option==='Website'?'globe':'terminal'}/>{option}</button>)}
+      </div>}
+      {remote?<><label>{mode==='GitHub'?'Public GitHub repository':'Website URL'}
+        <input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={address} disabled={busy} placeholder={mode==='GitHub'?'owner/repository':'https://example.com'} onChange={e=>{reset();allow(false);setAddress(e.target.value)}}/>
+        <small>{mode==='GitHub'?'Checks up to 5 public files for HTML structure, JSON syntax or merge markers.':'Checks source HTML only. Use the final HTTPS URL. Some sites block browser access.'}</small></label>
+        {mode==='Website'&&<><label className="site-consent"><input type="checkbox" disabled={busy} checked={permission} onChange={e=>allow(e.target.checked)}/>I have permission to check this page</label>
+        {route==='projects'&&<a className="paste-option" href="?site&paste">Paste HTML instead</a>}</>}</>:
+      route==='projects'?<label>Project files<input type="file" multiple disabled={busy} accept=".html,.htm,.json,.js,.ts,.tsx,.jsx,.css,.py,.txt" onChange={e=>{reset();setFiles(Array.from(e.target.files??[]))}}/><small>Up to 20 files · 500 KB per file</small></label>:
         <label>{route==='trace'?'Expected response':route==='tools'?'JSON input':'HTML source'}<textarea spellCheck={false} maxLength={500000} value={left} onChange={e=>{reset();edit(e.target.value)}}/></label>}
       {route==='trace'&&<label>Actual response<textarea spellCheck={false} maxLength={500000} value={right} onChange={e=>{reset();compare(e.target.value)}}/></label>}
-      <button className="primary" onClick={run} disabled={busy||(route==='projects'?!files.length:!left.trim()||(route==='trace'&&!right.trim()))}>
-        {busy?'Reading…':route==='site'?'Check markup':route==='projects'?'Inspect files':route==='trace'?'Compare responses':'Format JSON'}</button>
+      <button className="primary" onClick={run} disabled={busy||(remote?!address.trim()||(mode==='Website'&&!permission):route==='projects'?!files.length:!left.trim()||(route==='trace'&&!right.trim()))}>
+        {busy?'Reading…':mode==='GitHub'?'Inspect repository':mode==='Website'?'Check website':route==='site'?'Check markup':route==='projects'?'Inspect files':route==='trace'?'Compare responses':'Format JSON'}</button>
       {error&&<p role="alert">{error}</p>}
     </section>
     {result&&<section role="status"><h2>{result.summary}</h2>{output&&<pre>{output}</pre>}{result.issues.map((s,i)=><p key={i}>{s}</p>)}<a href="?activity">View activity</a></section>}</>}

@@ -57,7 +57,7 @@ export function Welcome(){
         <nav className="quick-actions" aria-label="Start a check">
           <a href={destination('?projects')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M9 57V14h25l8 9h32v34zM9 30h65"/><g><path d="M35 37l-7 7 7 7m15-14 7 7-7 7m-6-14-4 14"/></g></svg>
-            <span><strong>Review source code</strong>{hosted?'Inspect selected HTML, JSON and source files.':'Analyze a folder or public GitHub repository.'}</span>
+            <span><strong>Review source code</strong>{hosted?'Choose files, a public GitHub repository or a website.':'Analyze a folder or public GitHub repository.'}</span>
           </a>
           <a href={destination('?site#live-watch')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><rect x="8" y="10" width="68" height="48" rx="10"/><path d="M32 64h20m-10-6v6"/><path className="pulse-line" d="M15 36h12l7-14 9 25 7-17 5 6h14"/></svg>
@@ -69,7 +69,7 @@ export function Welcome(){
           </a>
         </nav>
         {hosted && <section id="setup" className="host-setup">
-          <div><h2>On this device</h2><p>Pick files, inspect markup or compare responses. Checks run in your browser. Only summaries stay in this tab.</p></div>
+          <div><h2>On this device</h2><p>Review files, public GitHub repositories and website markup. Checks run in your browser. Only summaries stay in this tab.</p></div>
           <div><h3>Need full project access?</h3><p>Run npm start in the Mtool folder on your computer. Open the local workbench there for live scans, tests and fixes. Phone pairing is unavailable.</p></div>
         </section>}
         <ProjectGuide/>

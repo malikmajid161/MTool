@@ -33,6 +33,7 @@ await Promise.all([320,390,1440].map(async width=>{
      await pick('test.json','{');await p.getByText(/Invalid JSON syntax/).waitFor();
    }
    if(i===1){
+     await p.getByRole('button',{name:'Paste HTML'}).tap();
      await field.fill('bad input');await submit.tap();await p.getByRole('alert').waitFor();
      await field.fill('<h1>Test</h1><img><script>throw Error()</script>');await submit.tap();await p.getByText(/lack an alt/).waitFor();
    }

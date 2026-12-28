@@ -49,7 +49,7 @@
 
 ### Hybrid deployment - Claude backend handoff
 
-Live at https://mtool-majid161.vercel.app. Mobile correction supersedes localhost handoff. All hosted menu routes now stay on Vercel. Browser checks are limited to selected files, pasted HTML, text comparison and JSON. Activity and Investigations show session summaries. Recipes are repeatable browser actions. No local API access or automatic cloud sync. Secure pairing is still required for desktop engine features. Production touch navigation and input tests passed at 320, 390 and 1440px, including automated axe checks after animation settle on both mobile widths. 163 UI tests passed.
+Live at https://mtool-majid161.vercel.app. Mobile correction supersedes localhost handoff. All hosted menu routes now stay on Vercel. Browser checks include selected files, a public GitHub sample (up to five files), authorized HTTPS page source where CORS allows, pasted HTML, text comparison and JSON. Claude please support authorized live page fetches with network safeguards for sites blocking cross-origin reads. Activity and Investigations show session summaries. Recipes are repeatable browser actions. No local API access or automatic cloud sync. Secure pairing is still required for desktop engine features. Production touch navigation and input tests passed at 320, 390 and 1440px, including automated axe checks after animation settle on both mobile widths. 165 UI tests passed.
 
 Claude please own the next engine increment:
 1. Keep loopback binding and local-origin guards. Provide a local pairing screen with explicit consent, short-lived single-use pairing, exact production origin and per-device revocation. No wildcard CORS, public local ports or credentials in URLs.
