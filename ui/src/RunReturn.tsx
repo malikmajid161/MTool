@@ -16,6 +16,17 @@ const storageKey = 'mtool:last-run';
 const changed = 'mtool:run-change';
 const validId = /^[\w-]{1,128}$/;
 let inlineReview = '';
+const cards = new Set<string>();
+
+export function useRunCard(kind: Kind, id?: string | null) {
+  useEffect(() => {
+    if (!id) return;
+    const key = kind + ':' + id;
+    cards.add(key);
+    refreshShortcut();
+    return () => { cards.delete(key); refreshShortcut(); };
+  }, [kind,id]);
+}
 
 // The inline progress panel already owns a stream until the user leaves its tab.
 export function trackInlineReview(id: string) {
@@ -47,7 +58,7 @@ export function refreshShortcut() {
 function readPointer() {
   let raw: string | null;
   try { raw = sessionStorage.getItem(storageKey); } catch { return; }
-  if (!raw) return;
+  if (!raw || cards.has(raw)) return;
   const [name, id, extra] = raw.split(':');
   if (!Object.hasOwn(routes, name) || !id || !validId.test(id) || extra !== undefined) return;
   const kind = name as Kind;

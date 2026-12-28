@@ -1266,7 +1266,12 @@
   border-bottom:1px solid var(--line); font-size:14px; line-height:1.4;
 }
 .run-return > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; min-width:0; }
-.run-return[data-running=true] { position:sticky; top:0; z-index:4; }
+.workbench .hub-content .review-scope:has(> details) { background:transparent; border:0; margin:8px 0; padding:0; }
+.workbench .hub-content :is(.review-scope > details,.unity-options) > summary { padding:10px 28px 10px 0; min-height:44px; cursor:pointer; font-weight:500; color:var(--accent); font-size:14px; }
+.workbench .hub-content .connected-keep { margin:8px 0; padding:12px 0; border-block:1px solid var(--line); }
+.workbench .hub-content .unity-options small { display:block; margin-top:6px; }
+.workbench .hub-content .unity-options input[hidden] { display:none !important; }
+.workbench .hub-content .connected { margin-top:16px; }
 .run-return [role=status] { color:var(--muted); }
 .run-return a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600; white-space:nowrap; text-underline-offset:3px; }
 .workbench .run-return button { min-height:44px; width:44px; flex:none; padding:0; color:var(--muted); background:transparent; border:none; font-size:22px; }
@@ -1277,3 +1282,18 @@
   .run-return > div { flex:1; flex-direction:column; }
 }
 @media print { .workbench .run-return { display:none; } }
+.workbench .evidence-review { margin:20px 0; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow-wrap:anywhere; }
+.evidence-review h2 { margin:0; font-size:18px; }
+.workbench .evidence-review p,.evidence-review span,.evidence-review small { font-size:14px; line-height:1.55; color:var(--muted); }
+.evidence-review details { border-top:1px solid var(--line); margin-top:12px; }
+.evidence-review summary { padding:12px 0; cursor:pointer; color:var(--accent); font-weight:600; }
+.evidence-review .evidence-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:12px; border-bottom:1px solid var(--line); padding:10px 0; font-size:14px; }
+.evidence-review label {display:block; margin-top:16px}
+.workbench .evidence-review .path-filter {display:flex; align-items:center; gap:10px; padding:0 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin:12px 0 4px; color:var(--muted);}
+.workbench .evidence-review .path-filter:focus-within,.workbench .compare-folder:focus-within {outline:2px solid var(--accent); outline-offset:2px}
+.workbench .evidence-review .path-filter input {flex:1; min-width:0; width:100%; height:44px; padding:0; margin:0; border:0; border-radius:0; outline:none; box-shadow:none; background:transparent; color:var(--ink); font:inherit; font-size:15px;}
+.evidence-review .path-filter input::placeholder {color:var(--muted);opacity:1}
+.evidence-review .path-filter span {white-space:nowrap; font-variant-numeric:tabular-nums;}
+.workbench .evidence-review .compare-folder {display:flex; align-items:center; width:fit-content; min-height:44px; border:1px solid var(--line); color:var(--accent); font-weight:600; font-size:14px; padding:0 14px; border-radius:10px; margin:16px 0 8px; cursor:pointer}
+.workbench .evidence-review .compare-folder:hover {background:var(--wash)}
+@media(max-width:640px){.evidence-review .evidence-row {grid-template-columns:1fr; gap:4px;}}

@@ -227,7 +227,7 @@ export function ProjectSetup({
                 <input
                   required
                   autoCapitalize="none" autoComplete="off" spellCheck={false}
-                  placeholder={onRemote ? 'C:\\Projects\\my-app, github.com/owner/repo or example.com' : 'Paste a folder path'}
+                  placeholder={onRemote ? 'Paste path or URL' : 'Paste a folder path'}
                   value={path}
                   onChange={(e) => {
                     setPath(e.target.value); setRepositoryReport(''); setError(''); allow(false);

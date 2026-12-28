@@ -1,4 +1,4 @@
-import { rememberRun } from './RunReturn';
+import { rememberRun, useRunCard } from './RunReturn';
 import { useEffect, useState } from 'react';
 import type { HealthArea, HealthListItem, HealthReview } from '../../contracts/health';
 import type { SiteCategory, SiteCheck, SiteCheckListItem } from '../../contracts/site';
@@ -79,6 +79,7 @@ const AREA: Record<HealthArea, string> = { security: 'Secrets and dangerous code
 const CATEGORY: [SiteCategory, string][] = [['page_error', 'Script errors'], ['broken_link', 'Broken links'], ['failed_request', 'Failed requests'], ['accessibility', 'Accessibility'], ['mobile_layout', 'Layout on a phone'], ['speed', 'Speed'], ['security', 'Security'], ['content', 'Logo, icons and titles'], ['flow', 'Your steps']];
 
 export function RemoteCard({ item, unfold, again }: { item: Remote; unfold: boolean; again: (x: Remote) => Promise<void> }) {
+  useRunCard(item.kind === 'github' ? 'review' : 'site', item.id);
   return item.kind === 'github' ? <GitHubCard item={item} unfold={unfold} again={again} /> : <WebsiteCard item={item} unfold={unfold} again={again} />;
 }
 function Again({ item, again, active }: { item: Remote; again: (x: Remote) => Promise<void>; active: boolean }) {
@@ -100,7 +101,7 @@ function GitHubCard({ item, unfold, again }: { item: Remote; unfold: boolean; ag
     findings: data!.problems.filter((p) => p.area === a.area).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, place: p.place })),
   }));
   return <ResultCard kind="github" title={item.target.split('/')[1] ?? item.target} address={'github.com/' + item.target} status={error ? 'Needs attention' : status(data?.status)} tone={error ? 'error' : tone(data?.status)}
-    reason={`${time(data?.started_at ?? item.at)}. Source only, nothing was run`} message={error || data?.error}
+    reason={`${time(data?.started_at ?? item.at)} · Repository review`} message={error || data?.error}
     live={live} now={running ? { step: step || data.summary || 'Starting' } : undefined}
     numbers={data?.status === 'finished' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: data.sourceReceipt?.read.length, label: 'Files read' } : undefined}
     checks={checks} unfold={unfold} open={(id) => location.assign(report + '#finding-' + encodeURIComponent(id))}

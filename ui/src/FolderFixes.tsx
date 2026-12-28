@@ -33,7 +33,11 @@ export function FolderFixes({
     }
     return ()=>{active=false};
   },[data]);
-  const [guide, showGuide] = useState(false);
+  const [guide, showGuide] = useState(() => location.hash === '#fix-checklist');
+  useEffect(() => {
+    if (data.status === 'finished' && location.hash === '#fix-checklist')
+      document.getElementById('fix-checklist')?.scrollIntoView?.({block:'start'});
+  }, [data.status]);
   const [attempt, setAttempt] = useState('');
   const [intoNewFolder, setIntoNewFolder] = useState(true);
   const id = data.examination_id;

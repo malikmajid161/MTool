@@ -1,4 +1,5 @@
 import {SourceList,StepInfo} from './SourceList';
+import {EvidenceReview} from './EvidenceReview';
 import {rememberRun} from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
 import { SecuritySummary } from './SecuritySummary';
@@ -241,6 +242,7 @@ export function ExaminationReport({
           </section>
         )}
         <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
+        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
         {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">

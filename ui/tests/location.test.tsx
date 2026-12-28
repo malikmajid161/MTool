@@ -17,7 +17,7 @@ it('opens a remote location when no local checkout is known',()=>{
 it('explains package references and offers a fix review even before a verified plan',()=>{
  let target=''
  render(<Findings problems={[{...problem,area:'packages',title:'Installed packages have known weaknesses'}]} review={id=>target=id}/>)
- screen.getByRole('button',{name:'Explore auto-fix with Mtool'}).click()
+ screen.getByRole('button',{name:'Prepare fix'}).click()
  expect(target).toBe('a')
  expect(screen.getByText(/Dependency declaration/)).toBeTruthy()
 })

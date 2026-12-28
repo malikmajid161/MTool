@@ -38,7 +38,7 @@ function UnityPicker() {
   useEffect(()=>()=>active.current?.abort(),[]);
   return <>
     <button type="button" disabled={busy} onClick={()=>input.current?.click()}>Check Unity scenes and prefabs</button>
-    <input hidden aria-label="Unity Assets folder" ref={input} type="file" multiple {...{webkitdirectory:''}} onChange={async e=>{
+    <input hidden style={{display:'none'}} aria-label="Unity Assets folder" ref={input} type="file" multiple {...{webkitdirectory:''}} onChange={async e=>{
       const files=Array.from(e.currentTarget.files ?? []);
       e.currentTarget.value='';
       if (!files.length) return;
@@ -333,7 +333,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
           {tab === 'Analyze' && (
             <div className="hub-content">
               <h2>What should Mtool check?</h2>
-              <p>Paste a folder, a GitHub link or a website. Code is only read, a website is opened in a real browser.</p>
+              <p>Source checks read files without running code. Website checks open a browser.</p>
               <ProjectSetup
                 key={'analyze' + connected}
                 onLock={setLocked}
@@ -342,10 +342,10 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
               />
               <label className="connected-keep">
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-                <span>Check folders again by itself after big changes
+                <span>Recheck folders after big changes
                 <small>5 new files, 10 changes in total, or a change to dependencies, configuration or a database schema.</small></span>
               </label>
-              <UnityPicker/>
+              <details className="unity-options"><summary>Unity assets</summary><UnityPicker/></details>
               <ConnectedFolders {...workspace} open={(next, problem) => { open(next); if (problem) window.history.replaceState(null, '', '?examination=' + encodeURIComponent(next) + '#finding-' + encodeURIComponent(problem)); }}>
                 {remotes.items.length > 0 && remotes.items.map((item, i) => <RemoteCard key={item.kind + item.id} item={item} unfold={i === 0} again={async (x) => remotes.add(await startRemote({ kind: x.kind, value: x.target }))} />)}
               </ConnectedFolders>

@@ -7,6 +7,7 @@ import { RunRepositoryReview } from './RunRepositoryReview';
 import { Findings } from './ReportDetails';
 
 import {SourceList} from './SourceList';
+import {EvidenceReview} from './EvidenceReview';
 export function SavedReview({ id }: { id: string }) {
   const review = useReview(id);
   const {data, error, retry} = review;
@@ -52,7 +53,7 @@ export function SavedReview({ id }: { id: string }) {
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')
             ? 'No supported source files were found in this saved review. Start a fresh review to check current coverage.'
             : data.error}</p>}
-          {data.sourceReceipt && <p className="review-scope">Source files read · {data.sourceReceipt.read.length} of {data.sourceReceipt.seen} encountered. {data.sourceReceipt.limited && 'Inventory limit reached. '}Findings cover only the checks that ran.</p>}
+          {data.sourceReceipt && data.status==='finished' && <EvidenceReview key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
           {!unsupported && <div className="review-layout">
             <section>
 
@@ -67,8 +68,8 @@ export function SavedReview({ id }: { id: string }) {
                   <p>This report reviewed a downloaded repository copy. Choose your local checkout to prepare fixes for the files you work on.</p>
                   <p>Mtool shows tested changes when available. Review and approve the exact plan before applying a change, then follow the fresh report.</p>
                   <ProjectSetup onFolder={async folder => {
-                    const next = await examine(folder);
-                    location.assign('?examination=' + encodeURIComponent(next));
+                    const next = await examine(folder, false, true);
+                    location.assign('?examination=' + encodeURIComponent(next) + '#fix-checklist');
                   }} />
                 </details>
               )}
@@ -77,7 +78,7 @@ export function SavedReview({ id }: { id: string }) {
               <Findings problems={data.problems} folder={data.project} review={data.status==='finished' ? () => {
                 const panel=document.getElementById('checkout-repair') as HTMLDetailsElement;
                 panel.open=true;
-                panel.querySelector('summary')?.focus();
+                panel.querySelector<HTMLInputElement>('input[placeholder="Paste a folder path"]')?.focus();
                 panel.scrollIntoView?.({block:'start'});
               } : undefined} />
               

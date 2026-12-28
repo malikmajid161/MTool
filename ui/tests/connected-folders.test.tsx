@@ -121,7 +121,7 @@ it('says honestly whether the computer showed the sample notification, and point
 });
 it('choosing a folder connects it, without running its code', async () => {
   const { sent } = stub(); render(<ChooseProject />);
-  fireEvent.change(await screen.findByPlaceholderText(/github.com\/owner\/repo/), { target: { value: 'C:/new' } });
+  fireEvent.change(await screen.findByPlaceholderText('Paste path or URL'), { target: { value: 'C:/new' } });
   fireEvent.click(screen.getByText('Check folder'));
   await waitFor(() => expect(sent).toEqual([{ url: '/api/workspace', body: { folder: 'C:/new', allow_runs: false } }]));
 });
@@ -130,7 +130,8 @@ it('opens the Unity picker and shows results without leaving Analyze', async () 
   const {sent}=stub();
   render(<ChooseProject/>);
   const click=vi.spyOn(HTMLInputElement.prototype,'click').mockImplementation(()=>{});
-  fireEvent.click(await screen.findByText('Check Unity scenes and prefabs'));
+  fireEvent.click(await screen.findByText('Unity assets'));
+  fireEvent.click(screen.getByText('Check Unity scenes and prefabs'));
   expect(click).toHaveBeenCalledOnce();
   expect(screen.getByText('Analyze')).toHaveAttribute('aria-pressed','true');
   const input=screen.getByLabelText('Unity Assets folder');

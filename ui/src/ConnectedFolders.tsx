@@ -3,7 +3,7 @@ import type { Examination, ExaminationStep } from '../../contracts/examination';
 import type { ConnectedFolder, WorkspaceEvent } from '../../contracts/workspace';
 import { post, request } from './api';
 import { Location } from './ReportDetails';
-import { rememberRun } from './RunReturn';
+import { rememberRun, useRunCard } from './RunReturn';
 import { Mark, ResultCard, plural, type CardCheck, type LiveStep } from './ResultCard';
 
 const LABEL: Record<ConnectedFolder['status'], string> = {
@@ -104,6 +104,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
   const active = f.status === 'running' || f.status === 'queued';
   // While queued the workspace still holds the previous examination's id.
   const reportId = f.status === 'queued' ? null : f.examination_id;
+  useRunCard('examination',reportId);
 
   // The steps and findings come from the examination itself, also while it runs.
   useEffect(() => {

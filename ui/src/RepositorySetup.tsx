@@ -6,7 +6,7 @@ import { useState } from 'react';
 export function repository(input: string) {
   const match =
     /^https:\/\/github\.com\/([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)\/([a-z0-9_.-]{1,104})\/?$/i.exec(
-      input.trim(),
+      input.trim().replace(/^github\.com\//i,'https://github.com/'),
     );
   if (!match) return;
   const name = match[2].replace(/\.git$/i, '');
@@ -47,19 +47,13 @@ export function RepositorySetup() {
   return (
     <>
       <p>
-        Check a public GitHub repository without running its code, or prepare a local checkout. Pasting a link does not run
-        code.
+        Check a public repository without running its code.
       </p>
-      <FileScope remote/>
       <form
         className="repo-url"
         onSubmit={(event) => {
           event.preventDefault();
-          const field = event.currentTarget.elements.namedItem('repository') as HTMLInputElement;
-          const value = repository(field.value);
-          setRepo(repo ? '' : value ?? '');
-          setError(!value);
-          if (!value) field.value = '';
+          event.currentTarget.querySelector<HTMLButtonElement>('.primary')?.click();
         }}
       >
         <label htmlFor="repository">GitHub repository</label>
@@ -68,7 +62,7 @@ export function RepositorySetup() {
           name="repository"
           autoComplete="off"
           spellCheck={false}
-          placeholder="https://github.com/owner/repo"
+          placeholder="github.com/owner/repo"
           required
           maxLength={200} disabled={busy || stream.active}
           onChange={() => {
@@ -89,11 +83,18 @@ export function RepositorySetup() {
             });
             if (typeof result.review_id !== 'string' || !/^[\w-]+$/.test(result.review_id)) throw Error('Invalid report identifier');
             setReview(result.review_id);
-          } catch { setFailure('Could not check this repository. Check that it is public and the backend is available, then retry.'); }
+          } catch (error) { setFailure(error instanceof Error ? error.message : 'Could not check this repository.'); }
           finally { setBusy(false); }
         }}>{busy ? 'Checking repository…' : 'Check repository'}</button>
-        <button type="submit" disabled={busy || stream.active} aria-expanded={!!repo}>{repo ? 'Hide setup' : 'Show setup'}</button>
+        <button type="button" onClick={event=>{
+          const field = event.currentTarget.form!.elements.namedItem('repository') as HTMLInputElement;
+          const value = repository(field.value);
+          setRepo(repo ? '' : value ?? '');
+          setError(!value);
+          if (!value) field.value = '';
+        }} disabled={busy || stream.active} aria-expanded={!!repo}>{repo ? 'Hide setup' : 'Show setup'}</button>
       </form>
+      <FileScope remote/>
       {busy && <p role="status" className="processing-status">Requesting repository review…</p>}
       {review && <ReviewStream key={review} review={stream} id={review} inline />}
       {failure && <p role="alert">{failure}</p>}
