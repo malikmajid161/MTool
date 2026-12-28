@@ -95,5 +95,5 @@ export interface Examination {
   limits: string[];
   error: string | null;
 }
-export interface ExaminationEvent { type: "progress" | "done"; step: string; at: string }
+export interface ExaminationEvent { type: "progress" | "done"; step: string; at: string; /** GET this path for a picture of what the browser shows. */ shot?: string }
 export type ExaminationListItem = Pick<Examination, "examination_id" | "folder" | "project" | "status" | "verdict" | "summary" | "started_at">;

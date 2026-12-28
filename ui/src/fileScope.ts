@@ -1,4 +1,4 @@
-const extensions=new Set('js mjs cjs ts mts tsx jsx vue svelte html ejs hbs css scss json sql py php rb'.split(' '));
+const extensions=new Set('js mjs cjs ts mts tsx jsx vue svelte html ejs hbs css scss json sql py php rb go rs java kt cs c cc cpp h dart swift sh yml yaml toml'.split(' '));
 export function scope(paths:string[]){
  return paths.map(path=>{
    const name=path.split('/').pop()!;

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { AxeResults } from "axe-core";
 import type { BrowserContext, Page, Request } from "playwright-core";
 import type { SitePage } from "../../contracts/site.ts";
+import { identity } from "./identity.ts";
 import { shorten, type Findings } from "./findings.ts";
 
 const AXE = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -21,7 +22,7 @@ const OBSERVE = `(() => {
 })()`;
 
 export interface Visit { page: SitePage; links: string[] }
-export interface VisitOptions { context: BrowserContext; url: string; id: string; folder: string; screenshotUrl: (name: string) => string; findings: Findings }
+export interface VisitOptions { context: BrowserContext; url: string; id: string; folder: string; screenshotUrl: (name: string) => string; findings: Findings; limit?: (text: string) => void }
 
 export async function visitPage(o: VisitOptions): Promise<Visit> {
   const { id, findings } = o;
@@ -95,6 +96,7 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
     if (!read.description) findings.add({ key: "description", category: "content", severity: "note", title: "The page has no description", impact: "Search engines choose their own text for the result.", fix: "Add a meta description of one or two sentences.", page_id: id, evidence: [result.url] });
     if (!read.viewport) findings.add({ key: "viewport", category: "mobile_layout", severity: "problem", title: "The page is not set up for phones", impact: "Phones show a small, zoomed-out desktop page.", fix: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to the page head.', page_id: id, evidence: [result.url] });
 
+    if (!result.status || result.status < 400) await identity({ page, context: o.context, page_id: id, findings, first: id === "p1", local: isLocalHost(here.hostname), limit: o.limit ?? (() => {}) });
     await accessibility(page, id, findings);
     result.screenshots.desktop = await shoot(page, o, "desktop");
     await page.setViewportSize(MOBILE);

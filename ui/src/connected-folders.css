@@ -28,8 +28,19 @@
 .connected-folder .report-numbers { margin: 16px 0; }
 .connected-folder [data-tone=problem] > strong { color: var(--violation); }
 .connected-folder [data-tone=warning] > strong { color: var(--unstable); }
-.connected-checks { border-top: 1px solid var(--line); margin-top: 16px; }
-.connected-folder > .report-numbers + .connected-checks { margin-top: 0; border-top: 0; }
+.workbench main .connected-list > summary { min-height: 44px; margin: 0; padding: 11px 36px 11px 0; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--muted); }
+.connected-checks { border-top: 1px solid var(--line); }
+.workbench main .connected-open { display: inline-flex; align-items: center; min-height: 36px; padding: 7px 20px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+.connected-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 16px; }
+.connected-shots a { min-width: 0; color: var(--muted); font-size: 12px; text-decoration: none; }
+.connected-shots img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+.connected-shots span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.website-permission { margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 14px; }
+.project-hub .website-permission label { display: flex; gap: 10px; align-items: flex-start; }
+.project-hub .website-permission input[type=checkbox] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+.project-hub .website-permission .website-pages { align-items: center; margin-top: 10px; }
+.project-hub .website-permission select { width: auto; min-height: 36px; margin: 0; padding: 6px 10px; }
+.website-permission a { display: inline-block; margin-top: 10px; }
 .connected-folder > .report-numbers { margin-bottom: 0; }
 .project-hub .connected-check { border-bottom: 1px solid var(--line); }
 .workbench main .connected-check > summary { min-height: 48px; padding: 10px 36px 10px 0; margin: 0; cursor: pointer; font-size: 15px; }
@@ -69,3 +80,20 @@
 @media (prefers-reduced-motion: reduce) { .connected-spin { animation: none; border-style: dotted; } .connected-now progress::-webkit-progress-value { transition: none; } }
 /* The companion stays beside the form instead of floating in the middle of a long list of folders. */
 @media (min-width: 801px) { .workbench .hub-layout:has(.connected-folder) > .robot-companion { align-self: start; height: auto; min-height: 260px; } }
+
+.connected-live { margin-top: 14px; }
+.connected-live-body { display: grid; gap: 16px; align-items: start; }
+.connected-live-body[data-picture=true] { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); }
+.connected-live ol { max-height: 260px; overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; }
+.connected-live li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.connected-live li:last-child { border-bottom: 0; }
+.connected-live section li:first-child, section.connected-live li:first-child { background: var(--wash); }
+.connected-live time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.connected-live a { min-width: 0; color: var(--muted); text-decoration: none; }
+.connected-live img { display: block; width: 100%; max-height: 260px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 12px; }
+.project-hub .connected-live a small { display: block; margin: 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-hub .connected-detail .connected-fix { margin: 8px 0; color: var(--ink); }
+.connected-fix b { margin-right: 6px; color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { section.connected-live li:first-child { animation: connected-in .22s ease-out; } }
+@keyframes connected-in { from { opacity: 0; transform: translateY(-5px); } }
+@media (max-width: 640px) { .connected-live-body[data-picture=true] { grid-template-columns: minmax(0, 1fr); } .connected-live a { order: -1; } }

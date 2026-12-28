@@ -7,7 +7,7 @@ import type { ExaminationEvent, Examination, ExaminationStep, ExaminedProblem, R
 import type { AreaResult } from "../../contracts/health.ts";
 import { interfaceReport } from "../health/interface.ts";
 import { database, delivery, documents, reliability, structure } from "../health/signals.ts";
-import { isTest, placeAt, readSource, type SourceFile } from "../health/source.ts";
+import { ANY_CODE, isTest, placeAt, readSource, type SourceFile } from "../health/source.ts";
 import { redact } from "./redact.ts";
 import { lint, packages, security, tests, types, type AreaReport, type Found } from "../health/tools.ts";
 import { startPage } from "../page-server.ts";
@@ -20,6 +20,7 @@ import { findTool } from "../toolbox/registry.ts";
 import { ToolError, type Context, type Outcome } from "../toolbox/types.ts";
 import { joinCauses } from "./causes.ts";
 import { readWithReceipt } from "../health/source.ts";
+import { withPictures } from "../health/assets.ts";
 import { unityRoot } from "./unity-scope.ts";
 import { compare, keyOf, memoryPath, nameOf, recall, remember } from "./memory.ts";
 import { probe, readRoutes } from "./probe.ts";
@@ -91,15 +92,15 @@ async function useTool(id: string, inputs: Record<string, string>, project: stri
   return tool.run({ inputs: { ...Object.fromEntries(tool.fields.map((f) => [f.name, f.default])), ...inputs }, project, folder, say, npm: never, python: toolPython(tool), program: never, serve: never as Context["serve"], onStop: () => {} });
 }
 
-function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () => Promise<string>, say: (t: string) => void, limits: string[], captures?: {folder:string; ids:string[]}): Plan[] {
+function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () => Promise<string>, say: (t: string, shot?: string) => void, limits: string[], captures?: {folder:string; ids:string[]}): Plan[] {
   const code = (f: string) => /\.([cm]?[jt]sx?|vue|svelte)$/.test(f), json = (f: string) => /(package|tsconfig[^/]*)\.json$/.test(f), any = () => true, plan: Plan[] = [];
   const add = (x: Plan) => plan.push(x), day = new Date().toISOString().slice(0, 10);
   add({ id: "security", name: "Secrets and dangerous code", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(security(root, files)) });
   add({ id: "reliability", name: "Hidden errors and missing time limits", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(reliability(files)) });
   // Queries live in code as often as in .sql files, so either one is a reason to look.
-  const schema = files.some((f) => f.file.endsWith(".sql")), queries = files.some((f) => (code(f.file) || f.file.endsWith(".py")) && /\b(SELECT\b[\s\S]{0,400}?\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/i.test(f.text));
+  const schema = files.some((f) => f.file.endsWith(".sql")), queries = files.some((f) => ANY_CODE.test(f.file) && /\b(SELECT\b[\s\S]{0,400}?\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/i.test(f.text));
   if (schema || queries) add({ id: "database", name: "Database schema and queries", why: schema ? "The project has SQL files" : "The code contains SQL", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(database(files)) });
-  add({ id: "structure", name: "Structure", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(structure(files)) });
+  add({ id: "structure", name: "Structure", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(withPictures(structure(files), root, files)) });
   add({ id: "delivery", name: "Delivery and documents", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: async () => { const a = await delivery(root, u.packages, files), b = await documents(root, u.packages); return { problems: [...a.problems, ...b.problems], area: a.result, message: `${a.result.message}. ${b.result.message}` }; } });
   const at = async (root: string) => u.packages.map((x) => ({ ...x, folder: join(root, x.name) }));
   if (u.packages.length) {
@@ -186,7 +187,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
         }
         try {
           const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] });
-          const check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), e => { if (e.type === "progress") say(e.step); });
+          const check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), e => { if (e.type === "progress") say(e.step, e.shot); });
           captures?.ids.push(check.site_check_id);
           const first = check.pages[0];
           const requests = check.pages.reduce((total, page) => total + page.metrics.requests, 0);
@@ -245,7 +246,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     try {
       app = await startPage({ folder: page.name || ".", start: ["npx", "vite", "--port", "{port}", "--strictPort", "--host", "127.0.0.1"], api_urls: urls }, c, service?.url ?? "http://127.0.0.1:9", {}, 90_000);
       say("Opening the page in a browser · "+new URL(app.url).origin);
-      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step); });
+      const request = parseSiteRequest({ url: app.url, allowed: true, max_pages: 12, flows: [] }), check = await runSiteCheck(newSiteCheck(request), request, captures?.folder ?? join(tmpdir(), `mtool-page-${newId()}`), (e) => { if (e.type === "progress") say(e.step, e.shot); });
           captures?.ids.push(check.site_check_id);
       // The dev server's own error window is not part of the page.
       check.findings = check.findings.filter((f) => !/vite-error-overlay/.test(JSON.stringify(f)));
@@ -296,7 +297,7 @@ export async function runOneStep(folder: string, stepId: string, runs: boolean, 
 }
 
 export async function examine(e: Examination, output: string, onEvent: (x: ExaminationEvent) => void = () => {}, options: { sitesFolder?:string; fresh?: boolean; memory?: string; signal?: AbortSignal; ai?: boolean } = {}): Promise<Examination> {
-  const say = (step: string) => onEvent({ type: "progress", step, at: new Date().toISOString() }), root = realFolder(e.folder), path = options.memory ?? (unityRoot(root) ? memoryPath(root)+".unity-v2" : memoryPath(root)), now = new Date().toISOString();
+  const say = (step: string, shot?: string) => onEvent({ type: "progress", step, at: new Date().toISOString(), ...(shot && options.sitesFolder && { shot }) }), root = realFolder(e.folder), path = options.memory ?? (unityRoot(root) ? memoryPath(root)+".unity-v2" : memoryPath(root)), now = new Date().toISOString();
   let copied: Promise<Awaited<ReturnType<typeof workingCopy>>> | undefined;
   try {
     say("Reading the project");

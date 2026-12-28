@@ -54,7 +54,7 @@ it('shows the project agent first and separates browsing from read-only analysis
   window.history.replaceState(null,'','/?projects');
   render(<Home />);
   const browse = await screen.findByText('Browse');
-  fireEvent.click(screen.getByLabelText(/Check again by itself/));
+  fireEvent.click(screen.getByLabelText(/Check folders again by itself/));
   expect(screen.queryByText('one')).toBeNull();
   fireEvent.click(browse);
   fireEvent.click(await screen.findByText('one'));
@@ -341,11 +341,11 @@ it('opens Desktop as a chooser before any scan and lets the user pick a child', 
   );
   window.history.replaceState(null,'','/?projects');
   render(<Home />);
-  fireEvent.change(await screen.findByPlaceholderText('Paste a folder path'), {
+  fireEvent.change(await screen.findByPlaceholderText(/github.com\/owner\/repo/), {
     target: { value: '/Desktop' },
   });
-  fireEvent.click(screen.getByLabelText(/Check again by itself/));
-  fireEvent.click(screen.getByText('Analyze folder'));
+  fireEvent.click(screen.getByLabelText(/Check folders again by itself/));
+  fireEvent.click(screen.getByText('Check folder'));
   expect(
     await screen.findByText('Choose a project inside this folder'),
   ).toBeVisible();

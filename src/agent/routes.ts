@@ -40,7 +40,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
           e.started_at = new Date().toISOString();
           all.hold(id, e); stops.set(id, stop);
           await started(id);
-          return examine(e, output, (x) => { send(x); if (x.type === "progress") step(x.step); }, { signal: stop.signal, ...(sitesFolder && { sitesFolder }), ...(memory && { memory }) });
+          return examine(e, output, (x) => { send(x); if (x.type === "progress") step(x.step, x.shot); }, { signal: stop.signal, ...(sitesFolder && { sitesFolder }), ...(memory && { memory }) });
         });
       } finally { signal.removeEventListener("abort", end); stops.delete(id); all.release(id); }
     },

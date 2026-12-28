@@ -123,7 +123,7 @@ function Shortcut({pointer, dismiss}: {pointer:Pointer; dismiss:()=>void}) {
         };
         source.onerror = () => {
           if (stop.signal.aborted || stream !== source) return;
-          setStatus('unavailable');
+          // A dropped event stream does not invalidate the last report. Poll again.
           retry();
         };
       } catch (error) {
@@ -144,9 +144,9 @@ function Shortcut({pointer, dismiss}: {pointer:Pointer; dismiss:()=>void}) {
   const href = (kind === 'run' ? '?tools&run=' : '?' + kind + '=') + id;
   return <section className="run-return" data-running={status === 'running'} aria-label="Recent run">
     <div><strong>{label}</strong>
-      <span role="status">{status === 'pending' ? 'Checking status…' : status === 'unavailable' ? 'Status unavailable' : labels[status]}</span>
+      <span role="status">{status === 'pending' ? 'Checking statusâ€¦' : status === 'unavailable' ? 'Status unavailable' : labels[status]}</span>
     </div>
     <a href={href}>{status === 'running' ? 'View progress' : 'Open report'}</a>
-    <button type="button" aria-label="Dismiss shortcut" title="Dismiss shortcut" onClick={dismiss}>×</button>
+    <button type="button" aria-label="Dismiss shortcut" title="Dismiss shortcut" onClick={dismiss}>Ã—</button>
   </section>;
 }

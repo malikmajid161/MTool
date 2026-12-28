@@ -2,6 +2,8 @@
 // Needs a built interface (cd ui && npm run build). Run: node --test tests/connected-folders.browser.ts
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,7 +23,7 @@ test("connect two folders, copy many files into one, open the new finding", { ti
   const idle = (n: string) => card(n).getByText("Watching for changes").waitFor({ timeout: 90_000 });
   try {
     await page.goto(`${server.url}/?projects`);
-    for (const n of ["shop", "blog"]) { await page.getByLabel("Project folder").fill(join(base, n)); await page.getByRole("button", { name: "Analyze folder" }).click(); await card(n).waitFor(); }
+    for (const n of ["shop", "blog"]) { await page.getByLabel("Folder, GitHub link or website").fill(join(base, n)); await page.getByRole("button", { name: "Check folder", exact: true }).click(); await card(n).waitFor(); }
     await idle("shop"); await idle("blog");
     await writeFile(join(base, "blog/src/a.js"), "export const a = 22;\n");
     await card("blog").getByText("1 small change since this check").waitFor({ timeout: 20_000 });
@@ -34,6 +36,14 @@ test("connect two folders, copy many files into one, open the new finding", { ti
     await check.getByText("Files in this check (15)").click();
     await check.getByText("src/n3.js", { exact: true }).waitFor();
     await check.getByText("Files in this check (15)").click();
+    // A website goes into the same box and gets the same card.
+    const site = createServer((_q, r) => { r.writeHead(_q.url === "/" ? 200 : 404, { "Content-Type": "text/html" }).end('<!doctype html><html lang="en"><head><title>Tea shop</title><meta name="viewport" content="width=device-width"></head><body><header><img class="logo" alt="Tea" src="/gone.png" width="90" height="30"></header><main><h1>Tea</h1></main></body></html>'); });
+    await new Promise<void>((r) => site.listen(0, "127.0.0.1", r)); const address = `127.0.0.1:${(site.address() as AddressInfo).port}`;
+    await page.getByLabel("Folder, GitHub link or website").fill(address); await page.getByLabel(/have permission to test it/).check(); await page.getByRole("button", { name: "Check website" }).click();
+    await card(address).getByRole("list", { name: "Steps, newest first" }).waitFor(); await shot("live-website");
+    await card(address).getByText("Pages opened").waitFor({ timeout: 60_000 });
+    const looks = card(address).locator(".connected-check", { hasText: "Logo, icons and titles" }); await looks.locator("summary").first().click();
+    await looks.getByText("The logo does not load").waitFor(); await looks.getByText("Suggested change").first().waitFor(); site.close(); site.closeAllConnections();
     await page.mouse.move(0, 0); await page.waitForTimeout(500); await shot("light-1280");
     await page.emulateMedia({ colorScheme: "dark" }); await shot("dark-1280"); await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 360, height: 800 });

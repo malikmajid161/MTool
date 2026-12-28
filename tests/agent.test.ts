@@ -74,6 +74,15 @@ test("a file counts as tested when a test reaches it through other files", () =>
   const f = (file: string, text: string) => ({ file, text, lines: text.split("\n") });
   assert.deepEqual([...reachedByTests([f("tests/a.test.ts", 'import x from "../src/a.js"'), f("src/a.ts", 'export * from "./b"'), f("src/b/index.ts", ""), f("src/c.ts", "")])].sort(), ["src/a.ts", "src/b/index.ts", "tests/a.test.ts"]);
 });
+test("a pnpm workspace covers its packages", async () => {
+  const base = await mkdtemp(join(tmpdir(), "mtool-pnpm-")); await mkdir(join(base, "packages/a"), { recursive: true });
+  const pkg = JSON.stringify({ name: "x", dependencies: { left: "1.0.0" } });
+  await writeFile(join(base, "package.json"), pkg); await writeFile(join(base, "packages/a/package.json"), pkg); await writeFile(join(base, "pnpm-lock.yaml"), ""); await writeFile(join(base, "pnpm-workspace.yaml"), "packages:\n  # apps\n  - 'packages/*'\ncatalog:\n  a: 1\n");
+  const part = (folder: string, name: string) => ({ folder, name, pkg: JSON.parse(pkg) }) as Parameters<typeof delivery>[1][number];
+  try { assert.ok(!(await delivery(base, [part(base, ""), part(join(base, "packages/a"), "packages/a")], [])).problems.some((p) => /lock file/.test(p.title))); }
+  finally { await rm(base, { recursive: true, force: true }); }
+});
+
 test("a package of a workspace needs no lock file of its own", async () => {
   const u = await understand(shop), r = await delivery(shop, u.packages, await readSource(shop));
   assert.ok(!r.problems.some((p) => /packages\/a\/package\.json has no lock file/.test(p.title)));

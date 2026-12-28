@@ -7,7 +7,7 @@ import type { HealthListItem } from '../../contracts/health';
 import { request } from './api';
 import { inspectFiles } from './inspectFiles';
 import { ProjectSetup } from './ProjectSetup';
-import { RepositorySetup } from './RepositorySetup';
+import { RemoteCard, startRemote, useRemotes } from './RemoteCards';
 import { SavedReview } from './SavedReview';
 import { ConnectedFolders, connect, useWorkspace } from './ConnectedFolders';
 import './trace-start.css';
@@ -144,6 +144,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
   const [history, setHistory] = useState<ExaminationListItem[]>();
   const [receipt, setReceipt] = useState('');
   const workspace = useWorkspace();
+  const remotes = useRemotes();
   const [keep, setKeep] = useState(true);
   const [connected, setConnected] = useState(0);
   const open = (next: string, message = '') => {
@@ -272,7 +273,6 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
               ...(history ? ['Analyze'] : []),
               'Scan folder',
               'Project setup',
-              'GitHub',
             ].map((name) => (
               <button
                 key={name}
@@ -292,29 +292,28 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
           </div>
           {tab === 'Analyze' && (
             <div className="hub-content">
-              <h2>Check a folder</h2>
-              <p>The check starts as soon as you choose the folder. It reads the source without running the app.</p>
+              <h2>What should Mtool check?</h2>
+              <p>Paste a folder, a GitHub link or a website. Code is only read, a website is opened in a real browser.</p>
               <ProjectSetup
                 key={'analyze' + connected}
                 onLock={setLocked}
+                onRemote={async (target, pages) => { remotes.add(await startRemote(target, pages)); setConnected((n) => n + 1); }}
                 onFolder={async (path) => { if (keep) { await connect(path); setConnected((n) => n + 1); } else open(await examine(path)); }}
               />
               <label className="connected-keep">
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-                <span>Check again by itself after big changes
+                <span>Check folders again by itself after big changes
                 <small>5 new files, 10 changes in total, or a change to dependencies, configuration or a database schema.</small></span>
               </label>
               <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
-              <ConnectedFolders {...workspace} open={(next, problem) => { open(next); if (problem) window.history.replaceState(null, '', '?examination=' + encodeURIComponent(next) + '#finding-' + encodeURIComponent(problem)); }} />
+              <ConnectedFolders {...workspace} open={(next, problem) => { open(next); if (problem) window.history.replaceState(null, '', '?examination=' + encodeURIComponent(next) + '#finding-' + encodeURIComponent(problem)); }}>
+                {remotes.items.length > 0 && remotes.items.map((item, i) => <RemoteCard key={item.kind + item.id} item={item} unfold={i === 0} again={async (x) => remotes.add(await startRemote({ kind: x.kind, value: x.target }))} />)}
+              </ConnectedFolders>
             </div>
           )}
           {tab === 'Project setup' ? (
             <div className="hub-content">
               <ProjectSetup onLock={setLocked} />
-            </div>
-          ) : tab === 'GitHub' ? (
-            <div className="hub-content">
-              <RepositorySetup />
             </div>
           ) : null}
         </section>
@@ -390,7 +389,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
               <path d="M8 21h61M15 15h2m5 0h2M19 31h18m-18 8h11"/>
               <g><circle cx="54" cy="43" r="14"/><path d="M64 53l10 10m-26-20 4 4 8-9"/></g>
             </svg>
-            <span><strong>Check a website</strong>Find broken links and page errors.</span>
+            <span><strong>Test steps on a website</strong>Run a login, a search or a checkout as a visitor.</span>
           </a>
           <a href="?site#live-watch">
             <svg aria-hidden="true" viewBox="0 0 84 72">
