@@ -132,3 +132,5 @@ Checked eight destinations, website results, three project tabs, a recent report
 Saved review local fix disclosure now uses a wrench and rotating chevron. Edge light/dark 360 and 1440 keyboard checks passed, closed height 56px. Build and review progress test passed.
 
 Hidden scrollbar chrome across the workbench outside forced colors. Build passed. Edge confirmed hidden page, dialog and conversation bars and 542px PageDown scroll.
+
+Recent search placeholder now fits Home and Activity at 320, 360, 541, 768, 1024 and 1440 CSS pixels in Edge. Build passed.
