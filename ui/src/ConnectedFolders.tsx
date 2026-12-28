@@ -52,20 +52,20 @@ export const connect = (folder: string, allow_runs = false) => post<ConnectedFol
 
 export function ConnectedFolders({ folders, lost, notifications, open }: { folders: ConnectedFolder[]; lost: boolean; notifications: boolean; open: (id: string, problem?: string) => void }) {
   const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [wanted, want] = useState<boolean>(); // shown at once, while the server still works
   async function notify(on: boolean) {
-    setSaving(true); setNote('');
+    want(on); setNote(on ? 'Sending a sample to your desktop…' : '');
     try {
       const r = await post<{ on: boolean; shown: boolean; message: string }>('/api/workspace/notifications', { on });
       setNote(!r.on ? 'Notifications are off.' : r.shown ? 'Notifications are on. A sample was sent to your desktop.' : `Notifications are on, but this computer did not show the sample. ${r.message}.`);
-    } catch (e) { setNote((e as Error).message); } finally { setSaving(false); }
+    } catch (e) { setNote((e as Error).message); } finally { want(undefined); }
   }
   if (!folders.length && !lost) return null;
   return (
     <section className="connected" aria-labelledby="connected-title">
       <div className="connected-head">
         <h2 id="connected-title">Connected folders</h2>
-        <label><input type="checkbox" checked={notifications} disabled={saving} onChange={(e) => void notify(e.target.checked)} />Desktop notifications</label>
+        <label><input type="checkbox" checked={wanted ?? notifications} disabled={wanted !== undefined} onChange={(e) => void notify(e.target.checked)} />Desktop notifications</label>
       </div>
       <p role="status" className="connected-note">{note}</p>
       {lost && <p role="alert">Connection to Mtool lost. Reconnecting…</p>}

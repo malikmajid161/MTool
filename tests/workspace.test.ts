@@ -117,8 +117,7 @@ test("text from a project cannot leave its place in a notification", async () =>
 test("Windows accepts the notification", { skip: process.platform !== "win32" }, async () => {
   const { notify } = await import("../src/notify.ts");
   const r = await notify({ title: "Mtool test", text: "12 files added", url: "http://127.0.0.1:4317/" });
-  assert.ok(r.shown || /switched off/.test(r.message), r.message);
-  console.log(`# Windows notification: ${r.shown ? "accepted" : r.message}`);
+  assert.deepEqual(r, { shown: true, message: "" });
 });
 
 test("through the real server: two folders, real examinations one after the other, then a big change finds the new problem", { timeout: 180_000 }, async () => {

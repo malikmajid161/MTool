@@ -63,6 +63,7 @@ it('says honestly whether the computer showed the sample notification, and point
   expect(box.checked).toBe(false);
   vi.mocked(fetch).mockImplementationOnce(async (_, o) => { sent.push({ url: 'n', body: JSON.parse(String(o!.body)) }); return Response.json({ on: true, shown: false, message: 'Notifications are switched off in Windows' }); });
   fireEvent.click(box);
+  expect(box.checked).toBe(true); // at once, before the answer
   expect(await screen.findByText(/did not show the sample. Notifications are switched off in Windows/)).toBeTruthy();
   expect(sent.at(-1)!.body).toEqual({ on: true });
   emit({ kind: 'notifications', on: true }); expect(box.checked).toBe(true);
