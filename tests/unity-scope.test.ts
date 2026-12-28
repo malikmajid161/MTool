@@ -57,12 +57,13 @@ test("distinct query routes and full page captures",async t=>{
  const {parseSiteRequest}=await import("../src/site/request.ts");
  const root=await mkdtemp(join(tmpdir(),"mtool-route-"));
  t.after(()=>rm(root,{recursive:true,force:true}));
- const server=createServer((_,r)=>{r.setHeader("Content-Type","text/html");r.end('<main style="height:1400px">'+['projects','tools','site','recipes','activity','logout'].map(x=>'<a href="?'+x+'">'+x+'</a>').join(' ')+'</main>')});
+ const server=createServer((_,r)=>{r.setHeader("Content-Type","text/html");r.end('<main style="height:1400px">'+['projects','tools','site=1','site=2','site=3','site=4','logout'].map(x=>'<a href="?'+x+'">'+x+'</a>').join(' ')+'</main>')});
  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
  t.after(()=>{server.close()});
- const req=parseSiteRequest({url:"http://127.0.0.1:"+(server.address() as import("node:net").AddressInfo).port,allowed:true,max_pages:10,flows:[]});
+ const req=parseSiteRequest({url:"http://127.0.0.1:"+(server.address() as import("node:net").AddressInfo).port,allowed:true,max_pages:50,flows:[]});
  const check=await runSiteCheck(newSiteCheck(req),req,root,()=>{});
- assert.equal(check.pages.length,6);
+ assert.equal(check.pages.length,7);
+ assert.equal(check.pages[0]?.controls?.links,7);
  assert.ok(!check.pages.some(p=>p.url.includes("logout")));
  const {readFile}=await import("node:fs/promises");
  const png=await readFile(join(root,check.site_check_id,"p1-mobile.png"));

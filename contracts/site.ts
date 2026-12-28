@@ -28,6 +28,7 @@ export interface NewSiteCheck {
 }
 
 export interface SitePage {
+  controls?: {links:number; forms:number; buttons:number; fields:number};
   page_id: string;
   url: string;
   title: string;

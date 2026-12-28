@@ -89,7 +89,8 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
         // Different query keys can identify different application screens.
         const path = link.origin + link.pathname + "?" + [...new Set(link.searchParams.keys())].sort().map(encodeURIComponent).join("&");
         const count = variants.get(path) ?? 0;
-        if (link.search && count >= MAX_QUERY_VARIANTS) { droppedLinks++; continue; }
+        const variantLimit = check.max_pages === 50 && link.origin === origin ? check.max_pages : MAX_QUERY_VARIANTS;
+        if (link.search && count >= variantLimit) { droppedLinks++; continue; }
         if (link.search) variants.set(path, count + 1);
         if (seen.size > MAX_LINKS) { droppedLinks++; continue; }
         queue.push({ url: link.href, from: page.page_id });

@@ -147,3 +147,16 @@ it('offers a fresh check on a saved report without reusing previous consent', as
  expect(screen.getByLabelText(/I own this site/)).not.toBeChecked()
  expect(api.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false)
 })
+it('offers a single gallery link and places issues above captured pages',async()=>{
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json(report))
+ const view=render(<Site id="abc"/>)
+ const link=await screen.findByRole('link',{name:'View all pages'})
+ expect(link.getAttribute('href')).toBe('?site=abc&view=all')
+ view.unmount()
+ history.replaceState({},'', '?site=abc&view=all')
+ try {
+   render(<Site id="abc"/>)
+   expect(await screen.findAllByAltText('Desktop screenshot')).toHaveLength(2)
+   expect(screen.getByText('Broken link').compareDocumentPosition(screen.getAllByAltText('Desktop screenshot')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+ } finally {history.replaceState({},'', '/')}
+})

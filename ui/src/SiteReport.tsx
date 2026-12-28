@@ -22,6 +22,7 @@ export function SiteReport({ check }: { check: SiteCheck }) {
   const [severity, setSeverity] = useState('');
   const [pageId, setPage] = useState('');
   const page = check.pages.find((p) => p.page_id === pageId);
+  const gallery=!page && new URLSearchParams(location.search).get("view")==="all";
   const index=check.pages.findIndex(p=>p.page_id===pageId);
   const findings = check.findings.filter(
     (f) =>
@@ -122,69 +123,13 @@ export function SiteReport({ check }: { check: SiteCheck }) {
           </button>
         </aside>
         <div className="report-body">
-          {check.status === 'finished' && !page && check.pages.length > 0 && (
-            <section className="page-index">
-              <h2>Pages checked</h2>
-              <p>Open a page to see its screenshots, timing and findings. Each page has separate desktop and mobile views.</p>
-              <div>
-                {check.pages.map((p) => (
-                  <button
-                    key={p.page_id}
-                    onClick={() => {
-                      setCategory('');
-                      setSeverity('');
-                      setShowFilters(false);
-                      setPage(p.page_id);
-                    }}
-                  >
-                    <span>{p.url}</span>
-                    <small>{p.status === null ? 'No HTTP response' : 'HTTP ' + p.status}</small>
-                    <small>
-                      {p.metrics.load_ms == null ? 'Load time unavailable' : p.metrics.load_ms + ' ms'}
-                    </small>
-                    <b aria-hidden="true">→</b>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          {page && (
-            <section>
-              <nav aria-label="Captured pages" className="capture-pages">
-                <button onClick={() => setPage('')}>All checked pages</button>
-                <button disabled={index<=0} onClick={()=>setPage(check.pages[index-1].page_id)}>Previous page</button>
-                <strong aria-live="polite">Page {index+1} of {check.pages.length}</strong>
-                <button disabled={index>=check.pages.length-1} onClick={()=>setPage(check.pages[index+1].page_id)}>Next page</button>
-              </nav>
-              <h2>{page.title || page.url}</h2>
-              <p>
-                {page.url} · HTTP {page.status ?? 'unavailable'} {page.error}
-              </p>
-              <p className="capture-note">Saved screenshots from the check started <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
-              <div className="shots">
-                <Shot label="Desktop" src={page.screenshots.desktop} />
-                <Shot label="Mobile" src={page.screenshots.mobile} />
-              </div>
-              <dl>
-                {Object.entries(page.metrics).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k.replaceAll('_', ' ')}</dt>
-                    <dd>{v ?? 'Unavailable'}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-          {check.status === 'running' &&
-            !page &&
-            check.pages.map((p) => (
-              <button key={p.page_id} onClick={() => setPage(p.page_id)}>
-                {p.url}
-              </button>
-            ))}
+          {check.status==='finished' && check.pages.length>0 && <nav className="capture-pages" aria-label="Report views">
+            <a className="editor-jump" href={'?site='+encodeURIComponent(check.site_check_id)+(gallery?'':'&view=all')}>{gallery?'Page list':'View all pages'}</a>
+            {findings.length>0 && <a href={'#issue-'+findings[0].id}>View findings ({findings.length})</a>}
+          </nav>}
           {!findings.length && !!check.findings.length && <p>No findings match these filters.</p>}
           {findings.map((f) => (
-            <article key={f.id} data-level={f.severity}>
+            <article id={"issue-"+f.id} key={f.id} data-level={f.severity}>
               <strong>
                 <span>{f.severity}</span> · {f.category.replaceAll('_', ' ')} · {f.occurrences} occurrence
                 {f.occurrences === 1 ? '' : 's'}
@@ -212,6 +157,75 @@ export function SiteReport({ check }: { check: SiteCheck }) {
               )}
             </article>
           ))}
+          {check.status === 'finished' && !gallery && !page && check.pages.length > 0 && (
+            <section className="page-index">
+              <h2>Pages checked</h2>
+              <p>Open a page to see its screenshots, timing and findings. Each page has separate desktop and mobile views.</p>
+              <div>
+                {check.pages.map((p) => (
+                  <button
+                    key={p.page_id}
+                    onClick={() => {
+                      setCategory('');
+                      setSeverity('');
+                      setShowFilters(false);
+                      setPage(p.page_id);
+                    }}
+                  >
+                    <span>{p.url}</span>
+                    <small>{p.status === null ? 'No HTTP response' : 'HTTP ' + p.status}</small>
+                    <small>
+                      {p.metrics.load_ms == null ? 'Load time unavailable' : p.metrics.load_ms + ' ms'}
+                    </small>
+                    <b aria-hidden="true">→</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {(page?[page]:gallery?check.pages:[]).map((page,n)=>(
+            <section key={page.page_id} className="captured-screen">
+              {gallery?<strong>Page {n+1} of {check.pages.length}</strong>:<nav aria-label="Captured pages" className="capture-pages">
+                <button onClick={() => setPage('')}>All checked pages</button>
+                <button disabled={index<=0} onClick={()=>setPage(check.pages[index-1].page_id)}>Previous page</button>
+                <strong aria-live="polite">Page {index+1} of {check.pages.length}</strong>
+                <button disabled={index>=check.pages.length-1} onClick={()=>setPage(check.pages[index+1].page_id)}>Next page</button>
+              </nav>}
+              <h2>{page.title || page.url}</h2>
+              <p>
+                {page.url} · HTTP {page.status ?? 'unavailable'} {page.error}
+              </p>
+              {check.findings.filter(f=>f.page_ids.includes(page.page_id)).map(f=>
+                <p key={f.id} data-level={f.severity}>{findings.includes(f)?<a href={'#issue-'+f.id}>{f.severity} · {f.title}</a>:f.severity+' · '+f.title+' (filtered)'}</p>)}
+              {!check.findings.some(f=>f.page_ids.includes(page.page_id)) && <p>No findings recorded for this page.</p>}
+              {page.controls && <section className="review-scope" aria-label="Controls found">
+                <strong>On this page</strong>
+                <p>{page.controls.links} links · {page.controls.buttons} buttons · {page.controls.forms} forms · {page.controls.fields} fields</p>
+                <small>Counts reflect the desktop page. Interaction tests only run for configured flows.</small>
+              </section>}
+              <p className="capture-note">Saved screenshots from the check started <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
+              <div className="shots">
+                <Shot label="Desktop" src={page.screenshots.desktop} />
+                <Shot label="Mobile" src={page.screenshots.mobile} />
+              </div>
+              <dl>
+                {Object.entries(page.metrics).map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k.replaceAll('_', ' ')}</dt>
+                    <dd>{v ?? 'Unavailable'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+          {check.status === 'running' &&
+            !page &&
+            check.pages.map((p) => (
+              <button key={p.page_id} onClick={() => setPage(p.page_id)}>
+                {p.url}
+              </button>
+            ))}
+
           {check.flows.map((f, i) => (
             <article key={i}>
               <h2>

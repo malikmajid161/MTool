@@ -64,9 +64,11 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
       return {
         first: n?.responseStart, dom: n?.domContentLoadedEventEnd, load: n?.loadEventEnd, paint: m.paint ?? null, shift: m.shift ?? null, moved: m.moved ?? [],
         description: meta("description"), viewport: meta("viewport"), password: !!document.querySelector('input[type="password"]'),
+        controls: {links:document.links.length, forms:document.forms.length, buttons:document.querySelectorAll('button,[role="button"],input[type="submit"]').length, fields:document.querySelectorAll('input:not([type="hidden"],[type="submit"]),select,textarea').length},
         links: [...document.querySelectorAll("a[href]")].map((a) => a.href).filter((h) => typeof h === "string"),
       };
-    })()`) as { first?: number; dom?: number; load?: number; paint: number | null; shift: number | null; moved: string[]; description: string; viewport: string; password: boolean; links: string[] };
+    })()`) as { first?: number; dom?: number; load?: number; paint: number | null; shift: number | null; moved: string[]; description: string; viewport: string; password: boolean; links: string[]; controls: NonNullable<SitePage["controls"]> };
+    result.controls=read.controls;
     const ms = (v: number | null | undefined) => (v ? Math.round(v) : null);
     const m = Object.assign(result.metrics, {
       first_byte_ms: ms(read.first), dom_ready_ms: ms(read.dom), load_ms: ms(read.load), largest_paint_ms: ms(read.paint),
