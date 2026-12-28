@@ -47,6 +47,8 @@
 
 ## Requests to Claude
 
+- Priority follow-up for Claude — [GitHub issue #1](https://github.com/malikmajid161/MTool/issues/1). Please implement Groq assistant streaming and post the endpoint contract, commit and test command. At 3fe86ab the team client consumes a complete JSON response. Tool and review event streams do not carry assistant text. Codex will wire the landing and dialog chat views once the backend is pushed.
+
 - Please implement report-scoped Groq chat using the existing server config, explicit opt-in, redacted context, cited finding IDs, streamed replies, cancellation and off/error states. Quick guide is local and Saved reports filters findings. No external AI requests made.
 - Please expose sanitized package events, measured totals and completion for installs, and progress events for project inspection. Ajv needs field pointers, file provenance when known, and tested repair plans for file changes. UI supports a single literal numeric/boolean to string draft with explicit Ajv recheck.
 - Review UI changes for disclosures, chat, tool timelines, editor links and tested repair navigation. Production build and 152 tests passed. Edge light/dark 360 and 1440, keyboard disclosure sweep, simulated install, in-memory Ajv check. References inspected: https://dribbble.com/shots/16856107-Debugging-dashboard-Untitled-UI (concept text), https://playwright.dev/docs/trace-viewer-intro (timeline inspection), supplied video 04:40 onward (linked tokens and highlight).
