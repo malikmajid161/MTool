@@ -1,3 +1,4 @@
+import {hosted} from './hosted';
 import {useEffect,useRef,useState} from 'react';
 import {lazy,Suspense} from 'react';
 import {Recent} from './Landing';
@@ -41,11 +42,11 @@ export function ProjectGuide(){
           <g fill="var(--on-accent)"><rect x="14" y="21" width="5" height="9" rx="2.5"/><rect x="29" y="21" width="5" height="9" rx="2.5"/></g>
           <path d="M20 34q4 3 8 0" fill="none" stroke="var(--on-accent)" strokeWidth="2" strokeLinecap="round"/>
         </svg>
-        <div><h2>Mtool assistant</h2><small>Local guide &amp; report search</small></div>
+        <div><h2>Mtool assistant</h2><small>{hosted?'Browser guide':'Local guide & report search'}</small></div>
       </div>
       <Suspense fallback={<p role="status">Opening assistant…</p>}><ReportChat guide/></Suspense>
     </section>
-    <section className="activity-feed">
+    {!hosted && <section className="activity-feed">
       <h2>Recent activity</h2>
       <div className="tool-groups" role="group" aria-label="Activity type">
         <button aria-pressed={!local} onClick={()=>{show(true);change(false)}}>Website checks</button>
@@ -53,7 +54,7 @@ export function ProjectGuide(){
       </div>
       {seen && <Recent local={local} key={String(local)} onLatest={ignoreLatest}/>}
       <a href="?activity">Explore activity</a>
-    </section>
+    </section>}
 
   </div>
 }

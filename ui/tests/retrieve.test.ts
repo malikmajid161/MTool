@@ -20,3 +20,13 @@ it('limits the local agent to one manual lookup and releases the session',async(
     expect(destroy).toHaveBeenCalledOnce();
   }finally{vi.unstubAllGlobals()}
 });
+import {proposeLayout} from '../src/LayoutReview';
+it('builds one reversible inline patch without replacing project colors',()=>{
+  const original='<html><head><style>body{color:purple}</style></head><body><button>Save</button></body></html>';
+  const {after,patch}=proposeLayout(original);
+  expect(after.replace(patch,'')).toBe(original);
+  expect(patch).toContain('44px');
+  expect(patch).not.toContain('h1 {');
+  expect(()=>proposeLayout(after)).toThrow();
+  expect(()=>proposeLayout(original.replace('<body>','<body><script></script>'))).toThrow();
+});

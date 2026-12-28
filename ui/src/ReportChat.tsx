@@ -1,3 +1,5 @@
+import {hosted,destination} from './hosted';
+import {LayoutReview} from './LayoutReview';
 import {LocalAnswer} from './WebSources';
 import {followUp,rank,retrieveManual} from './retrieve';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -55,7 +57,7 @@ export function ReportChat({guide=false}:{guide?:boolean}) {
     </div>
     <div className="chat-panes" data-back={backward}>
       <div hidden={mode!==0}><Conversation key="guide"/></div>
-      <div hidden={mode!==1}>{reports && <Reports/>}</div>
+      <div hidden={mode!==1}>{hosted ? <section className="host-reports"><h3>Your reports stay on this computer</h3><p>Start Mtool locally to search findings and review saved checks.</p><a href={destination('?activity')}>Open local activity</a></section> : reports && <Reports/>}</div>
 
     </div>
   </>;
@@ -217,15 +219,13 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
   const query=text.replace(/\bm[ -]?tools?\b/gi,'Mtool').replace(/\s+/g,' ').trim();
   if(/^(?:show |list )?(?:all screens|all pages|all shortcuts|navigation|menu|sari screens|sab screens)[?.!]*$/i.test(query))
     return <article className="chat-links"><strong>Choose a screen</strong><nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
-        <a key={path} href={path}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav></article>;
+        <a key={path} href={destination(path)}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav></article>;
   if(/^(?:hi|hey|hello|salam|assalam[ -]?o?[ -]?alaikum)[!.? ]*$/i.test(query))
     return <Answer text={/salam|alaikum/i.test(query)?'Wa alaikum assalam! Aaj website check karni hai, code review karna hai ya koi bug samajhna hai?':'Hello! What are you working on today? I can help you check a site, review code or trace a bug.'}/>;
   if(/\b(ui|ux|interface|redesign|design skill)\b/i.test(query))
     return <article className="guide-answer">
       <strong>Improve your project’s UI</strong>
-      <p>Install the skill in Codex or Claude Code using START-HERE.txt. Open your project and ask:</p>
-      <blockquote>Use majid-ui-skill to polish this screen. Keep the brand, fix spacing and test mobile and desktop.</blockquote>
-      <a href="/majid_ui_skill.zip" download>Download UI skill</a>
+      <LayoutReview/>
     </article>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);
@@ -244,7 +244,7 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
     </ol>
     {!detail && <Answer text={match[1]}/>}
     {detail ? sources : refs.length>0 && <details><summary>Source · README</summary>{sources}</details>}
-    <a href={match[3]}>{match[2]} ↗</a></article>;
+    <a href={destination(match[3])}>{match[2]} ↗</a></article>;
 }
 
 // Reserve the final bubble height. Expose one complete answer to assistive technology.
