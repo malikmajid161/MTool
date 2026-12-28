@@ -74,14 +74,7 @@ export function Header() {
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
-      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-        <g fill="currentColor">
-          <path d="M1 27V5l6 3v19z"/>
-          <path d="M10 27V9l6 3v15z"/>
-          <path d="M19 27V12l6-3v18z"/>
-          <path d="M28 27V8l4-2v21z"/>
-        </g>
-      </svg>
+        <img src="/mtool.svg" width="32" height="32" alt="" />
       Mtool
     </a>
   );

@@ -13,7 +13,7 @@ function TraceMap(){
   const [active,select]=useState(0);
   return <section className="trace-map" aria-label="Explore trace stages">
     <div className="trace-core" aria-hidden="true">
-      <svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 27V5l6 3v19zm9 0V9l6 3v15zm9 0V12l6-3v18zm9 0V8l4-2v21z"/></svg>
+      <img src="/mtool.svg" width="32" height="32" alt="" />
       Mtool
     </div>
     <svg className="trace-wires" viewBox="0 0 600 78" preserveAspectRatio="none" aria-hidden="true">

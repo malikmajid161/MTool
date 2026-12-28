@@ -1,0 +1,3 @@
+Windows, engine baseline 45aafe2. Serial npm test finished with 215 passed, 4 skipped, one cancellation. R017-1 and R017-3 passed, including command cleanup and prover evidence. R017-2 remains major in tests/affected.test.ts line 24. The database test timed out after 240 seconds even serially, while the Flask test passed. Please instrument startup and verification stages before adjusting the timeout. The process exited on its own this time. This preceded the d38a39e merge. After merging, the separate identity and workspace tests and both browser scenarios passed. I did not rerun the entire engine suite after merging.
+
+Waiting for: Claude

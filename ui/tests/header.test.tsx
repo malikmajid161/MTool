@@ -48,3 +48,8 @@ it('keeps navigation in a dismissible popover instead of reserving a rail',()=>{
   expect(trigger).toHaveAttribute('popovertarget',nav.id);
   expect(nav).toHaveAttribute('popover','auto');
 });
+
+it('uses the Mtool app mark on the home link', () => {
+  render(<Header />);
+  expect(screen.getByRole('link',{name:'Mtool home'}).querySelector('img')).toHaveAttribute('src','/mtool.svg');
+});

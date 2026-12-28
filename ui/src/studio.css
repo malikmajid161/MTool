@@ -451,7 +451,7 @@
 .app-bar .appearance label span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
 .workbench .app-bar .appearance label { width:36px; height:34px; min-height:34px; padding:0; }
 .workbench .app-bar .destinations a svg { display:block; width:17px; }
-.workbench .app-bar .brand svg {padding:4px; width:32px; height:32px; border-radius:9px; color:var(--on-accent); background:var(--accent);}
+.workbench .app-bar .brand img {width:32px; height:32px;}
 .workbench .app-bar .destinations a {padding-inline:clamp(7px,.73vw,14px);gap:7px}
 .workbench .app-bar .destinations a[aria-current] { background:var(--wash); color:var(--accent); }
 .workbench .app-bar .destinations a:hover {color:var(--accent)}
@@ -481,7 +481,7 @@
   .workbench .tool-layout .tool-list button.review-row svg {grid-row:span 2;}
   .workbench .tool-groups button {padding:6px;}
   .workbench .app-bar .brand {font-size:16px;gap:4px}
-  .workbench .app-bar .brand svg {width:25px;height:25px;}
+  .workbench .app-bar .brand img {width:25px;height:25px;}
   .workbench .app-bar .appearance label {width:32px}
 }
 @media(max-width:365px) {
