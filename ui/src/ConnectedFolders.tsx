@@ -23,6 +23,7 @@ function isFolder(x: unknown): x is ConnectedFolder {
 export function useWorkspace() {
   const [folders, setFolders] = useState<ConnectedFolder[]>([]);
   const [lost, setLost] = useState(false);
+  const [notifications, setNotifications] = useState(true);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/workspace/events');
@@ -32,27 +33,41 @@ export function useWorkspace() {
     source.onmessage = (message) => {
       let e: WorkspaceEvent;
       try { e = JSON.parse(message.data); } catch { return; }
-      if (e.kind === 'snapshot' && Array.isArray(e.folders)) setFolders(e.folders.filter(isFolder));
+      if (e.kind === 'snapshot' && Array.isArray(e.folders)) { setFolders(e.folders.filter(isFolder)); setNotifications(e.notifications !== false); }
       else if (e.kind === 'folder' && isFolder(e.state)) {
         const next = e.state;
         setFolders((old) => old.some((f) => f.folder === next.folder) ? old.map((f) => (f.folder === next.folder ? next : f)) : [...old, next]);
-      } else if (e.kind === 'step') {
+      } else if (e.kind === 'notifications') setNotifications(e.on);
+      else if (e.kind === 'step') {
         const { folder, step } = e;
         setFolders((old) => old.map((f) => (f.folder === folder ? { ...f, step } : f)));
       } else if (e.kind === 'removed') setFolders((old) => old.filter((f) => f.folder !== e.folder));
     };
     return () => source.close();
   }, []);
-  return { folders, lost };
+  return { folders, lost, notifications };
 }
 
 export const connect = (folder: string, allow_runs = false) => post<ConnectedFolder>('/api/workspace', { folder, allow_runs });
 
-export function ConnectedFolders({ folders, lost, open }: { folders: ConnectedFolder[]; lost: boolean; open: (id: string, problem?: string) => void }) {
+export function ConnectedFolders({ folders, lost, notifications, open }: { folders: ConnectedFolder[]; lost: boolean; notifications: boolean; open: (id: string, problem?: string) => void }) {
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  async function notify(on: boolean) {
+    setSaving(true); setNote('');
+    try {
+      const r = await post<{ on: boolean; shown: boolean; message: string }>('/api/workspace/notifications', { on });
+      setNote(!r.on ? 'Notifications are off.' : r.shown ? 'Notifications are on. A sample was sent to your desktop.' : `Notifications are on, but this computer did not show the sample. ${r.message}.`);
+    } catch (e) { setNote((e as Error).message); } finally { setSaving(false); }
+  }
   if (!folders.length && !lost) return null;
   return (
     <section className="connected" aria-labelledby="connected-title">
-      <h2 id="connected-title">Connected folders</h2>
+      <div className="connected-head">
+        <h2 id="connected-title">Connected folders</h2>
+        <label><input type="checkbox" checked={notifications} disabled={saving} onChange={(e) => void notify(e.target.checked)} />Desktop notifications</label>
+      </div>
+      <p role="status" className="connected-note">{note}</p>
       {lost && <p role="alert">Connection to Mtool lost. Reconnecting…</p>}
       {folders.map((f) => <FolderCard key={f.folder} state={f} open={open} />)}
     </section>
@@ -83,6 +98,7 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
 
   const current = report?.examination_id === f.examination_id ? report : undefined;
   const count = (severity: string) => current!.problems.filter((p) => p.severity === severity).length;
+  const fixes = active ? 0 : current?.problems.filter((p) => p.repair?.verified).length ?? 0;
   const small = f.pending.added + f.pending.changed + f.pending.deleted;
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
@@ -129,11 +145,16 @@ function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: str
         </details>
       )}
 
+      {fixes > 0 && <div className="connected-fixes">
+        <span><strong>{fixes} tested {fixes === 1 ? 'fix' : 'fixes'} ready.</strong> You see each change before you approve it, and you can undo it.</span>
+        <button type="button" onClick={() => open(current!.examination_id)}>Review fixes</button>
+      </div>}
+
       {error && <p role="alert">{error}</p>}
       {asking && (
         <div className="connected-ask">
           <strong>Run the code of {f.project}?</strong>
-          <p>Mtool will run its tests and open its pages now and after every big change. It uses a copy without .env files. Only allow this for code you trust.</p>
+          <p>Mtool will run its tests and open its pages now and after every big change. It uses a copy without .env files, and remembers your choice until you select Source only. Only allow this for code you trust.</p>
           <div className="connected-actions">
             <button type="button" className="primary" disabled={busy} onClick={() => { ask(false); void act(() => connect(f.folder, true)); }}>Allow and check now</button>
             <button type="button" onClick={() => ask(false)}>Cancel</button>

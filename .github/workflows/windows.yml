@@ -3,7 +3,7 @@ name: Windows
 # Runs are never cancelled by a newer push, so every commit gets its own answer.
 on:
   push:
-    paths: ["src/agent/**", "src/jobs.ts", "ui/src/ConnectedFolders.tsx", "ui/src/ChooseProject.tsx", "tests/workspace.test.ts", "tests/connected-folders.browser.ts", ".github/workflows/windows.yml"]
+    paths: ["src/agent/**", "src/jobs.ts", "src/notify.ts", "ui/src/ConnectedFolders.tsx", "ui/src/ChooseProject.tsx", "tests/workspace.test.ts", "tests/connected-folders.browser.ts", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: read

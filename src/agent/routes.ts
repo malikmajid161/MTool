@@ -1,19 +1,21 @@
 import { aiState } from "../team/client.ts";
 import { realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { isAbsolute } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Examination, ExaminationEvent, ExaminationListItem } from "../../contracts/examination.ts";
 import { RequestError } from "../errors.ts";
 import type { Jobs } from "../jobs.ts";
 import { Store } from "../store.ts";
 import { examine, newExamination } from "./examine.ts";
-import { MOST_FOLDERS, Workspace } from "./workspace.ts";
+import { notify as systemNotice, type Notice, type Shown } from "../notify.ts";
+import { RULES } from "./memory.ts";
+import { MOST_FOLDERS, Workspace, type Finished } from "./workspace.ts";
 import { applyFix, applyRepair, undoFix, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
-interface Tools { sitesFolder?: string; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
+interface Tools { sitesFolder?: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
 
-export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => void } {
+export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder, address = () => "http://127.0.0.1:4317", notify = systemNotice }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => Promise<void> } {
   const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
   const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
   const existing = async (folder: unknown) => {
@@ -21,7 +23,14 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
     if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
     return path;
   };
-  const workspace = new Workspace({
+  const tell = ({ project, reason, report, error }: Finished) => {
+    if (!workspace.notifications) return;
+    const news = report?.problems.filter((p) => p.state !== "known") ?? [], gone = report?.fixed.length ?? 0, count = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    const text = error ? `The check could not finish: ${error}` : [news.length ? `${count(news.length, "new finding")}. First: ${news[0]!.title}` : "Nothing new was found", gone ? `${count(gone, "finding")} no longer there` : ""].filter(Boolean).join(". ");
+    void notify({ title: `${project}: ${reason}`, text, url: report ? `${address()}/?examination=${report.examination_id}` : `${address()}/?projects` }).then((r) => { if (!r.shown) console.error(`[mtool] notification not shown: ${r.message}`); });
+  };
+  const workspace: Workspace = new Workspace({
+    store: join(dirname(output), "workspace"), rules: RULES, finished: tell,
     examine: async ({ folder, allow_runs, signal, started, step }) => {
       const e = newExamination(folder, allow_runs), id = e.examination_id, stop = new AbortController(), end = () => stop.abort();
       signal.addEventListener("abort", end, { once: true });
@@ -37,10 +46,10 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
     },
   });
   return {
-    close: () => { workspace.close(); for (const s of stops.values()) s.abort(); },
+    close: async () => { for (const s of stops.values()) s.abort(); await workspace.close(); },
     routes: {
       // Connected folders: examined on connect and again after a big change. See contracts/workspace.ts.
-      "GET workspace": async (_req, res) => json(res, 200, { folders: workspace.folders() }),
+      "GET workspace": async (_req, res) => json(res, 200, { folders: (await workspace.ready, workspace.folders()), notifications: workspace.notifications }),
       "POST workspace": async (req, res) => {
         const { folder, allow_runs } = await readBody(req), path = await existing(folder), known = workspace.folders();
         if (known.length >= MOST_FOLDERS && !known.some((x) => x.folder === path)) throw new RequestError(409, "too_many_folders", `At most ${MOST_FOLDERS} folders can be connected. Remove one first`);
@@ -51,7 +60,16 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         if (typeof folder !== "string" || !workspace.remove(folder)) throw new RequestError(404, "not_found", "This folder is not connected");
         json(res, 200, {});
       },
+      "POST workspace/notifications": async (req, res) => {
+        const { on } = await readBody(req);
+        if (typeof on !== "boolean") throw new RequestError(400, "bad_value", "Send on: true or false");
+        await workspace.setNotifications(on);
+        // A real sample, so the person knows at once whether this computer shows them.
+        const sample = on ? await notify({ title: "Mtool notifications are on", text: "You will hear about every check that starts by itself.", url: `${address()}/?projects` }) : { shown: false, message: "" };
+        json(res, 200, { on, ...sample });
+      },
       "GET workspace/events": async (req, res) => {
+        await workspace.ready;
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
         req.on("close", workspace.listen((x) => { res.write(`data: ${JSON.stringify(x)}\n\n`); }));
       },

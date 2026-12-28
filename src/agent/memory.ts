@@ -32,7 +32,7 @@ export function nameOf(p: Found): string {
 }
 /** Changes when a file changes that the step looks at, or when the step itself changes. */
 /** The checks themselves. After an update of Mtool an old "good" must not be reused for rules that never saw the project. */
-const RULES = sha(["../health", "."].flatMap((folder) => { const url = new URL(`${folder}/`, import.meta.url); return readdirSync(url).filter((n) => n.endsWith(".ts")).sort().map((n) => readFileSync(new URL(n, url), "utf8")); }).join("\0"));
+export const RULES = sha(["../health", "."].flatMap((folder) => { const url = new URL(`${folder}/`, import.meta.url); return readdirSync(url).filter((n) => n.endsWith(".ts")).sort().map((n) => readFileSync(new URL(n, url), "utf8")); }).join("\0"));
 export const keyOf = (id: string, files: SourceFile[], extra: string, rules = RULES) => sha(`${VERSION}|${rules}|${id}|${extra}|${files.map((f) => `${f.file}:${sha(f.text)}`).join("|")}`);
 
 /** Compares this look with all earlier ones. Only a step that worked this time can call its own problems fixed. */

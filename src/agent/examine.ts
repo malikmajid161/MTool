@@ -97,7 +97,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
   add({ id: "security", name: "Secrets and dangerous code", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(security(root, files)) });
   add({ id: "reliability", name: "Hidden errors and missing time limits", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(reliability(files)) });
   // Queries live in code as often as in .sql files, so either one is a reason to look.
-  const schema = files.some((f) => f.file.endsWith(".sql")), queries = files.some((f) => code(f.file) && /\b(SELECT\b[\s\S]{0,400}?\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/i.test(f.text));
+  const schema = files.some((f) => f.file.endsWith(".sql")), queries = files.some((f) => (code(f.file) || f.file.endsWith(".py")) && /\b(SELECT\b[\s\S]{0,400}?\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/i.test(f.text));
   if (schema || queries) add({ id: "database", name: "Database schema and queries", why: schema ? "The project has SQL files" : "The code contains SQL", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(database(files)) });
   add({ id: "structure", name: "Structure", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: () => fromArea(structure(files)) });
   add({ id: "delivery", name: "Delivery and documents", why: "Every project", tools: ["Mtool"], looks: any, runs: false, work: async () => { const a = await delivery(root, u.packages, files), b = await documents(root, u.packages); return { problems: [...a.problems, ...b.problems], area: a.result, message: `${a.result.message}. ${b.result.message}` }; } });

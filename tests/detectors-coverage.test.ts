@@ -53,6 +53,33 @@ test("each examination step records how many files it examined (transparency)", 
   assert.ok(staticSteps.some((s) => (s.checked!.files ?? 0) >= 1), "the count reflects the real source files");
 });
 
+test("SQL joined with a value is found in Python and JavaScript, safe queries are not", async () => {
+  const { joinedSql } = await import("../src/health/signals.ts");
+  const bad = [
+    `cur.execute(f"SELECT * FROM users WHERE name = '{name}'")`,
+    `cur.execute(f"""\n  SELECT id FROM t\n  WHERE id = {user_id}""")`,
+    `cur.execute("SELECT * FROM users WHERE name = '%s'" % name)`,
+    `cur.execute("SELECT * FROM users WHERE id = %(id)s" % {"id": x})`,
+    `cur.execute("DELETE FROM users WHERE id = {}".format(x))`,
+    `cur.execute("SELECT * FROM users WHERE id = " + x)`,
+    `cur.execute("SELECT * FROM users "\n  f"WHERE name LIKE '%{x}%'")`,
+    `cur.execute(f"INSERT INTO t VALUES ({a}, {b})")`,
+  ];
+  for (const x of bad) assert.equal(joinedSql("app.py", x).length, 1, x);
+  const safe = [
+    `cur.execute("SELECT * FROM users WHERE name = %s", (name,))`,
+    `cur.execute("SELECT * FROM users WHERE name = ?", [name])`,
+    `cur.execute(f"SELECT * FROM {TABLE} WHERE id = %s", (x,))`,
+    `cur.execute(f"SELECT * FROM t WHERE id IN ({marks})", ids)`,
+    `# cur.execute(f"SELECT * FROM users WHERE name = '{name}'")`,
+    `print(f"Select a file from the list = {x}")`,
+    `x = f"selected = {y}"`,
+  ];
+  for (const x of safe) assert.deepEqual(joinedSql("app.py", x), [], x);
+  assert.deepEqual(joinedSql("a.js", `const a = 1;\ndb.query("SELECT * FROM t WHERE id = " + id)`), [2]);
+  assert.deepEqual(joinedSql("a.js", `db.query("SELECT * FROM t WHERE id = $1", [id])`), []);
+});
+
 test("a saved result is reused only while both the files and the rules are the same", async () => {
   const { keyOf } = await import("../src/agent/memory.ts");
   const files = [{ file: "a.js", text: "1", lines: ["1"] }];

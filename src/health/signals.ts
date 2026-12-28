@@ -7,6 +7,28 @@ import type { AreaReport, Found, Part } from "./tools.ts";
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const code = (f: SourceFile) => CODE.test(f.file) && !isTest(f.file) && !/\.d\.ts$/.test(f.file);
+/** SQL at the start of a text, in capitals or in small letters. "Select a file from the list" is prose. */
+const SQL = /^\s*(?:SELECT\b[\s\S]+?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|select\b[\s\S]+?\bfrom\b|insert\s+into\b|update\s+\S+\s+set\b|delete\s+from\b)/;
+/** The end of a text after which a value is expected: `name = `, `name = '`, `LIKE '%`, `VALUES (1, `. */
+const WANTS_VALUE = /(?:=|<|>|\bLIKE|\bVALUES\s*\([^)]*[(,]|\bVALUES\s*\()\s*['"]?%?$/i;
+/** Where source code joins a value into SQL text. Table names and lists of placeholders are left alone, because they are often safe. */
+export function joinedSql(file: string, text: string): number[] {
+  const at: number[] = [], line = (i: number) => text.slice(0, i).split("\n").length;
+  if (/\.py$/.test(file)) {
+    let before = "", end = -1; // Python joins texts that stand next to each other
+    for (const m of text.matchAll(/#[^\n]*|(?<!\w)([fF][rR]?|[rR][fF]?|[bBuU])?("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/g)) {
+      if (!m[2]) continue;
+      const q = /^("""|''')/.test(m[2]) ? 3 : 1, own = m[2].slice(q, -q), body = end >= 0 && !text.slice(end, m.index).trim() ? before + own : own, after = text.slice(m.index + m[0].length, m.index + m[0].length + 80);
+      const start = body.length - own.length;
+      before = body; end = m.index + m[0].length;
+      if (!SQL.test(body)) continue;
+      const slots = /f/i.test(m[1] ?? "") ? /(?<!\{)\{(?!\{)/g : /^\s*%\s*[\w({]/.test(after) ? /%(?:\(\w+\))?[sdr]/g : /^\s*\.format\(/.test(after) ? /\{\w*\}/g : null;
+      const inside = slots && [...body.matchAll(slots)].some((s) => s.index >= start && WANTS_VALUE.test(body.slice(0, s.index)));
+      if (inside || (WANTS_VALUE.test(body) && /^\s*\+\s*[a-z_]/.test(after))) at.push(line(m.index));
+    }
+  } else for (const m of text.matchAll(/(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\+\s*[a-z_$]/g)) if (SQL.test(m[2]!) && WANTS_VALUE.test(m[2]!)) at.push(line(m.index));
+  return at;
+}
 type Draft = Pick<Found, "severity" | "title" | "why" | "fix"> & Partial<Found>;
 
 function collect(area: HealthArea, good: string) {
@@ -67,7 +89,12 @@ export function database(files: SourceFile[]): AreaReport {
     if (seen.has(key)) continue; seen.add(key);
     r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
   }
-  return r.done(columns.length > 0 || files.some((f) => /\.query\(|`[^`]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)), "No SQL schema or query was found");
+  for (const f of files.filter((x) => !isTest(x.file) && (code(x) || x.file.endsWith(".py")))) for (const line of joinedSql(f.file, f.text)) {
+    const key = `${f.file}:${line}`;
+    if (seen.has(key)) continue; seen.add(key);
+    r.add({ severity: "problem", title: "A value is written into the text of a query", why: "A visitor can change the query and read or delete other data (SQL injection).", fix: f.file.endsWith(".py") ? "Put %s (or ?) in the text and pass the value as the second argument of execute(), instead of building the string." : "Put $1 (or ?) in the text and pass the value in the list of parameters, instead of building the string.", place: placeAt(files, f.file, line) });
+  }
+  return r.done(columns.length > 0 || files.some((f) => /\.py$/.test(f.file) && /["'](?:""|'')?\s*(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)) || files.some((f) => /\.query\(|`[^`]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(f.text)), "No SQL schema or query was found");
 }
 
 export function reliability(files: SourceFile[]): AreaReport {

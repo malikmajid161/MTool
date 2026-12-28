@@ -9,7 +9,7 @@ const step = (x: object) => ({ id: 'security', name: 'Secrets and dangerous code
 const report = {
   examination_id: 'e1', folder: 'C:/shop', status: 'finished', sourceReceipt: { read: ['src/a.js', 'src/db.js'] },
   steps: [step({}), step({ id: 'database', name: 'Database schema and queries', message: '1 finding', found: 1 }), step({ id: 'tests', name: "The project's own tests", status: 'skipped', message: 'Needs your permission to run code of the project', checked: undefined })],
-  problems: [{ id: 'p1', step: 'database', area: 'database', severity: 'problem', title: 'A value is written into the text of a query', why: 'SQL injection', fix: 'Use a parameter', proof: 'read', state: 'new', more_places: [], place: { file: 'src/db.js', line: 3 } }],
+  problems: [{ id: 'p1', step: 'database', area: 'database', severity: 'problem', title: 'A value is written into the text of a query', why: 'SQL injection', fix: 'Use a parameter', repair: { verified: true }, proof: 'read', state: 'new', more_places: [], place: { file: 'src/db.js', line: 3 } }],
 };
 function stub() {
   let source: any; const close = vi.fn();
@@ -41,7 +41,7 @@ it('shows the step that runs now', () => {
   emit({ kind: 'folder', state: { ...base, status: 'running', examination_id: null } });
   emit({ kind: 'step', at: '', folder: 'C:/shop', step: 'Structure — 4 files' });
   expect(screen.getByText('Structure — 4 files')).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toBe('Checking now');
+  expect(screen.getByText('Checking now')).toBeTruthy();
 });
 it('runs project code only after the person allows it in so many words', async () => {
   const { emit, sent } = stub(); render(<Panel open={vi.fn()} />);
@@ -55,6 +55,18 @@ it('runs project code only after the person allows it in so many words', async (
   fireEvent.click(screen.getByText('Allow and check now'));
   await waitFor(() => expect(sent.length).toBe(2));
   expect(sent[1]!.body).toEqual({ folder: 'C:/shop', allow_runs: true });
+});
+it('says honestly whether the computer showed the sample notification, and points to tested fixes', async () => {
+  const { emit, sent } = stub(), open = vi.fn(); render(<Panel open={open} />);
+  emit({ kind: 'snapshot', folders: [base], notifications: false });
+  const box = screen.getByLabelText('Desktop notifications') as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  vi.mocked(fetch).mockImplementationOnce(async (_, o) => { sent.push({ url: 'n', body: JSON.parse(String(o!.body)) }); return Response.json({ on: true, shown: false, message: 'Notifications are switched off in Windows' }); });
+  fireEvent.click(box);
+  expect(await screen.findByText(/did not show the sample. Notifications are switched off in Windows/)).toBeTruthy();
+  expect(sent.at(-1)!.body).toEqual({ on: true });
+  emit({ kind: 'notifications', on: true }); expect(box.checked).toBe(true);
+  fireEvent.click(await screen.findByText('Review fixes')); expect(open).toHaveBeenCalledWith('e1');
 });
 it('choosing a folder connects it, without running its code', async () => {
   const { sent } = stub(); render(<ChooseProject />);

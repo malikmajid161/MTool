@@ -27,6 +27,7 @@ import { newSiteCheck, runSiteCheck } from "./site/check.ts";
 import { parseSiteRequest } from "./site/request.ts";
 import { ID, Store } from "./store.ts";
 import { setupRoutes, type SetupOptions } from "./init/routes.ts";
+import type { Notice, Shown } from "./notify.ts";
 import { examinationRoutes } from "./agent/routes.ts";
 import { toolboxRoutes } from "./toolbox/routes.ts";
 
@@ -76,7 +77,7 @@ async function serveUi(path: string, res: ServerResponse) {
   res.end(page);
 }
 
-export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck; /** Starts Mtool again for another project. */ open?: SetupOptions["open"]; projectList?: string; /** File of the agent's memory, for tests. */ memory?: string; init?: SetupOptions["init"] }
+export interface ServerOptions { output?: string; checkRunner?: typeof runCheck; siteRunner?: typeof runSiteCheck; /** Starts Mtool again for another project. */ open?: SetupOptions["open"]; projectList?: string; /** File of the agent's memory, for tests. */ memory?: string; init?: SetupOptions["init"]; /** Replaces the notification of the operating system, for tests. */ notify?: (n: Notice) => Promise<Shown> }
 
 export async function startServer(port: number, options: ServerOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
   const { output = OUTPUT, checkRunner = runCheck, siteRunner = runSiteCheck } = options;
@@ -365,7 +366,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     },
   };
   const setup = setupRoutes({ project: PROJECT, list: options.projectList ?? join(HOME, "mtool-output", "projects.json"), open: options.open, init: options.init }, { json, readBody, jobs });
-  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs, sitesFolder }, options.memory);
+  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs, sitesFolder, address: () => `http://127.0.0.1:${(server.address() as AddressInfo | null)?.port ?? port}`, notify: options.notify }, options.memory);
   const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
   const table = Object.entries({ ...routes, ...toolbox.routes, ...setup, ...agent.routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];
@@ -408,6 +409,6 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
   process.on("uncaughtException", onException);
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: async () => { process.off("unhandledRejection", onRejection); process.off("uncaughtException", onException); watcher.stop(); agent.close(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
+    close: async () => { process.off("unhandledRejection", onRejection); process.off("uncaughtException", onException); watcher.stop(); await agent.close(); await toolbox.close(); await new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }); },
   };
 }

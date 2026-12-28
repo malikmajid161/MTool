@@ -2,8 +2,12 @@
 //
 //   POST /api/workspace          {folder, allow_runs?}  -> 202 ConnectedFolder
 //   POST /api/workspace/remove   {folder}               -> 200 {}
-//   GET  /api/workspace                                 -> {folders: ConnectedFolder[]}
+//   POST /api/workspace/notifications {on}              -> {on, shown, message}   shown: the sample appeared
+//   GET  /api/workspace                                 -> {folders: ConnectedFolder[], notifications: boolean}
 //   GET  /api/workspace/events   SSE: one {kind:"snapshot"} first, then a WorkspaceEvent for every change
+//
+// Connected folders are remembered. After a restart a folder is examined only if it changed a lot meanwhile,
+// if Mtool's own checks changed, or if its first examination never finished.
 //
 // Every examination started here is an ordinary one: open GET /api/examinations/:id for its full detail.
 
@@ -32,7 +36,8 @@ export interface ConnectedFolder {
 }
 
 export type WorkspaceEvent =
-  | { kind: "snapshot"; at: string; folders: ConnectedFolder[] }
+  | { kind: "snapshot"; at: string; folders: ConnectedFolder[]; notifications: boolean }
+  | { kind: "notifications"; at: string; on: boolean }
   | { kind: "folder"; at: string; state: ConnectedFolder }
   | { kind: "step"; at: string; folder: string; step: string }
   | { kind: "removed"; at: string; folder: string };

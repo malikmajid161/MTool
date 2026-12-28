@@ -13,7 +13,8 @@ const shots = process.env.MTOOL_SHOTS;
 test("connect two folders, copy many files into one, open the new finding", { timeout: 300_000 }, async () => {
   const base = await mkdtemp(join(tmpdir(), "mtool-cf-")), out = await mkdtemp(join(tmpdir(), "mtool-cfo-"));
   for (const n of ["shop", "blog"]) { await mkdir(join(base, n, "src"), { recursive: true }); await writeFile(join(base, n, "package.json"), `{"name":"${n}","version":"1.0.0","type":"module"}`); await writeFile(join(base, n, "src/a.js"), "export const a = 1;\n"); }
-  const server = await startServer(0, { output: out, memory: join(out, "m.json") }), browser = await openBrowser(), page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const options = { output: out, memory: join(out, "m.json"), notify: async () => ({ shown: true, message: "" }) };
+  let server = await startServer(0, options); const browser = await openBrowser(), page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors: string[] = [], shot = async (name: string) => { if (shots) { await mkdir(shots, { recursive: true }); await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); } };
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   const card = (n: string) => page.getByRole("article", { name: n, exact: true });
@@ -44,6 +45,13 @@ test("connect two folders, copy many files into one, open the new finding", { ti
     await page.goBack(); await card("blog").waitFor(); // one step back, not two
     await card("blog").getByRole("button", { name: "Disconnect" }).click(); await card("blog").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
+
+    // Close Mtool and start it again: the folder is still there with its result, and nothing is checked again.
+    await page.goto("about:blank"); await server.close(); server = await startServer(0, options);
+    await page.goto(`${server.url}/?projects`); await idle("shop");
+    await card("shop").getByText(/13 files added/).waitFor(); await card("shop").getByText("Database schema and queries").waitFor();
+    assert.equal(await card("blog").count(), 0, "a disconnected folder stays away");
+    await page.getByLabel("Desktop notifications").uncheck(); await page.getByText("Notifications are off.").waitFor(); await shot("after-restart");
   } catch (e) { await shot("failure"); throw e; }
   finally { await browser.close(); await server.close(); for (const f of [base, out]) await rm(f, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); }
 });

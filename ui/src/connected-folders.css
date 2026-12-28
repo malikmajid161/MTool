@@ -1,4 +1,10 @@
 .connected { min-width: 0; margin-top: 28px; }
+.connected-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
+.connected-head label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.project-hub .connected-head input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.project-hub .connected-note { margin: 0; font-size: 14px; }
+.connected-fixes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--pass-tint); font-size: 14px; }
+.connected-fixes > span { flex: 1 1 260px; }
 .connected-keep { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; color: var(--ink); font-size: 14px; line-height: 1.5; }
 .project-hub .connected-keep input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
 .connected-keep small { display: block; }

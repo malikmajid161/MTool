@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import type { Examination } from "../contracts/examination.ts";
 import type { WorkspaceEvent } from "../contracts/workspace.ts";
 import { bigChange, difference, snapshot } from "../src/agent/big-change.ts";
 import { newExamination } from "../src/agent/examine.ts";
-import { Workspace, type StartRequest } from "../src/agent/workspace.ts";
+import { Workspace, type Finished, type StartRequest } from "../src/agent/workspace.ts";
 import { startServer } from "../src/server.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -80,9 +80,51 @@ test("a removed folder is no longer examined, and a failed examination is shown 
   } finally { ws.close(); await rm(root, { recursive: true, force: true }); }
 });
 
+test("folders are remembered after a restart, and examined again only when there is a reason", async () => {
+  const quiet = await project(), changed = await project(), store = await mkdtemp(join(tmpdir(), "mtool-store-")), runs: string[] = [], ends: Finished[] = [];
+  const open = (rules = "1") => new Workspace({ store, rules, settle_ms: 80, rest_ms: 0, finished: (f) => ends.push(f), examine: async (r) => { const e = newExamination(r.folder, r.allow_runs); await r.started(e.examination_id); runs.push(r.folder); return Object.assign(e, { status: "finished" as const, summary: "ok" }); } });
+  const idle = (w: Workspace) => until("idle", () => w.folders().length > 0 && w.folders().every((x) => x.status === "watching"));
+  try {
+    let w = open(); w.connect(quiet, false); w.connect(changed, true); await idle(w); await w.close();
+    assert.equal(runs.length, 2);
+    await add(changed, 6);
+    w = open(); await w.ready;
+    assert.deepEqual(w.folders().map((x) => x.folder).sort(), [quiet, changed].sort());
+    assert.equal(w.folders().find((x) => x.folder === changed)!.allow_runs, true, "the permission is kept");
+    assert.equal(w.folders().find((x) => x.folder === quiet)!.allow_runs, false, "and never given by itself");
+    await until("the changed folder", () => runs.length === 3); await wait(300); await idle(w);
+    assert.equal(runs[2], changed); assert.equal(ends.at(-1)!.reason, "6 files added");
+    await w.setNotifications(false); await w.close();
+
+    w = open(); await w.ready; await wait(300); assert.equal(runs.length, 3, "nothing changed, nothing runs"); assert.equal(w.notifications, false); await w.close();
+    w = open("2"); await until("new rules", () => runs.length === 5); await idle(w);
+    assert.equal(w.folders()[0]!.reason, "Mtool's checks were updated");
+    w.remove(quiet); await w.close();
+    await rm(changed, { recursive: true, force: true });
+    w = open("2"); await w.ready;
+    assert.equal(w.folders().length, 1, "a disconnected folder stays away"); assert.equal(w.folders()[0]!.status, "error"); assert.match(w.folders()[0]!.message!, /not found/);
+    w.remove(changed); await w.close();
+    assert.deepEqual(await readdir(store), ["settings.json"]);
+  } finally { for (const f of [quiet, changed, store]) await rm(f, { recursive: true, force: true }); }
+});
+
+test("text from a project cannot leave its place in a notification", async () => {
+  const { toast } = await import("../src/notify.ts");
+  const xml = toast({ title: `</text><action x="1"/>`, text: "a & b \u0007", url: `http://127.0.0.1/?a=1&b="` });
+  assert.ok(!xml.includes("<action")); assert.equal(xml.match(/<text>/g)!.length, 2); assert.ok(!xml.includes("\u0007")); assert.ok(xml.includes("a=1&#38;b=&#34;"));
+});
+
+test("Windows accepts the notification", { skip: process.platform !== "win32" }, async () => {
+  const { notify } = await import("../src/notify.ts");
+  const r = await notify({ title: "Mtool test", text: "12 files added", url: "http://127.0.0.1:4317/" });
+  assert.ok(r.shown || /switched off/.test(r.message), r.message);
+  console.log(`# Windows notification: ${r.shown ? "accepted" : r.message}`);
+});
+
 test("through the real server: two folders, real examinations one after the other, then a big change finds the new problem", { timeout: 180_000 }, async () => {
+  const notices: { title: string; text: string; url: string }[] = [];
   const a = await project(), b = await project(), out = await mkdtemp(join(tmpdir(), "mtool-wsout-"));
-  const s = await startServer(0, { output: out, memory: join(out, "memory.json") }), stop = new AbortController(), events: WorkspaceEvent[] = [];
+  const s = await startServer(0, { output: out, memory: join(out, "memory.json"), notify: async (n) => { notices.push(n); return { shown: true, message: "" }; } }), stop = new AbortController(), events: WorkspaceEvent[] = [];
   const post = (path: string, body: object) => fetch(`${s.url}/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const folders = async () => (await (await fetch(`${s.url}/api/workspace`)).json() as { folders: { folder: string; status: string; examination_id: string; examinations: number; reason: string; problems: number }[] }).folders;
   try {
@@ -113,5 +155,14 @@ test("through the real server: two folders, real examinations one after the othe
     const second = await (await fetch(`${s.url}/api/examinations/${fa!.examination_id}`)).json() as Examination;
     assert.ok(second.problems.some((p) => p.place?.file === "src/db.js" && p.state === "new" && p.step === "database"), "the new problem is in the new report, under the step that found it");
     assert.ok(second.steps.find((x) => x.id === "database")!.checked!.names!.includes("src/db.js"), "the step names the files it covers");
+
+    const notice = notices.at(-1)!;
+    assert.match(notice.title, /12 files added/); assert.match(notice.text, /new finding.*A value is written into the text of a query/);
+    assert.equal(notice.url, `${s.url}/?examination=${fa!.examination_id}`);
+    const n = notices.length;
+    assert.equal(((await (await post("workspace/notifications", { on: false })).json()) as { on: boolean }).on, false);
+    assert.equal((await post("workspace/notifications", { on: "yes" })).status, 400);
+    await add(b, 7); await until("the other folder", async () => (await folders())[1]!.examinations === 2, 90_000);
+    assert.equal(notices.length, n, "switched off means silent");
   } finally { stop.abort(); await s.close(); for (const f of [a, b, out]) await rm(f, { recursive: true, force: true, maxRetries: 5 }); }
 });
