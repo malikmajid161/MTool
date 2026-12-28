@@ -9,6 +9,7 @@ export function FolderFixes({
   action,
   open,
   recheck,
+  checkCopy,
   prepare,
   target,
 }: {
@@ -18,6 +19,7 @@ export function FolderFixes({
   action: (work: () => Promise<void>) => Promise<void>;
   open: (id: string, message?: string) => void;
   prepare: () => Promise<void>;
+  checkCopy: (folder:string)=>Promise<void>;
   recheck: () => Promise<void>;
 }) {
   const [texts,setTexts]=useState<Record<string,string|null>>({});
@@ -38,6 +40,7 @@ export function FolderFixes({
     if (data.status === 'finished' && location.hash === '#fix-checklist')
       document.getElementById('fix-checklist')?.scrollIntoView?.({block:'start'});
   }, [data.status]);
+  const [copy,setCopy]=useState('');
   const [attempt, setAttempt] = useState('');
   const [intoNewFolder, setIntoNewFolder] = useState(true);
   const id = data.examination_id;
@@ -77,14 +80,13 @@ export function FolderFixes({
         <p className="fix-intro">Review the proposed change before approving it for your project.</p>
         <ol className="fix-steps" aria-label="Fix workflow">
           <li><strong>Review</strong><span>Read the exact change and the check used to test it.</span></li>
-          <li><strong>Approve</strong><span>Apply one reviewed change to the folder below.</span></li>
-          <li><strong>Check results</strong><span>A fresh report shows what happened after the change.</span></li>
+          <li><strong>Approve</strong><span>Confirm the destination and approve one change.</span></li>
+          <li><strong>Check results</strong><span>Check the folder that received the change.</span></li>
         </ol>
-        <p className="fix-target"><span>Project receiving the change</span><code>{data.folder}</code></p>
+        <p className="fix-target"><span>{intoNewFolder ? 'Original project (kept unchanged)' : 'Project receiving the change'}</span><code>{data.folder}</code></p>
         {ready.length > 0 && (
           <p>
-            Approve one change. Mtool will apply it, run the listed checks and
-            open a fresh report automatically.
+            {intoNewFolder ? 'Mtool will apply the change in a new folder and rerun the listed check. Choose Check fixed copy afterwards for a full source review.' : 'Mtool will change the original project, rerun the listed check and open a fresh report.'}
           </p>
         )}
         {other.length > 0 && data.status === 'finished' && (
@@ -136,7 +138,7 @@ export function FolderFixes({
                     </p>
                     {!attempt && (
                       <label className="fix-option">
-                        <input type="checkbox" checked={intoNewFolder} onChange={(e) => setIntoNewFolder(e.target.checked)} />
+                        <input type="checkbox" disabled={pending || !!attempt} checked={intoNewFolder} onChange={(e) => setIntoNewFolder(e.target.checked)} />
                         <span>
                           Apply in a new folder next to this one, so the original stays untouched.
                           <br />
@@ -153,7 +155,7 @@ export function FolderFixes({
                             setAttempt(item.id);
                             const result = await request<{
                               examination_id: string;
-                              applied?: { status: string; message: string };
+                              applied?: { folder?:string; status: string; message: string };
                               status?: string;
                               message?: string;
                             }>(
@@ -187,6 +189,13 @@ export function FolderFixes({
                                     : ''),
                               );
                             if (
+                              result.applied?.status==='applied' && intoNewFolder &&
+                              typeof result.applied.folder==='string' && result.applied.folder && result.applied.folder!==data.folder
+                            ) {
+                              setCopy(result.applied.folder);
+                              return;
+                            }
+                            if (
                               typeof result?.examination_id !== 'string' ||
                               !/^[\w-]+$/.test(result.examination_id) ||
                               result.examination_id === id
@@ -209,7 +218,11 @@ export function FolderFixes({
                         Approve and fix
                       </button>
                     )}
-                    {attempt === item.id && (
+                    {attempt===item.id && copy && <div>
+                      <p role="status">Fix applied in <code>{copy}</code>. The automatic report checks the original folder.</p>
+                      <button disabled={pending} onClick={()=>action(()=>checkCopy(copy))}>Check fixed copy</button>
+                    </div>}
+                    {attempt === item.id && !copy && (
                       <p role="status">
                         {pending
                           ? 'Applying the approved change and requesting a fresh test report…'

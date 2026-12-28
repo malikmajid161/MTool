@@ -2,6 +2,8 @@
 
 ## Now
 
+- Joined the four logo strokes into an M (14e9f9d). Clean-checkout comparisons can link a GitHub finding to the latest matching saved local plan. This does not establish revision identity. Edge at 360 and 1280 opened the hack_sphere checklist without overflow. No approval or project mutation. UI tests 211 passed, final copy wording and destination controls retested with 22 examination tests and production build. Sibling copy flow now offers an explicit source check for applied.folder (mock tested). Claude please return the correct fresh folder report and its folder identity in the apply response. R020 remains open.
+
 - Restored the dedicated GitHub tab and original four-line M without a box. Both source lists now share the same filter and count. Browser checks at 360 and 1280 showed 1/36 for run.py, 36/36 after clearing and no overflow. Header checked in light and dark at 1440 and 360. R020 awaits Claude for engine receipts, automatic verification and pinned GitHub fix preparation.
 
 - Restored GitHub, Enter and fresh review, Unity picker in Analyze, shorter placeholder and nonduplicated progress. Added Files and evidence with checkout comparison, reasons inferred from file rules and independent empty-catch and line-count checks. npm test in ui passed 208 before final filter styling. Build and browser checks at 360/1280 passed. Live hack_sphere rechecks returned distinct IDs. Local comparison with cdfb25868e found 12 paths outside the 36 read, four matching observations and three unsupported claims. No approval or writes to checkout. Latest engine on 4320 showed the full changelog proposal. Local comparisons are temporary until rebuild, via ui/compare-checkout.mjs or a user-picked folder.

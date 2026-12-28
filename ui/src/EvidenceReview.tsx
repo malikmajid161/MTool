@@ -4,8 +4,9 @@ import {auditFiles} from './evidence-review';
 import {PathFilter} from './SourceList';
 
 type Audit=Awaited<ReturnType<typeof auditFiles>>;
-export function EvidenceReview({id,receipt,problems}:{id:string;receipt:SourceReceipt;problems:HealthProblem[]}) {
-  const [audit,show]=useState<Audit>();
+export type LocalPlan={id:string;href:string;matched:string[]};
+export function EvidenceReview({id,receipt,problems,onPlan}:{onPlan?:(plan?:LocalPlan)=>void;id:string;receipt:SourceReceipt;problems:HealthProblem[]}) {
+  const [audit,show]=useState<Audit & {local?:string;matched?:string[]}>();
   const [source,label]=useState('');
   const [busy,checking]=useState(false);
   const [limit,more]=useState(50);
@@ -24,6 +25,9 @@ export function EvidenceReview({id,receipt,problems}:{id:string;receipt:SourceRe
       }).catch(()=>{});
     return ()=>stop.abort();
   },[id]);
+  const href=audit?.local && /^\d{14}-[a-f0-9]{6}$/.test(audit.local) && Array.isArray(audit.matched) &&
+    problems.some(p=>audit.matched?.includes(p.id)) ? '?examination='+audit.local+'#fix-checklist' : '';
+  useEffect(()=>{onPlan?.(href?{id,href,matched:audit?.matched??[]}:undefined)},[id,href,audit,onPlan]);
   const matches=audit?.excluded.filter(x=>x.path.toLowerCase().includes(filter.toLowerCase()))??[];
   return <section className="evidence-review" aria-label="Files and evidence">
     <h2>Files and evidence</h2>
@@ -32,6 +36,7 @@ export function EvidenceReview({id,receipt,problems}:{id:string;receipt:SourceRe
     {!audit && <p>The report stores source names only. Compare a checkout to see which files are missing from that list and why.</p>}
     {audit && <>
       <p>{source} · This comparison uses a separate copy. The scan did not record its commit.</p>
+      {href && <p><a className="download" href={href}>Review local fix</a> · Saved plan for the compared checkout. Check the folder and changes before approval.</p>}
       {audit.missing.length>0 && <details><summary>{audit.missing.length} recorded files missing from this copy</summary>{audit.missing.map(x=><p key={x}><code>{x}</code></p>)}</details>}
       <details open>
         <summary>{audit.excluded.length} files outside the source list</summary>

@@ -19,13 +19,27 @@ const output=new URL('./dist/comparisons/', import.meta.url);
 await mkdir(output,{recursive:true});
 const index=new URL('index.json',output);
 const ids=new Set(JSON.parse(await readFile(index,'utf8').catch(()=>'[]')));
+const saved=[];
 for(const path of reports){
   const report=JSON.parse(await readFile(path,'utf8'));
   const id=report.review_id??report.examination_id;
   if(!/^\d{14}-[a-f0-9]{6}$/.test(id)||report.status!=='finished')throw Error('Expected a finished report.');
   if(report.review_id ? remote.toLowerCase()!==('https://github.com/'+report.project).toLowerCase()
     : resolve(report.folder)!==resolve(folder))throw Error('The project does not match this checkout.');
+  saved.push(report);
+}
+const local=git('status','--porcelain').trim()?null:saved.filter(r=>r.examination_id&&!r.review_id)
+  .sort((a,b)=>b.started_at.localeCompare(a.started_at))[0];
+const paths=r=>JSON.stringify([...r.sourceReceipt.read].sort());
+const sameIssue=(a,b)=>a.area===b.area && a.title===b.title && a.place?.file===b.place?.file && a.place?.line===b.place?.line;
+for(const report of saved){
+  const id=report.review_id??report.examination_id;
   const result=await auditFiles(report.sourceReceipt.read,report.problems,files);
+  if(report.review_id && local && !result.missing.length && !report.sourceReceipt.limited && !local.sourceReceipt.limited && paths(report)===paths(local)){
+    const matched=report.problems.filter(p=>local.problems.some(q=>sameIssue(p,q) && q.repair?.verified===true &&
+      q.repair.plan_id && q.repair.diff?.trim() && !/^\+ create .* \(\d+ lines\)$/.test(q.repair.diff.trim()))).map(p=>p.id);
+    if(matched.length) Object.assign(result,{local:local.examination_id,matched});
+  }
   await writeFile(new URL(id+'.json',output),JSON.stringify({id,commit,...result}));
   ids.add(id);
   console.info(id, result.excluded.length,'outside source list,', result.missing.length,'missing in checkout');

@@ -374,6 +374,7 @@ export function ExaminationReport({
           prepare={async () =>
             open(await examine(data.folder, true, true, true))
           }
+          checkCopy={async folder=>open(await examine(folder,false,true))}
           recheck={async () => open(await examine(data.folder, false, true))}
         />
       )}

@@ -488,3 +488,24 @@ it('shows the source count only on completed steps',async()=>{
  render(<ExaminationReport id="scan1" open={vi.fn()}/>)
  expect(await screen.findByText(/17 source files checked/)).toBeTruthy()
 })
+
+it('offers the saved local plan for a compared GitHub finding', async () => {
+  const {EvidenceReview}=await import('../src/EvidenceReview');
+  const id='20261228182804-7ca1b5', local='20261228184035-00d20b';
+  vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(Response.json([id])).mockResolvedValueOnce(Response.json({
+    id,commit:'a'.repeat(40),excluded:[],missing:[],checks:[],local,matched:['h5']
+  }));
+  render(<EvidenceReview id={id} receipt={{read:[],seen:0,excluded:0,limited:false,unity:false}} problems={[{...report.problems[0],id:'h5'}] as any}/>);
+  expect(await screen.findByRole('link',{name:'Review local fix'})).toHaveAttribute('href','?examination='+local+'#fix-checklist');
+});
+it('does not open an original-folder report as proof for a sibling copy', async () => {
+  vi.spyOn(globalThis,'fetch').mockImplementation(async (_,init)=>Response.json(init?.method==='POST'
+    ? {examination_id:'scan2',applied:{status:'applied',folder:'/apps/copy',message:'Applied'}}
+    : {...report,problems:[{...report.problems[0],repair:{plan_id:'plan1',verified:true,diff:'+ # one',retest:'Check'}}]}));
+  const open=vi.fn();
+  render(<ExaminationReport id="scan1" open={open}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Review tested fix'}));
+  fireEvent.click(screen.getByText('Approve and fix'));
+  expect(await screen.findByRole('button',{name:'Check fixed copy'})).toBeVisible();
+  expect(open).not.toHaveBeenCalled();
+});
