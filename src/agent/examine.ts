@@ -312,13 +312,14 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));
     // One after the other: a test, a browser and a compiler at once make a laptop unusable and results unreliable.
     for (const [i, step] of plan.entries()) {
-      const shown = e.steps[i]!, key = keyOf(step.id, files.filter((f) => step.looks(f.file)), step.extra ?? ""), old = memory.steps[step.id];
+      const shown = e.steps[i]!, looked = files.filter((f) => step.looks(f.file)), key = keyOf(step.id, looked, step.extra ?? ""), old = memory.steps[step.id];
+      shown.checked = { files: looked.length }; // transparency: how many source files this step examined
       if (options.signal?.aborted) { shown.status = "skipped"; shown.message = "Stopped by you"; shown.reason = "stopped"; continue; }
       if (step.runs && !e.runs) { shown.status = "skipped"; shown.message = "Needs your permission to run code of the project"; shown.reason = "needs_permission"; e.limits.push(`${step.name}: not run`); continue; }
       let result: Result;
       if (old && old.key === key && !options.fresh && !step.id.startsWith("site:")) { Object.assign(shown, { status: "reused", message: old.message, duration_ms: 0 }); e.saved_ms += old.duration_ms; result = old; }
       else {
-        shown.status = "running"; say(step.name);
+        shown.status = "running"; say(looked.length ? `${step.name} — ${looked.length} file${looked.length === 1 ? "" : "s"}` : step.name);
         const started = performance.now();
         try { result = await step.work(); } catch (error) { result = { problems: [], area: null, message: "", blocked: (error as Error).message, reason: "failed" }; }
         shown.duration_ms = Math.round(performance.now() - started);

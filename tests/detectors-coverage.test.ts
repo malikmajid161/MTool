@@ -36,3 +36,19 @@ test("security does NOT flag an env read or a placeholder", async () => {
   ]);
   assert.ok(!r.problems.some((p) => /secret is written in the code/i.test(p.title)), "env reads and placeholders are not false positives");
 });
+
+test("each examination step records how many files it examined (transparency)", async () => {
+  const { newExamination, examine } = await import("../src/agent/examine.ts");
+  const { mkdtemp, writeFile, mkdir } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const root = await mkdtemp(join(tmpdir(), "mtool-checked-"));
+  await mkdir(join(root, "src"), { recursive: true });
+  await writeFile(join(root, "package.json"), '{"name":"d","version":"1.0.0","type":"module"}');
+  await writeFile(join(root, "src/a.js"), "export const a = 1;\n");
+  const e = newExamination(root, false);
+  await examine(e, join(tmpdir(), "ex-" + Date.now()), () => {}, {});
+  const staticSteps = e.steps.filter((s) => ["security", "reliability", "structure"].includes(s.id));
+  assert.ok(staticSteps.length > 0, "static steps ran");
+  assert.ok(staticSteps.every((s) => typeof s.checked?.files === "number"), "every static step records a files-examined count");
+  assert.ok(staticSteps.some((s) => (s.checked!.files ?? 0) >= 1), "the count reflects the real source files");
+});

@@ -18,6 +18,9 @@ export interface ExaminationStep {
   tools: string[];
   found: number;
   duration_ms: number;
+  /** What this step actually looked at, for transparency: how many source files it examined, and (for a
+   *  browser/service step) the address it opened. Additive; older events may omit it. */
+  checked?: { files?: number; browser?: string };
 }
 
 export interface ExaminedProblem extends HealthProblem {
