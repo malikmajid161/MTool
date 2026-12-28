@@ -655,7 +655,8 @@
   box-shadow:0 0 0 9px #4d8cff26,0 12px 32px #275dd038,inset 0 2px 3px #ffffff55;
   font-size:16px;font-weight:650;
 }
-.trace-core svg {width:34px}
+.trace-core img {width:38px;height:auto;filter:brightness(0) invert(1)}
+:root[data-theme=dark] .app-bar .brand img {filter:brightness(1.4) saturate(.85)}
 .trace-wires {display:block;width:100%;height:68px;overflow:visible;}
 .trace-wires path {stroke:var(--control);stroke-width:1.4;vector-effect:non-scaling-stroke;fill:none}
 .trace-wires .route-line {stroke:var(--accent);stroke-width:2.4}
@@ -703,7 +704,7 @@
 @media(max-width:800px) {
  .welcome-hero {padding:36px 6% 22px;grid-template-columns:minmax(0,1fr);gap:38px}
  .trace-core {width:82px;font-size:13px}
- .trace-core svg {width:27px}
+ .trace-core img {width:28px}
  .trace-wires {height:46px}
  .workbench .trace-choices button {font-size:12px}
  .welcome-hero p {max-width:40ch}
