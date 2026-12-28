@@ -57,7 +57,7 @@ export function ReportChat({guide=false}:{guide?:boolean}) {
     </div>
     <div className="chat-panes" data-back={backward}>
       <div hidden={mode!==0}><Conversation key="guide"/></div>
-      <div hidden={mode!==1}>{hosted ? <section className="host-reports"><h3>Your reports stay on this computer</h3><p>Start Mtool locally to search findings and review saved checks.</p><a href={destination('?activity')}>Open local activity</a></section> : reports && <Reports/>}</div>
+      <div hidden={mode!==1}>{hosted ? <section className="host-reports"><h3>Reports from this tab</h3><p>Review the browser checks you ran in this tab.</p><a href={destination('?activity')}>Open activity</a></section> : reports && <Reports/>}</div>
 
     </div>
   </>;
@@ -225,7 +225,7 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
   if(/\b(ui|ux|interface|redesign|design skill)\b/i.test(query))
     return <article className="guide-answer">
       <strong>Improve your project’s UI</strong>
-      <LayoutReview/>
+      {hosted ? <a href="?projects">Review project files</a> : <LayoutReview/>}
     </article>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);

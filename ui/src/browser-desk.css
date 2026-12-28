@@ -1,0 +1,15 @@
+.workbench.browser-desk main {width:min(100% - 32px,820px);margin:clamp(24px,6vw,68px) auto;overflow-wrap:anywhere}
+.browser-desk main h1 {display:flex;gap:12px;align-items:center;font-size:clamp(25px,4vw,38px);margin:12px 0}
+.browser-desk main .disclosure-icon {width:26px;height:26px;color:var(--accent)}
+.browser-desk main p,.browser-desk main small,.browser-desk main nav span {color:var(--muted);line-height:1.55}
+.browser-desk main section,.browser-desk main nav a {background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift);padding:clamp(15px,3vw,26px);border-radius:16px;margin:16px 0}
+.browser-desk main label {display:grid;gap:8px;margin-bottom:16px;font-weight:550;grid-template-columns:minmax(0,1fr)}
+.browser-desk main :is(textarea,input) {border-radius:10px;background:var(--bg);border:1px solid var(--control);padding:12px;box-sizing:border-box;width:100%;min-width:0;color:var(--ink);font-size:16px}
+.browser-desk main textarea {min-height:140px;resize:vertical}
+.browser-desk main pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.browser-desk main button {min-height:44px}
+.browser-desk main nav a {display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-decoration:none}
+.browser-desk main nav span {grid-column:2;font-size:14px}
+.browser-desk main nav a:hover {border-color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){.browser-desk main section,.browser-desk main nav a {animation:settle .32s ease-out}}
+@media(max-width:500px){.browser-desk main button {width:100%}}

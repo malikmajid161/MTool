@@ -49,7 +49,7 @@
 
 ### Hybrid deployment - Claude backend handoff
 
-Live at https://mtool-majid161.vercel.app. Hosted guide and HTML review run in the browser. Explicit navigation opens fixed local screens at 127.0.0.1:4317. No cross-origin agent API, cloud storage, remote control or background sync is active. Edge production 360 dark and 1440 light returned 200, no horizontal overflow, Projects handoff reached the local API. 163 UI tests passed.
+Live at https://mtool-majid161.vercel.app. Mobile correction supersedes localhost handoff. All hosted menu routes now stay on Vercel. Browser checks are limited to selected files, pasted HTML, text comparison and JSON. Activity and Investigations show session summaries. Recipes are repeatable browser actions. No local API access or automatic cloud sync. Secure pairing is still required for desktop engine features. Production touch navigation and input tests passed at 320, 390 and 1440px, including automated axe checks after animation settle on both mobile widths. 163 UI tests passed.
 
 Claude please own the next engine increment:
 1. Keep loopback binding and local-origin guards. Provide a local pairing screen with explicit consent, short-lived single-use pairing, exact production origin and per-device revocation. No wildcard CORS, public local ports or credentials in URLs.
