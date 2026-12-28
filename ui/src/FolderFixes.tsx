@@ -45,6 +45,8 @@ export function FolderFixes({
       >
         Review fixes
       </button>
+      {!guide && !ready.length && data.status==='finished' &&
+        <span className="fix-hint">View manual steps or request AI fixes for testing in a copy.</span>}
       {!guide && ready.length > 0 && (
         <strong role="status">
           {' '}
@@ -66,12 +68,12 @@ export function FolderFixes({
             open a fresh report automatically.
           </p>
         )}
-        {!ready.length && data.status === 'finished' && (
+        {other.length > 0 && data.status === 'finished' && (
           <div>
-            {data.hadAi && <p>No change passed verification in this run.</p>}
+            {data.hadAi && !ready.length && <p>No change passed verification in this run.</p>}
             <p>
               Run tests in a copy and send relevant code and findings to the
-              configured AI provider. Only use trusted projects. Review the
+              configured AI provider (Groq by default). This may use paid credits. Only use trusted projects. Review the
               exact change before Mtool edits your folder.
             </p>
             <button
@@ -104,7 +106,8 @@ export function FolderFixes({
                   );
                 return (
                   <>
-                    <pre dir="ltr">{plan.diff}</pre>
+                    <strong className="copy-proof">Tested in a copy</strong>
+                    <pre dir="ltr" aria-label="Proposed change">{plan.diff}</pre>
                     <p>
                       After applying this change, Mtool will retest the project.{' '}
                       {plan.retest}

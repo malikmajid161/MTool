@@ -251,6 +251,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   const open = vi.fn();
   render(<ExaminationReport id="scan1" open={open} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Review tested fix' }));
+  expect(screen.getByText('Tested in a copy')).toBeVisible();
   expect(screen.getByText('+ # one')).toBeVisible();
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
     '# Changelog\n\n## Unreleased\n',

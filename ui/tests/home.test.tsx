@@ -145,3 +145,16 @@ it('explains the scope of each check and links to folders, tools and evidence', 
   expect(screen.getByText(/skipped or blocked/i)).toBeVisible();
   await screen.findByText(/Your first website report/);
 });
+
+it('distinguishes saved page titles on the same local port',async()=>{
+  const url='http://127.0.0.1:4317/';
+  vi.spyOn(globalThis,'fetch').mockImplementation(async path=>{
+    const id=String(path).split('/').pop();
+    return Response.json(id==='site-checks'?['one','two'].map(site_check_id=>({
+      site_check_id,url,status:'finished',summary:'Finished',started_at:'2026-12-21T12:00:00Z'
+    })):{site_check_id:id,pages:[{url,title:id==='one'?'Shop checkout':'Class portal'}]});
+  });
+  render(<Landing/>);
+  expect(await screen.findByRole('link',{name:/Shop checkout/})).toHaveAttribute('href','?site=one');
+  expect(screen.getByRole('link',{name:/Class portal/})).toHaveAttribute('href','?site=two');
+});

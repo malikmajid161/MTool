@@ -5,6 +5,7 @@ import './landing.css';
 type Report = {
   status: 'running' | 'finished' | 'error';
   label: string;
+  title?: string;
   counts?: { pages: number; problems: number; warnings: number };
   verdict?: string;
   href: string;
@@ -23,9 +24,35 @@ export function Recent({
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
+  const [titles,setTitles]=useState<Record<string,string>>({});
+  const [expanded, setExpanded] = useState(false);
+  const searchAll=expanded || !!query.trim();
+  useEffect(()=>{
+    if(local || !items)return;
+    const c=new AbortController();
+    const queue=(searchAll?items:items.slice(0,3)).filter(item=>!item.title && item.status==='finished');
+    async function load(){
+      while(queue.length && !c.signal.aborted){
+        const item=queue.shift()!;
+        const id=item.href.slice('?site='.length);
+        try {
+          const r=await fetch('/api/site-checks/'+id,{signal:c.signal});
+          if(!r.ok)continue;
+          const report=await r.json();
+          if(report?.site_check_id!==id || !Array.isArray(report.pages))continue;
+          const title=report.pages.find((page:{url:string})=>page?.url===item.label)?.title;
+          if(!c.signal.aborted && typeof title==='string' && title.trim())
+            setTitles(old=>({...old,[item.href]:title.trim()}));
+        } catch { /* Keep the saved address if an individual report is unavailable. */ }
+      }
+    }
+    void load();
+    void load();
+    return ()=>c.abort();
+  },[items,local,searchAll]);
   const matches = items?.filter((item) =>
     (
-      item.label +
+      (item.title || titles[item.href] || '') + ' ' + item.label +
       ' ' +
       item.summary +
       ' ' +
@@ -36,7 +63,6 @@ export function Recent({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     (async () => {
@@ -80,6 +106,7 @@ export function Recent({
                 ? verdictNames[item.verdict as keyof typeof verdictNames]
                 : undefined,
             label,
+            title: !local && typeof item.title==='string' ? item.title.trim() : undefined,
             href: (local ? '?check=' : '?site=') + id,
             summary: item.summary,
             started_at: item.started_at,
@@ -107,7 +134,7 @@ export function Recent({
           <input
             type="search"
             aria-label={local ? 'Search local traces' : 'Search website checks'}
-            placeholder="Search by name or status…"
+            placeholder="Name or status"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -151,7 +178,8 @@ export function Recent({
             {(expanded ? matches : matches.slice(0, 3)).map((item) => (
               <li key={item.href}>
                 <a href={item.href}>
-                  <b>{item.label}</b>{' '}
+                  <b className="check-identity">{(item.title || titles[item.href]) ?
+                    <>{item.title || titles[item.href]}<small>{item.label}</small></> : item.label}</b>{' '}
                   <span>
                     <strong className={item.status}>
                       {item.verdict ??
