@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import type { Examination, ExaminationStep, ExaminedProblem } from '../../contracts/examination';
 import type { ConnectedFolder, WorkspaceEvent } from '../../contracts/workspace';
-import { post } from './api';
+import { post, request } from './api';
+import { DisclosureIcon } from './DisclosureIcon';
+import { Location } from './ReportDetails';
 import './connected-folders.css';
 
 const LABEL: Record<ConnectedFolder['status'], string> = {
@@ -9,24 +12,17 @@ const LABEL: Record<ConnectedFolder['status'], string> = {
   watching: 'Watching for changes',
   error: 'Needs attention',
 };
-const KEEP = 200;
-type Line = { at: string; step: string };
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function isFolder(x: unknown): x is ConnectedFolder {
   const f = x as ConnectedFolder;
   return !!f && typeof f.folder === 'string' && typeof f.project === 'string' && f.status in LABEL && Array.isArray(f.pending?.files);
 }
 
-/** Every folder Mtool keeps checking, live. The server decides when to check; this only shows it. */
-export function ConnectedFolders({ open }: { open: (id: string) => void }) {
+/** Keeps every connected folder up to date. The server decides when to check. */
+export function useWorkspace() {
   const [folders, setFolders] = useState<ConnectedFolder[]>([]);
-  const [log, setLog] = useState<Record<string, Line[]>>({});
   const [lost, setLost] = useState(false);
-  const [path, setPath] = useState('');
-  const [runs, setRuns] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/workspace/events');
@@ -40,68 +36,163 @@ export function ConnectedFolders({ open }: { open: (id: string) => void }) {
       else if (e.kind === 'folder' && isFolder(e.state)) {
         const next = e.state;
         setFolders((old) => old.some((f) => f.folder === next.folder) ? old.map((f) => (f.folder === next.folder ? next : f)) : [...old, next]);
-        if (next.status === 'queued') setLog((old) => ({ ...old, [next.folder]: [] }));
       } else if (e.kind === 'step') {
-        const { folder, step, at } = e;
+        const { folder, step } = e;
         setFolders((old) => old.map((f) => (f.folder === folder ? { ...f, step } : f)));
-        setLog((old) => ({ ...old, [folder]: [...(old[folder] ?? []).slice(1 - KEEP), { at, step }] }));
       } else if (e.kind === 'removed') setFolders((old) => old.filter((f) => f.folder !== e.folder));
     };
     return () => source.close();
   }, []);
+  return { folders, lost };
+}
 
-  async function act(work: () => Promise<unknown>) {
-    setBusy(true); setError('');
-    try { await work(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
-  }
+export const connect = (folder: string, allow_runs = false) => post<ConnectedFolder>('/api/workspace', { folder, allow_runs });
 
+export function ConnectedFolders({ folders, lost, open }: { folders: ConnectedFolder[]; lost: boolean; open: (id: string, problem?: string) => void }) {
+  if (!folders.length && !lost) return null;
   return (
     <section className="connected" aria-labelledby="connected-title">
       <h2 id="connected-title">Connected folders</h2>
-      <p>Mtool checks a folder as soon as you connect it, and again after a big change: 5 new files, 10 changes in total, or a change to dependencies, configuration or a database schema.</p>
-      <form onSubmit={(e) => { e.preventDefault(); void act(() => post('/api/workspace', { folder: path.trim(), allow_runs: runs })).then((ok) => { if (ok) { setPath(''); setRuns(false); } }); }}>
-        <label htmlFor="connect-path">Folder path</label>
-        <div className="connected-form">
-          <input id="connect-path" required value={path} placeholder="C:\Projects\my-app" onChange={(e) => setPath(e.target.value)} />
-          <button className="primary" disabled={busy || !path.trim()}>Connect folder</button>
-        </div>
-        <label className="connected-runs"><input type="checkbox" checked={runs} onChange={(e) => setRuns(e.target.checked)} /> Also run its tests and open its pages, every time. Only for code you trust. It runs in a copy without .env files.</label>
-      </form>
-      {error && <p role="alert">{error}</p>}
       {lost && <p role="alert">Connection to Mtool lost. Reconnecting…</p>}
-      {folders.map((f) => {
-        const waiting = f.pending.added + f.pending.changed + f.pending.deleted, lines = log[f.folder] ?? [];
-        return (
-          <article key={f.folder} className="connected-folder" data-status={f.status}>
-            <header>
-              <div><h3>{f.project}</h3><code>{f.folder}</code></div>
-              <strong className="connected-status" role="status">{LABEL[f.status]}</strong>
-            </header>
-            {f.status === 'running' && <p className="connected-step">{f.step ?? 'Starting'}</p>}
-            {f.message && <p role="alert">{f.message}</p>}
-            {f.summary && f.status !== 'running' && <p>{f.summary}</p>}
-            <p className="connected-reason">{f.status === 'watching' || f.status === 'error' ? 'Last check started because' : 'Reason'}: {f.reason}</p>
-            {waiting > 0 && (
-              <details>
-                <summary>{waiting} small {waiting === 1 ? 'change' : 'changes'} since the last check</summary>
-                <ul>{f.pending.files.map((x) => <li key={x.file}><code>{x.file}</code> {x.change}</li>)}</ul>
-                {waiting > f.pending.files.length && <p>First {f.pending.files.length} shown.</p>}
-              </details>
-            )}
-            {lines.length > 0 && (
-              <details>
-                <summary>What Mtool did ({lines.length} {lines.length === 1 ? 'step' : 'steps'})</summary>
-                <ol>{lines.map((l, i) => <li key={i}><time dateTime={l.at}>{new Date(l.at).toLocaleTimeString()}</time> {l.step}</li>)}</ol>
-              </details>
-            )}
-            <div className="connected-actions">
-              {f.examination_id && <button type="button" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open report'}</button>}
-              <button type="button" disabled={busy || f.status === 'running' || f.status === 'queued'} onClick={() => void act(() => post('/api/workspace', { folder: f.folder, allow_runs: f.allow_runs }))}>Check now</button>
-              <button type="button" disabled={busy} onClick={() => void act(() => post('/api/workspace/remove', { folder: f.folder }))}>Disconnect</button>
-            </div>
-          </article>
-        );
-      })}
+      {folders.map((f) => <FolderCard key={f.folder} state={f} open={open} />)}
     </section>
   );
+}
+
+function FolderCard({ state: f, open }: { state: ConnectedFolder; open: (id: string, problem?: string) => void }) {
+  const [report, setReport] = useState<Examination>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [asking, ask] = useState(false);
+  const active = f.status === 'running' || f.status === 'queued';
+
+  // The steps and findings come from the examination itself, also while it runs.
+  useEffect(() => {
+    if (!f.examination_id) return;
+    const stop = new AbortController();
+    request<Examination>('/api/examinations/' + encodeURIComponent(f.examination_id), { cache: 'no-store', signal: stop.signal })
+      .then((next) => { if (!stop.signal.aborted && Array.isArray(next.steps) && Array.isArray(next.problems)) setReport(next); })
+      .catch(() => { /* The card keeps the last report. The next event asks again. */ });
+    return () => stop.abort();
+  }, [f.examination_id, f.status, f.step]);
+
+  async function act(work: () => Promise<unknown>) {
+    setBusy(true); setError('');
+    try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  const current = report?.examination_id === f.examination_id ? report : undefined;
+  const count = (severity: string) => current!.problems.filter((p) => p.severity === severity).length;
+  const small = f.pending.added + f.pending.changed + f.pending.deleted;
+  const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
+
+  return (
+    <article className="connected-folder" data-status={f.status} aria-label={f.project}>
+      <header>
+        <span className="connected-icon"><DisclosureIcon name="folder" /></span>
+        <div><h3>{f.project}</h3><code>{f.folder}</code></div>
+        <b className="connected-status" role="status">{LABEL[f.status]}</b>
+      </header>
+
+      <p className="connected-reason">{f.reason}{f.allow_runs ? '. Tests and pages run too' : '. Source only, nothing was run'}</p>
+      {f.message && <p role="alert">{f.message}</p>}
+
+      {active && <div className="connected-now">
+        <span>{f.step ?? (f.status === 'queued' ? 'Another check is running. This one starts next.' : 'Starting')}</span>
+        {current && current.steps.length > 0 && <>
+          <progress max={current.steps.length} value={finished} aria-label="Checks finished" />
+          <small>{finished} of {current.steps.length} checks</small>
+        </>}
+      </div>}
+
+      {current && !active && current.status !== 'error' && (
+        <div className="report-numbers">
+          {([[count('problem'), 'Problems', 'problem'], [count('warning'), 'Warnings', 'warning'], [count('note'), 'Notes', 'note'], [current.sourceReceipt?.read.length ?? 0, 'Files read', 'files']] as const).map(([value, label, tone]) => (
+            <div key={label} data-tone={value ? tone : 'none'}><strong>{value}</strong>{label}</div>
+          ))}
+        </div>
+      )}
+
+      {current && current.steps.length > 0 && (
+        <div className="connected-checks">
+          {current.steps.map((s) => <Check key={s.id} step={s} folder={f.folder} problems={current.problems.filter((p) => p.step === s.id)} open={(problem) => open(current.examination_id, problem)} />)}
+        </div>
+      )}
+
+      {small > 0 && (
+        <details className="connected-check">
+          <summary><span className="connected-row"><Mark tone="pending" /><span>{plural(small, 'small change')} since this check</span><small>Not checked yet</small></span></summary>
+          <div className="connected-detail">
+            <ul>{f.pending.files.map((x) => <li key={x.file}>{x.change === 'deleted' ? <code>{x.file}</code> : <Location folder={f.folder} file={x.file} label={x.file} line={1} />} {x.change}</li>)}</ul>
+            {small > f.pending.files.length && <p>The first {f.pending.files.length} are shown.</p>}
+          </div>
+        </details>
+      )}
+
+      {error && <p role="alert">{error}</p>}
+      {asking && (
+        <div className="connected-ask">
+          <strong>Run the code of {f.project}?</strong>
+          <p>Mtool will run its tests and open its pages now and after every big change. It uses a copy without .env files. Only allow this for code you trust.</p>
+          <div className="connected-actions">
+            <button type="button" className="primary" disabled={busy} onClick={() => { ask(false); void act(() => connect(f.folder, true)); }}>Allow and check now</button>
+            <button type="button" onClick={() => ask(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <div className="connected-actions">
+        {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
+        <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, f.allow_runs))}>Check now</button>
+        {f.allow_runs
+          ? <button type="button" disabled={busy || active} onClick={() => void act(() => connect(f.folder, false))}>Source only</button>
+          : !asking && <button type="button" disabled={busy || active} onClick={() => ask(true)}>Run tests too</button>}
+        <button type="button" className="connected-quiet" disabled={busy} onClick={() => void act(() => post('/api/workspace/remove', { folder: f.folder }))}>Disconnect</button>
+      </div>
+    </article>
+  );
+}
+
+const STATE: Record<ExaminationStep['status'], string> = { waiting: 'Waiting', running: 'Checking', done: 'Done', reused: 'Unchanged', blocked: 'Blocked', skipped: 'Not run' };
+
+/** One check: what it looked at and what it found. Everything here was recorded by the engine. */
+function Check({ step: s, problems, folder, open }: { step: ExaminationStep; problems: ExaminedProblem[]; folder: string; open: (problem: string) => void }) {
+  const names = s.checked?.names ?? [], had = s.status === 'done' || s.status === 'reused';
+  const worst = problems.some((p) => p.severity === 'problem') ? 'problem' : problems.some((p) => p.severity === 'warning') ? 'warning' : problems.length ? 'note' : had ? 'clear' : s.status;
+  return (
+    <details className="connected-check" data-tone={worst}>
+      <summary><span className="connected-row">
+        <Mark tone={worst} />
+        <span>{s.name}</span>
+        <small>{had ? [s.checked && plural(s.checked.files, 'file'), problems.length ? plural(problems.length, 'finding') : 'nothing found'].filter(Boolean).join(', ') : STATE[s.status]}</small>
+      </span></summary>
+      <div className="connected-detail">
+        {(!had || !problems.length) && <p>{s.message || s.why}</p>}
+        {problems.map((p) => (
+          <div key={p.id} className="connected-finding">
+            <span className={'severity ' + p.severity}>{p.severity}</span>
+            <div>
+              <button type="button" onClick={() => open(p.id)}>{p.title}</button>
+              {p.place && <Location folder={folder} file={p.place.file} line={p.place.line} />}
+              <p>{p.why}</p>
+              <small>{p.proof === 'ran' ? 'Observed while running' : 'Found in the source'}{p.more_places.length > 0 && `, and in ${plural(p.more_places.length, 'more place')}`}</small>
+            </div>
+          </div>
+        ))}
+        {names.length > 0 && (
+          <details className="connected-files">
+            <summary>Files in this check ({s.checked!.files})</summary>
+            <ul>{names.map((n) => <li key={n}><Location folder={folder} file={n} label={n} line={1} /></li>)}</ul>
+            {s.checked!.files > names.length && <p>The first {names.length} are shown.</p>}
+          </details>
+        )}
+        <small>{[s.tools.join(', '), s.status === 'reused' ? 'its files did not change, so the last result counts' : had ? `${s.duration_ms} ms` : ''].filter(Boolean).join(', ')}</small>
+      </div>
+    </details>
+  );
+}
+
+function Mark({ tone }: { tone: string }) {
+  if (tone === 'running') return <span className="connected-spin" aria-hidden="true" />;
+  const path = tone === 'clear' ? 'M5 10l3.5 3.5L15 7' : tone === 'problem' || tone === 'warning' ? 'M10 5v6m0 3.5v.01' : tone === 'note' ? 'M10 9.5V15m0-9.5v.01' : 'M6 10h8';
+  return <svg className="connected-mark" viewBox="0 0 20 20" aria-hidden="true"><path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }

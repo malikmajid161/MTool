@@ -332,7 +332,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
       if (shown.status === "blocked") { e.limits.push(`${step.name}: ${shown.message}`); if (result.problems.length) shown.status = "done"; }
       else finished.add(step.id);
       // Only a step with a result looked at anything. A skipped or blocked step must not claim a file count.
-      if (shown.status === "done" || shown.status === "reused") shown.checked = { files: looked.length };
+      if (shown.status === "done" || shown.status === "reused") shown.checked = { files: looked.length, names: looked.slice(0, 100).map((f) => f.file) };
       shown.found = result.problems.length;
       say(step.name+" · "+shown.status+" · "+shown.found+" findings");
       if (result.area) e.areas.push(result.area);
@@ -343,10 +343,10 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     found.splice(0, found.length, ...joinCauses(found, root, files, u.packages.map((x) => x.name).filter(Boolean)));
     const { states, fixed } = compare(memory, found, finished, now);
     e.fixed = fixed;
-    const groups = new Map<string, { problem: Found; names: string[] }>();
-    for (const { problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
+    const groups = new Map<string, { step: string; problem: Found; names: string[] }>();
+    for (const { step, problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { step, problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
     const weight = { returned: 0, new: 1, known: 1 };
-    const all = [...groups.values()].map(({ problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site|check):/.test(f.step)) ? "ran" : "read" }; })
+    const all = [...groups.values()].map(({ step, problem, names }): Omit<ExaminedProblem, "id" | "related"> => { const s = names.map((n) => states.get(n)!); return { ...problem, step, state: s.includes("returned") ? "returned" : s.every((x) => x === "new") ? "new" : "known", first_seen: names.map((n) => memory.problems[n]!.first_seen).sort()[0]!, proof: RAN.has(problem.area) || found.some((f) => f.problem.title === problem.title && /^(api|pytest|page|probe|node|start|site|check):/.test(f.step)) ? "ran" : "read" }; })
       .sort((a, b) => RANK[a.severity] - RANK[b.severity] || weight[a.state] - weight[b.state] || Number(a.proof === "read") - Number(b.proof === "read") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.more_places.length - a.more_places.length);
     // R008-2: a folder holding several independent projects is a collection, not one project. Root-level
     // delivery checks (README, changelog, CI) are misleading there, so suppress them and point at the projects.

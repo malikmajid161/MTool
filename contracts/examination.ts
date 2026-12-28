@@ -19,13 +19,15 @@ export interface ExaminationStep {
   found: number;
   duration_ms: number;
   /** How many source files the result of this step covers. Only on steps that are "done" or "reused". */
-  checked?: { files: number };
+  checked?: { files: number; /** The first 100 of them. */ names?: string[] };
 }
 
 export interface ExaminedProblem extends HealthProblem {
   /** new: not seen before. known: seen in an earlier run. returned: it was fixed once and is back. */
   state: "new" | "known" | "returned";
   first_seen: string;
+  /** The step that found it: the id of an ExaminationStep. */
+  step?: string;
   /** ran: a tool or the app showed it while running. read: it was found in the code. */
   proof: "ran" | "read";
   /** Other findings at the same place, by ID. Two independent findings make a real cause more likely. */

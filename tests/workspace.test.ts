@@ -111,6 +111,7 @@ test("through the real server: two folders, real examinations one after the othe
     const [fa, fb] = await folders();
     assert.equal(fa!.reason, "12 files added"); assert.equal(fb!.examinations, 1, "the other folder is left alone");
     const second = await (await fetch(`${s.url}/api/examinations/${fa!.examination_id}`)).json() as Examination;
-    assert.ok(second.problems.some((p) => p.place?.file === "src/db.js" && p.state === "new"), "the new problem is in the new report");
+    assert.ok(second.problems.some((p) => p.place?.file === "src/db.js" && p.state === "new" && p.step === "database"), "the new problem is in the new report, under the step that found it");
+    assert.ok(second.steps.find((x) => x.id === "database")!.checked!.names!.includes("src/db.js"), "the step names the files it covers");
   } finally { stop.abort(); await s.close(); for (const f of [a, b, out]) await rm(f, { recursive: true, force: true, maxRetries: 5 }); }
 });

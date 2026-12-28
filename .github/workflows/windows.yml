@@ -1,0 +1,26 @@
+name: Windows
+# Connected folders depend on how Windows reports file changes, so they are tested there with a real browser.
+# Runs are never cancelled by a newer push, so every commit gets its own answer.
+on:
+  push:
+    paths: ["src/agent/**", "src/jobs.ts", "ui/src/ConnectedFolders.tsx", "ui/src/ChooseProject.tsx", "tests/workspace.test.ts", "tests/connected-folders.browser.ts", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connected-folders:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci
+      - run: node --disable-warning=ExperimentalWarning --test tests/workspace.test.ts tests/live.test.ts tests/jobs.test.ts
+      - run: npm ci && npm run build
+        working-directory: ui
+      - run: node --disable-warning=ExperimentalWarning --test tests/connected-folders.browser.ts
+        env: { MTOOL_SHOTS: shots }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-screens, path: shots, retention-days: 14 }

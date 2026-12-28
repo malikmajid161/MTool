@@ -1,39 +1,64 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ConnectedFolders } from '../src/ConnectedFolders';
-afterEach(() => vi.unstubAllGlobals());
-const base = { folder: 'C:/shop', project: 'shop', allow_runs: true, status: 'watching', reason: '30 files added', step: null, examination_id: 'e1', summary: '2 problems', problems: 2, message: null, examinations: 2, pending: { added: 0, changed: 1, deleted: 0, files: [{ file: 'src/a.js', change: 'changed' }] } };
-function setup() {
-  let source: any; const close = vi.fn(), open = vi.fn();
-  vi.stubGlobal('EventSource', class { close = close; constructor(public url: string) { source = this; } });
-  const fetch = vi.fn(async () => new Response(JSON.stringify(base), { status: 202 })); vi.stubGlobal('fetch', fetch);
-  const view = render(<ConnectedFolders open={open} />);
-  return { view, close, open, fetch, emit: (e: object) => act(() => source.onmessage({ data: JSON.stringify(e) })) };
+import { ChooseProject } from '../src/ChooseProject';
+import { ConnectedFolders, useWorkspace } from '../src/ConnectedFolders';
+afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+
+const base = { folder: 'C:/shop', project: 'shop', allow_runs: false, status: 'watching', reason: '30 files added', step: null, examination_id: 'e1', summary: '1 problem', problems: 1, message: null, examinations: 2, pending: { added: 0, changed: 1, deleted: 0, files: [{ file: 'src/a.js', change: 'changed' }] } };
+const step = (x: object) => ({ id: 'security', name: 'Secrets and dangerous code', why: 'Every project', status: 'done', message: 'No stored secrets', reason: null, tools: ['Mtool'], found: 0, duration_ms: 4, checked: { files: 2, names: ['src/a.js', 'src/db.js'] }, ...x });
+const report = {
+  examination_id: 'e1', folder: 'C:/shop', status: 'finished', sourceReceipt: { read: ['src/a.js', 'src/db.js'] },
+  steps: [step({}), step({ id: 'database', name: 'Database schema and queries', message: '1 finding', found: 1 }), step({ id: 'tests', name: "The project's own tests", status: 'skipped', message: 'Needs your permission to run code of the project', checked: undefined })],
+  problems: [{ id: 'p1', step: 'database', area: 'database', severity: 'problem', title: 'A value is written into the text of a query', why: 'SQL injection', fix: 'Use a parameter', proof: 'read', state: 'new', more_places: [], place: { file: 'src/db.js', line: 3 } }],
+};
+function stub() {
+  let source: any; const close = vi.fn();
+  vi.stubGlobal('EventSource', class { close = close; constructor(public url: string) { if (url.includes('workspace')) source = this; } });
+  const sent: { url: string; body: any }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, o?: RequestInit) => { if (o?.method === 'POST') sent.push({ url, body: JSON.parse(String(o.body)) }); return Response.json(url.includes('/examinations/') ? report : url.startsWith('/api/folders') ? { path: 'C:/new', folders: [] } : o?.method === 'POST' ? base : []); }));
+  return { close, sent, emit: (e: object) => act(() => source.onmessage({ data: JSON.stringify(e) })) };
 }
-it('shows live steps, the reason of a check and opens the full report', () => {
-  const { emit, open, view, close } = setup();
+function Panel({ open }: { open: (id: string, problem?: string) => void }) { return <ConnectedFolders {...useWorkspace()} open={open} />; }
+
+it('shows for every check which files it covered and what it found, and opens the finding', async () => {
+  const { emit, close } = stub(), open = vi.fn(), view = render(<Panel open={open} />);
   emit({ kind: 'snapshot', folders: [base] });
-  expect(screen.getByText(/30 files added/)).toBeTruthy();
-  expect(screen.getByText('src/a.js')).toBeTruthy();
-  emit({ kind: 'folder', state: { ...base, status: 'running' } });
-  emit({ kind: 'step', at: '2026-12-28T10:00:00Z', folder: 'C:/shop', step: 'Structure — 4 files' });
-  expect(screen.getAllByText(/Structure — 4 files/).length).toBe(2);
-  fireEvent.click(screen.getByText('Open live report'));
-  expect(open).toHaveBeenCalledWith('e1');
+  const check = (await screen.findByText('Database schema and queries')).closest('details')!;
+  expect(within(check).getByText('2 files, 1 finding')).toBeTruthy();
+  expect(within(check).getByText('Files in this check (2)')).toBeTruthy();
+  expect(within(check).getByText('src/db.js:3')).toBeTruthy();
+  fireEvent.click(within(check).getByText('A value is written into the text of a query'));
+  expect(open).toHaveBeenCalledWith('e1', 'p1');
+  const skipped = screen.getByText("The project's own tests").closest('details')!;
+  expect(within(skipped).getByText('Not run')).toBeTruthy();
+  expect(within(skipped).queryByText(/file/)).toBeNull();
   emit({ kind: 'removed', folder: 'C:/shop' });
   expect(screen.queryByText('shop')).toBeNull();
   view.unmount(); expect(close).toHaveBeenCalled();
 });
-it('never runs project code unless the box is ticked, and keeps the saved permission on Check now', async () => {
-  const { emit, fetch } = setup();
-  const sent = () => JSON.parse((fetch.mock.calls.at(-1) as any)[1].body);
-  fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: 'C:/new' } });
-  fireEvent.click(screen.getByText('Connect folder'));
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(sent()).toEqual({ folder: 'C:/new', allow_runs: false });
-  await waitFor(() => expect((screen.getByLabelText('Folder path') as HTMLInputElement).value).toBe(''));
+it('shows the step that runs now', () => {
+  const { emit } = stub(); render(<Panel open={vi.fn()} />);
+  emit({ kind: 'folder', state: { ...base, status: 'running', examination_id: null } });
+  emit({ kind: 'step', at: '', folder: 'C:/shop', step: 'Structure — 4 files' });
+  expect(screen.getByText('Structure — 4 files')).toBeTruthy();
+  expect(screen.getByRole('status').textContent).toBe('Checking now');
+});
+it('runs project code only after the person allows it in so many words', async () => {
+  const { emit, sent } = stub(); render(<Panel open={vi.fn()} />);
   emit({ kind: 'snapshot', folders: [base] });
   fireEvent.click(screen.getByText('Check now'));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(sent()).toEqual({ folder: 'C:/shop', allow_runs: true });
+  await waitFor(() => expect(sent.length).toBe(1));
+  expect(sent[0]!.body).toEqual({ folder: 'C:/shop', allow_runs: false });
+  await waitFor(() => expect(screen.getByText('Run tests too')).toBeEnabled());
+  fireEvent.click(screen.getByText('Run tests too'));
+  expect(sent.length).toBe(1);
+  fireEvent.click(screen.getByText('Allow and check now'));
+  await waitFor(() => expect(sent.length).toBe(2));
+  expect(sent[1]!.body).toEqual({ folder: 'C:/shop', allow_runs: true });
+});
+it('choosing a folder connects it, without running its code', async () => {
+  const { sent } = stub(); render(<ChooseProject />);
+  fireEvent.change(await screen.findByPlaceholderText('Paste a folder path'), { target: { value: 'C:/new' } });
+  fireEvent.click(screen.getByText('Analyze folder'));
+  await waitFor(() => expect(sent).toEqual([{ url: '/api/workspace', body: { folder: 'C:/new', allow_runs: false } }]));
 });

@@ -8,7 +8,7 @@ import { inspectFiles } from './inspectFiles';
 import { ProjectSetup } from './ProjectSetup';
 import { RepositorySetup } from './RepositorySetup';
 import { SavedReview } from './SavedReview';
-import { ConnectedFolders } from './ConnectedFolders';
+import { ConnectedFolders, connect, useWorkspace } from './ConnectedFolders';
 import './trace-start.css';
 import './projects.css';
 
@@ -142,6 +142,9 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
   const [id, setId] = useState(current);
   const [history, setHistory] = useState<ExaminationListItem[]>();
   const [receipt, setReceipt] = useState('');
+  const workspace = useWorkspace();
+  const [keep, setKeep] = useState(true);
+  const [connected, setConnected] = useState(0);
   const open = (next: string, message = '') => {
     setReceipt(message);
     window.history.pushState(
@@ -283,15 +286,20 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
           </div>
           {tab === 'Analyze' && (
             <div className="hub-content">
-              <ConnectedFolders open={open} />
-              <h2>Analyze a folder</h2>
-              <p>Check a folder once, without watching it. Reviews source files without running the app.</p>
-              <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
+              <h2>Check a folder</h2>
+              <p>The check starts as soon as you choose the folder. It reads the source without running the app.</p>
               <ProjectSetup
-                key="analyze"
+                key={'analyze' + connected}
                 onLock={setLocked}
-                onFolder={async (path) => open(await examine(path))}
+                onFolder={async (path) => { if (keep) { await connect(path); setConnected((n) => n + 1); } else open(await examine(path)); }}
               />
+              <label className="connected-keep">
+                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                <span>Check again by itself after big changes
+                <small>5 new files, 10 changes in total, or a change to dependencies, configuration or a database schema.</small></span>
+              </label>
+              <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
+              <ConnectedFolders {...workspace} open={(next, problem) => { open(next); if (problem) window.history.replaceState(null, '', '?examination=' + encodeURIComponent(next) + '#finding-' + encodeURIComponent(problem)); }} />
             </div>
           )}
           {tab === 'Project setup' ? (
