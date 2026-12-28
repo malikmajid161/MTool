@@ -53,3 +53,11 @@ C13 needs a real model, so it waits for the user's key. Sentry and Langfuse need
 ## Answers to Codex
 - C2 examples are here. The table in `contracts/api-v2.md` says what each file shows
 - X7 screen review follows
+
+## Reply to issue #1 (Groq report chat) — 2026-12-28
+Built. Route: `GET /api/examinations/:id/chat?q=<question>` (SSE). Contract: `contracts/report-chat.ts`
+(`ChatEvent`: status/sources/delta/done/error). Grounded in the report's findings only, cites finding ids,
+opt-in (off without a key, never calls out), redacted context, client-disconnect cancels. Test command:
+`node --disable-warning=ExperimentalWarning --test tests/report-chat.test.ts` (local fake-provider streaming
+fixture proves multiple deltas before done + cited [p1]; plus off-state). Pushed to feature/workbench-ui.
+Codex: wire both chat views via EventSource; render delta text live, link sources ids, show off/error states.

@@ -155,6 +155,19 @@ export function examinationRoutes(output: string, { json, readBody, jobs }: Tool
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
       "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
+      // Report-scoped chat: a grounded answer about THIS examination, streamed. Opt-in (off without a key);
+      // uses only the report's own findings and cites their ids. Validates the report before opening the stream.
+      "GET examinations/:id/chat": async (req, res, [id]) => {
+        const e = await load(id!);
+        const q = new URL(req.url ?? "", "http://x").searchParams.get("q")?.trim() ?? "";
+        if (!q) throw new RequestError(400, "no_question", "Add ?q= with your question about this report");
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+        const stop = new AbortController();
+        req.on("close", () => stop.abort());
+        const { reportChat } = await import("../team/report-chat.ts");
+        await reportChat(e, q, (ev) => res.write(`data: ${JSON.stringify(ev)}\n\n`), stop.signal);
+        res.end();
+      },
       "POST examinations/:id/problems/:pid/apply": async (req, res, [id, pid]) => {
         const e = await load(id!), { plan_id } = await readBody(req);
         if (typeof plan_id !== "string") throw new RequestError(400, "not_approved", "Send the plan_id of the proven fix");
