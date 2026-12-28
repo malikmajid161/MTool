@@ -3,7 +3,7 @@ import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
 import {planFor} from './FileHelp';
-import {LayoutReview} from './LayoutReview';
+import {LicensePlan} from './LicensePlan';
 
 function editorLink(folder:string|undefined,file:string,line:number){
   if(!folder || !Number.isSafeInteger(line) || line<1)return;
@@ -38,6 +38,9 @@ function Finding({
 }) {
   const p = item as Partial<ExaminedProblem>;
   const place = item.place;
+  const large = item.area==='structure' && /more than .*lines/i.test(item.title);
+  const audit = item.area==='packages' && /known weaknesses/i.test(item.title);
+  const license = item.area==='documents' && /has no license/i.test(item.title);
   const link=place && editorLink(folder,place.file,place.line);
   const content = (
     <>
@@ -61,16 +64,6 @@ function Finding({
         )}
       </div>
       {p.introduced && <LastChange change={p.introduced} />}
-      {place ? (
-        <div className="reference">
-          <Location folder={folder} file={place.file} line={place.line}/>{' '}
-          · {place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
-          {link && <a className="editor-jump" href={link}>{link.startsWith('https:')?'Open on GitHub ↗':'Open in VS Code ↗'}</a>}
-          {place.lines?.length>0 && <pre>{place.lines.map((line,i)=><span key={i} style={{display:'block',fontWeight:place.first_line+i===place.line?700:400}}>{place.first_line+i===place.line?'› ':'  '}{place.first_line+i}  {line}</span>)}</pre>}
-        </div>
-      ) : <p className="no-location">No source file or line was recorded for this finding.</p>}
-      {review && planFor(item as ExaminedProblem) &&
-        <button className="primary repair-jump" onClick={()=>review(item.id)}>Review tested fix</button>}
       <div className="reason-pair">
         <div>
           <h4>Why it matters</h4>
@@ -81,8 +74,21 @@ function Finding({
           <p>{item.fix}</p>
         </div>
       </div>
+      {audit && <p>Review the affected packages below. The highlighted declaration shows where a dependency enters the project. It does not prove that the affected feature runs in your app. Preview dependency updates and test the build before merging.</p>}
+      {large && <p>Whole file · The line total triggered this warning. Line 1 opens the file. Start with one independent section, extract it into a component and compare its behavior before and after.</p>}
+      {license ? <LicensePlan/> : review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
+        {planFor(item as ExaminedProblem) ? 'Review tested fix' : 'Explore auto-fix with Mtool'}
+      </button>}
+      {place ? (
+        <div className="reference">
+          <Location folder={folder} file={place.file} line={place.line}/>{' '}
+          · {large ? 'File start' : audit ? 'Dependency declaration' : place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
+          {link && <a className="editor-jump" href={link}>{link.startsWith('https:')?'Open on GitHub ↗':'Open in VS Code ↗'}</a>}
+          {!large && place.lines?.length>0 && <pre>{place.lines.map((line,i)=><span key={i} style={{display:'block',fontWeight:place.first_line+i===place.line?700:400}}>{place.first_line+i===place.line?'› ':'  '}{place.first_line+i}  {line}</span>)}</pre>}
+        </div>
+      ) : license ? null : <p className="no-location">No source file or line was recorded for this finding.</p>}
       {item.evidence?.length > 0 && (
-        <details>
+        <details open={audit || large}>
           <summary>Supporting evidence</summary>
           {item.evidence.map((line, i) => {
             const m=/^([^:\n]+\.[\w-]+):\s*(\d+)(\s+lines?\b)?/.exec(line);
@@ -149,10 +155,6 @@ export function Findings({ problems,...actions }: Actions & { problems: HealthPr
       {problems.length > 0 && (
         <>
           <h2>Start here</h2>
-          <details className="report-group"><summary>Improve UI</summary>
-            <p>Choose a standalone HTML file to preview changes before approval. This will not update dependencies.</p>
-            <LayoutReview/>
-          </details>
           <Finding {...actions} item={problems[0]} first all={problems} />
         </>
       )}

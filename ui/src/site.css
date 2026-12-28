@@ -705,3 +705,11 @@ progress {
   color: var(--muted);
   opacity: 1;
 }
+
+.action-log { margin-block: 1rem; overflow-wrap:anywhere; }
+.action-log article { padding:1rem; border:1px solid #dc5555; border-radius:14px; margin-bottom:.75rem; }
+.action-log img { display:block; width:min(100%, 640px); margin-top:.5rem; border-radius:10px; }
+.control-row { display:grid; grid-template-columns:minmax(7rem,24%) minmax(0,1fr); gap:.75rem; padding:.65rem; border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent); font-size:.9rem; }
+@media(max-width:600px){.control-row{grid-template-columns:1fr;gap:.25rem}}
+@media(prefers-reduced-motion:no-preference){.control-row:first-of-type{animation:control-in .22s ease-out}}
+@keyframes control-in{from{opacity:0;transform:translateY(-5px)}}

@@ -82,3 +82,19 @@ test("a site that does not answer is an error with a plain reason", async () => 
   assert.equal(c.status, "error");
   assert.match(c.error!, /did not answer/);
 });
+PAGES["/controls"] = page(`<form><input required type=email name=email><button>Save</button></form>
+<button onclick="import('/lazy.js')">Help</button><button onclick="throw Error('broken menu')">Menu</button><button onclick="fetch('/delete')">Delete</button>`);
+test("automatic control checks log native validation, mark click errors and skip writes", async () => {
+  const r = request({ url: url + "controls", max_pages: 1 });
+  const events: string[] = [];
+  const report = await runSiteCheck(newSiteCheck(r), r, output, e => events.push(e.step));
+  const rows = report.pages[0]?.interactions ?? [];
+  assert.ok(rows.some(x => x.detail.includes("valueMissing") && x.detail.includes("typeMismatch")));
+  assert.ok(rows.some(x => x.label === "Delete" && x.state === "skipped"));
+  assert.ok(events.some(x => x.includes("Menu") && x.includes("/controls")));
+  assert.ok(rows.some(x=>x.label==="Help" && x.state==="skipped"));
+  const issue = rows.find(x => x.state === "problem");
+  assert.match(issue?.detail ?? "", /broken menu/);
+  assert.ok((await readFile(join(output,report.site_check_id,issue!.shot!.split("/").pop()+".png"))).length);
+  assert.ok(!hits.includes("/delete"));
+});

@@ -195,7 +195,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       jobs.stream("site", id!, req, res, { type: "done", step: c.summary, pages_done: c.pages.length, pages_found: c.pages.length, at: c.finished_at ?? c.started_at } as SiteEvent);
     },
     "GET site-checks/:id/screenshots/:name": (_req, res, [id, name]) => {
-      if (!ID.test(id!) || !/^(p\d{1,2}-(desktop|mobile)|flow\d{1,2})$/.test(name!)) throw missing("screenshot");
+      if (!ID.test(id!) || !/^(p\d{1,2}-(desktop|mobile|action[0-9]{1,3})|flow\d{1,2})$/.test(name!)) throw missing("screenshot");
       return sendImage(res, sites.path(id!, `${name}.png`));
     },
 

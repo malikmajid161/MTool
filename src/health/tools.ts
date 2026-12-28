@@ -53,27 +53,37 @@ export function readTypeErrors(output: string, root: string, folder: string, fil
 
 export async function types(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
+  const skipped:string[]=[];
   let checked = 0;
   for (const part of all) {
     // In a workspace the compiler is installed once, at the top.
     const tsc = [part.folder, root].map((f) => join(f, "node_modules", "typescript", "bin", "tsc")).find(existsSync) ?? "";
-    if (!existsSync(join(part.folder, "tsconfig.json")) || !tsc) continue;
+    const config=existsSync(join(part.folder,"tsconfig.json"));
+    if (!config || !tsc) {
+      skipped.push(label(part)+" — "+[!config && "missing tsconfig.json",!tsc && "compiler not found under project or workspace node_modules/typescript"].filter(Boolean).join(", "));
+      continue;
+    }
     checked++;
     const { code, output } = await execute(["node", tsc, "--noEmit", "--pretty", "false"], part.folder, 180);
     const errors = readTypeErrors(output, root, part.folder, files);
     found.push(...errors);
     if (code !== 0 && !errors.length) found.push(problem({ area: "types", severity: "problem", title: `The type check of ${label(part)} could not finish`, why: "Type errors would stay hidden.", fix: "Run the command by hand and follow its message.", evidence: [output.trim().slice(0, 500)] }));
   }
-  return area("types", found, checked, "No type errors", "The project has no tsconfig.json, or TypeScript is not installed");
+  return area("types", found, checked, "No type errors", skipped.join(" · ") || "No package folders detected");
 }
 
 export async function lint(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
+  const skipped:string[]=[];
   let checked = 0;
   for (const part of all) {
     const eslint = join(part.folder, "node_modules", "eslint", "bin", "eslint.js");
     const config = (await readdir(part.folder)).some((n) => /^(eslint\.config\.|\.eslintrc)/.test(n));
-    if (!config || !existsSync(eslint)) continue;
+    if (!config || !existsSync(eslint)) {
+      const alternative=/\b(oxlint|biome|standard)\b/.exec(String(part.pkg.scripts?.lint ?? ""))?.[1];
+      skipped.push(label(part)+" — "+[!config && "no recognized ESLint config",!existsSync(eslint) && "no local node_modules/eslint binary",alternative && "npm run lint references "+alternative+" (not run here)"].filter(Boolean).join(", "));
+      continue;
+    }
     checked++;
     const { output } = await execute(["node", eslint, ".", "--format", "json"], part.folder, 180);
     let results: { filePath: string; messages: { ruleId: string | null; severity: number; message: string; line?: number }[] }[] = [];
@@ -83,7 +93,7 @@ export async function lint(root: string, all: Part[], files: SourceFile[]): Prom
       found.push(problem({ area: "lint", severity: m.severity === 2 ? "problem" : "warning", title: m.message, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${m.ruleId ?? ""}, or change the rule if the team disagrees with it.`, place: file && m.line ? placeAt(files, file, m.line) : null, evidence: [`${m.ruleId ?? "ESLint"} at ${file}:${m.line ?? "?"}`] }));
     }
   }
-  return area("lint", found, checked, "No broken rules", "The project does not use ESLint");
+  return area("lint", found, checked, "No broken rules", skipped.join(" · ") || "No package folders detected");
 }
 
 /** The names of failed tests, each with the first line of the project in its stack. Knows node:test, Vitest and Jest. */

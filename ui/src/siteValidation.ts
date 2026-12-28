@@ -66,7 +66,11 @@ export function validReport(c: SiteCheck, id: string) {
         count(p.metrics.bytes) &&
         Object.values(p.metrics).every((v) => v === null || Number.isFinite(v)) &&
         nullable(p.screenshots?.desktop) &&
-        nullable(p.screenshots?.mobile),
+        nullable(p.screenshots?.mobile) &&
+        (p.interactions === undefined || list(p.interactions, row =>
+          string(row.label) && string(row.detail) &&
+          ['observed','skipped','problem'].includes(row.state) &&
+          (row.shot === undefined || string(row.shot)))),
     ) &&
     list(
       c.findings,

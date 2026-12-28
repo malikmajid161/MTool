@@ -7,6 +7,7 @@ import { newId } from "../store.ts";
 import { Findings } from "./findings.ts";
 import { runFlow } from "./flow.ts";
 import type { SiteRequest } from "./request.ts";
+import { inspectControls } from "./interactions.ts";
 import { visitPage } from "./visit.ts";
 
 const MAX_LINKS = 300;
@@ -55,7 +56,7 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
   const variants = new Map<string, number>();
   let droppedLinks = 0;
   let browser: Browser | undefined;
-  const say = (step: string) => onEvent({ type: "progress", step, pages_done: check.pages.length, pages_found: Math.min(check.max_pages, check.pages.length + queue.length), at: new Date().toISOString() });
+  const say = (step: string, shot?:string) => onEvent({ shot, type: "progress", step, pages_done: check.pages.length, pages_found: Math.min(check.max_pages, check.pages.length + queue.length), at: new Date().toISOString() });
   const screenshotUrl = (name: string) => `/api/site-checks/${check.site_check_id}/screenshots/${name}`;
   const refresh = () => {
     check.findings = findings.list();
@@ -75,6 +76,9 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
       const { page, links } = await visitPage({ context, url, id: `p${check.pages.length + 1}`, folder, screenshotUrl, findings });
       // A page can change its own address, so the asked and the final address both count as visited.
       visited.add(url).add(page.url);
+      if (page.status && page.status < 400 && page.controls && (page.controls.forms || page.controls.buttons || page.controls.fields)) {
+        page.interactions = await inspectControls(browser!, page, folder, screenshotUrl, say, findings);
+      }
       check.pages.push(page);
       for (const href of links) {
         let link: URL;
@@ -142,7 +146,7 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
     if (refused.size) check.limits.push(`${refused.size} links to other sites refused the automated request, so they are not reported as broken: ${[...refused].slice(0, 5).join(", ")}`);
     if (droppedLinks) check.limits.push(`${droppedLinks} similar or extra links were left out`);
     check.limits.push(
-      request.flows.length ? "Forms and buttons were used only in your flows" : "Forms and buttons were not used. Add a flow to test signing in, ordering or sending a form",
+      "Automatic checks use desktop native constraints and selected offline clicks. Add flows for submissions, server validation and other actions",
       "Automatic rules find only some accessibility problems. Test the main pages with a keyboard as well",
       "Speed was measured once, from this computer and connection",
     );
