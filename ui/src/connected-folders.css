@@ -1,0 +1,22 @@
+.connected { min-width: 0; margin-block: 0 32px; }
+.connected > p { max-width: 70ch; color: var(--muted); }
+.connected-form { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 6px; }
+.connected-form input { flex: 1 1 260px; min-width: 0; min-height: 44px; padding: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--control); }
+.connected button { min-height: 44px; }
+.connected-runs { display: flex; gap: 10px; align-items: flex-start; max-width: 70ch; color: var(--muted); }
+.connected-runs input { flex: none; margin-top: 4px; }
+.connected-folder { margin-top: 16px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere; }
+.connected-folder header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; }
+.connected-folder h3 { margin: 0 0 4px; }
+.connected-folder header code { color: var(--muted); }
+.connected-status { color: var(--muted); }
+.connected-folder[data-status=running] { border-color: var(--accent); }
+.connected-folder[data-status=running] .connected-status { color: var(--accent); }
+.connected-folder[data-status=error] .connected-status { color: var(--violation); }
+.connected-step { padding: 10px 12px; background: var(--pass-tint); border-radius: 8px; }
+.connected-reason { color: var(--muted); }
+.connected-folder summary { cursor: pointer; padding-block: 11px; }
+.connected-folder :is(ul,ol) { max-height: 18rem; overflow: auto; margin: 0; padding-left: 22px; }
+.connected-folder li { padding-block: 3px; }
+.connected-folder time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.connected-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }

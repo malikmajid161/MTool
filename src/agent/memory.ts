@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { FixedProblem } from "../../contracts/examination.ts";
@@ -30,7 +31,9 @@ export function nameOf(p: Found): string {
   return sha(`${p.area}|${p.title.replace(/\d+/g, "#")}|${p.place?.file ?? ""}|${line}`);
 }
 /** Changes when a file changes that the step looks at, or when the step itself changes. */
-export const keyOf = (id: string, files: SourceFile[], extra: string) => sha(`${VERSION}|${id}|${extra}|${files.map((f) => `${f.file}:${sha(f.text)}`).join("|")}`);
+/** The checks themselves. After an update of Mtool an old "good" must not be reused for rules that never saw the project. */
+const RULES = sha(["../health", "."].flatMap((folder) => { const url = new URL(`${folder}/`, import.meta.url); return readdirSync(url).filter((n) => n.endsWith(".ts")).sort().map((n) => readFileSync(new URL(n, url), "utf8")); }).join("\0"));
+export const keyOf = (id: string, files: SourceFile[], extra: string, rules = RULES) => sha(`${VERSION}|${rules}|${id}|${extra}|${files.map((f) => `${f.file}:${sha(f.text)}`).join("|")}`);
 
 /** Compares this look with all earlier ones. Only a step that worked this time can call its own problems fixed. */
 export function compare(memory: Memory, found: { step: string; problem: Found }[], finished: Set<string>, now: string): { states: Map<string, "new" | "known" | "returned">; fixed: FixedProblem[] } {

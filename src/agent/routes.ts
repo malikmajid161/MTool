@@ -7,6 +7,7 @@ import { RequestError } from "../errors.ts";
 import type { Jobs } from "../jobs.ts";
 import { Store } from "../store.ts";
 import { examine, newExamination } from "./examine.ts";
+import { MOST_FOLDERS, Workspace } from "./workspace.ts";
 import { applyFix, applyRepair, undoFix, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
@@ -15,9 +16,45 @@ interface Tools { sitesFolder?: string; json: (res: ServerResponse, status: numb
 export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => void } {
   const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
   const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
+  const existing = async (folder: unknown) => {
+    const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
+    if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
+    return path;
+  };
+  const workspace = new Workspace({
+    examine: async ({ folder, allow_runs, signal, started, step }) => {
+      const e = newExamination(folder, allow_runs), id = e.examination_id, stop = new AbortController(), end = () => stop.abort();
+      signal.addEventListener("abort", end, { once: true });
+      try {
+        // An ordinary examination: it is listed, can be opened and stopped, and reuses steps whose files did not change.
+        return await jobs.runWhenFree<ExaminationEvent, Examination>("examination", id, signal, async (send) => {
+          e.started_at = new Date().toISOString();
+          all.hold(id, e); stops.set(id, stop);
+          await started(id);
+          return examine(e, output, (x) => { send(x); if (x.type === "progress") step(x.step); }, { signal: stop.signal, ...(sitesFolder && { sitesFolder }), ...(memory && { memory }) });
+        });
+      } finally { signal.removeEventListener("abort", end); stops.delete(id); all.release(id); }
+    },
+  });
   return {
-    close: () => { for (const s of stops.values()) s.abort(); },
+    close: () => { workspace.close(); for (const s of stops.values()) s.abort(); },
     routes: {
+      // Connected folders: examined on connect and again after a big change. See contracts/workspace.ts.
+      "GET workspace": async (_req, res) => json(res, 200, { folders: workspace.folders() }),
+      "POST workspace": async (req, res) => {
+        const { folder, allow_runs } = await readBody(req), path = await existing(folder), known = workspace.folders();
+        if (known.length >= MOST_FOLDERS && !known.some((x) => x.folder === path)) throw new RequestError(409, "too_many_folders", `At most ${MOST_FOLDERS} folders can be connected. Remove one first`);
+        json(res, 202, workspace.connect(path, allow_runs === true));
+      },
+      "POST workspace/remove": async (req, res) => {
+        const { folder } = await readBody(req); // the folder itself may be gone already
+        if (typeof folder !== "string" || !workspace.remove(folder)) throw new RequestError(404, "not_found", "This folder is not connected");
+        json(res, 200, {});
+      },
+      "GET workspace/events": async (req, res) => {
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+        req.on("close", workspace.listen((x) => { res.write(`data: ${JSON.stringify(x)}\n\n`); }));
+      },
       "POST examinations": async (req, res) => {
         const { folder, allow_runs, fresh, ai } = await readBody(req);
         const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;

@@ -52,3 +52,10 @@ test("each examination step records how many files it examined (transparency)", 
   assert.ok(staticSteps.every((s) => typeof s.checked?.files === "number"), "every static step records a files-examined count");
   assert.ok(staticSteps.some((s) => (s.checked!.files ?? 0) >= 1), "the count reflects the real source files");
 });
+
+test("a saved result is reused only while both the files and the rules are the same", async () => {
+  const { keyOf } = await import("../src/agent/memory.ts");
+  const files = [{ file: "a.js", text: "1", lines: ["1"] }];
+  assert.equal(keyOf("security", files, ""), keyOf("security", files, ""));
+  assert.notEqual(keyOf("security", files, "", "old rules"), keyOf("security", files, "", "new rules"));
+});
