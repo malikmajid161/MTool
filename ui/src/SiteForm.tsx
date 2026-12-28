@@ -1,4 +1,5 @@
 import { FileScope } from './FileScopePanel';
+import { rememberRun } from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
 import { repository } from './RepositorySetup';
 import { post } from './api';
@@ -44,6 +45,7 @@ export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSite
               repository: 'https://github.com/' + repo, allow_runs:false, ai:false,
             });
             if (typeof result.review_id !== 'string' || !/^[\w-]+$/.test(result.review_id)) throw Error();
+            rememberRun('review', result.review_id);
             location.assign('?review=' + encodeURIComponent(result.review_id));
           } catch {
             setIssue('Could not start source review. Check repository access and wait for any running scan to finish.');

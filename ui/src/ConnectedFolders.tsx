@@ -4,6 +4,7 @@ import type { ConnectedFolder, WorkspaceEvent } from '../../contracts/workspace'
 import { post, request } from './api';
 import { DisclosureIcon } from './DisclosureIcon';
 import { Location } from './ReportDetails';
+import { rememberRun } from './RunReturn';
 import './connected-folders.css';
 
 const LABEL: Record<ConnectedFolder['status'], string> = {
@@ -24,6 +25,10 @@ export function useWorkspace() {
   const [folders, setFolders] = useState<ConnectedFolder[]>([]);
   const [lost, setLost] = useState(false);
   const [notifications, setNotifications] = useState(true);
+  const runningId = folders.find(f => f.status === 'running')?.examination_id;
+  useEffect(() => {
+    if (runningId) rememberRun('examination', runningId);
+  }, [runningId]);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/workspace/events');

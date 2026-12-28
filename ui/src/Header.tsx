@@ -1,4 +1,5 @@
-import {destination} from './hosted';
+import {destination, hosted} from './hosted';
+import {RunReturn} from './RunReturn';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 const ReportChat = lazy(() => import('./ReportChat').then(m=>({default:m.ReportChat})));
 type Theme = 'system' | 'light' | 'dark';
@@ -160,6 +161,7 @@ export function Header() {
           </div>
         </fieldset>
       </header>
+      {!hosted && <RunReturn/>}
     </>
   );
 }

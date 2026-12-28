@@ -1,4 +1,6 @@
 import { DisclosureIcon } from './DisclosureIcon';
+import { rememberRun } from './RunReturn';
+import { running } from './investigationRunning';
 import { Signal } from './Signal';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
@@ -54,6 +56,7 @@ export function FindTrigger({ id }: { id: string }) {
     try {
       const data = await post<{ investigation_id: string }>(root, { check_id: id });
       if (!safe(data.investigation_id)) throw Error('Invalid investigation response.');
+      rememberRun('investigation',data.investigation_id);
       setCaseId(data.investigation_id);
     } catch (e) {
       setError((e as Error).message);
@@ -297,14 +300,6 @@ function valid(data: Investigation, id: string) {
 }
 const selected = () => new URLSearchParams(location.hash.slice(1)).get('view') || '';
 export const view = (v: string) => '#view=' + encodeURIComponent(v);
-function running(d: Investigation) {
-  return (
-    d.status === 'running' ||
-    d.team?.status === 'running' ||
-    d.ai.status === 'running' ||
-    d.proposals.some((p) => p.status === 'running' || p.applied?.status === 'applying')
-  );
-}
 
 export function InvestigationView({ id, traceId }: { id: string; traceId?: string }) {
   const base = root + '/' + encodeURIComponent(id);
@@ -336,6 +331,9 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
     };
   }, [read]);
   const active = !!data && running(data);
+  useEffect(() => {
+    if (active && data?.investigation_id === id) rememberRun('investigation', id);
+  }, [active, data?.investigation_id, id]);
   useEffect(() => {
     if (!active && !busy) return;
     let closed = false;

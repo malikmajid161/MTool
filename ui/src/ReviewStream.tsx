@@ -1,4 +1,5 @@
 import {StepInfo} from './SourceList';
+import {rememberRun,trackInlineReview} from './RunReturn';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthEvent, HealthReview } from '../../contracts/health';
 import { ApiFailure, request } from './api';
@@ -80,7 +81,11 @@ export function useReview(id: string, startedHere = false) {
         setData(review);
         setError('');
         if (finished) source?.close();
-        else { poll = true; connect(); }
+        else {
+          if (!poll) rememberRun('review', id);
+          poll = true;
+          connect();
+        }
       } catch (cause) {
         if (controller.signal.aborted) return;
         if (cause instanceof ApiFailure && cause.status === 404 && cause.code === 'not_found') {
@@ -98,10 +103,12 @@ export function useReview(id: string, startedHere = false) {
         }
       }
     }
+    const leave = startedHere ? trackInlineReview(id) : undefined;
     if (startedHere) connect();
     void refresh();
     return () => {
       controller.abort();
+      leave?.();
       window.clearTimeout(timer);
       source?.close();
     };

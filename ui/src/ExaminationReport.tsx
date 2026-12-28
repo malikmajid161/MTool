@@ -1,4 +1,5 @@
 import {SourceList,StepInfo} from './SourceList';
+import {rememberRun} from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
 import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
@@ -52,6 +53,7 @@ export async function examine(
   });
   if (!/^[\w-]+$/.test(result.examination_id) || !result.examination_id)
     throw Error('Missing examination ID.');
+  rememberRun('examination',result.examination_id);
   return result.examination_id;
 }
 
@@ -142,6 +144,7 @@ export function ExaminationReport({
           stream?.close();
           return;
         }
+        rememberRun('examination',id);
         if (!stream && typeof EventSource !== 'undefined') {
           stream = new EventSource(path + '/events');
           let key = 0;

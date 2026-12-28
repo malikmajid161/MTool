@@ -1,4 +1,5 @@
 import { bundledShop } from './bundled';
+import { rememberRun, refreshShortcut } from './RunReturn';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Check, CheckListItem, ProgressEvent, Project } from '../../contracts/evidence';
 import { ApiFailure, request } from './api';
@@ -28,7 +29,10 @@ export function useWorkbench(onNavigate: () => void) {
   const openCheck = useCallback(async (id: string, updateUrl = true) => {
     const token = ++generation.current;
     setLoading(true); setIssue(null); onNavigate(); setConflictId(null); setEvents([]); setStreamIssue(false); setCheck(null);
-    if (updateUrl) window.history.pushState(null, '', `?check=${encodeURIComponent(id)}`);
+    if (updateUrl) {
+      window.history.pushState(null, '', `?check=${encodeURIComponent(id)}`);
+      refreshShortcut();
+    }
     try {
       const result = await request<Check>(`/api/checks/${encodeURIComponent(id)}`);
       if (token === generation.current) { setCheck(result); setBuild(result.build); }
@@ -69,6 +73,7 @@ export function useWorkbench(onNavigate: () => void) {
   const checkStatus = runningId ? 'running' : undefined;
   useEffect(() => {
     if (!checkId || checkStatus !== 'running') return;
+    rememberRun('check', checkId);
     let active = true;
     const seen = new Set<string>();
     const source = new EventSource(`/api/checks/${encodeURIComponent(checkId)}/events`);

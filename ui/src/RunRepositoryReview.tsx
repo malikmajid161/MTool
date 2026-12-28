@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react';
 import {post} from './api';
+import {rememberRun} from './RunReturn';
 import {repository} from './RepositorySetup';
 export function RunRepositoryReview({project,onStarted}:{project:string;onStarted?:(id:string)=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
@@ -22,6 +23,7 @@ export function RunRepositoryReview({project,onStarted}:{project:string;onStarte
  try{
  const result=await post<{review_id:string}>('/api/health-reviews',{repository:'https://github.com/'+name,allow_runs:true});
  if(typeof result.review_id!=='string'||!/^[\w-]+$/.test(result.review_id))throw Error();
+ rememberRun('review',result.review_id);
  setReview(result.review_id);dialog.current?.close();onStarted?.(result.review_id);
  }catch{setError(true)}finally{setBusy(false)}
  }}>{busy?'Starting checks…':'Approve and run checks'}</button>
