@@ -1,10 +1,12 @@
+import {WebSources,LocalAnswer} from './WebSources';
+import {followUp,rank,retrieveManual} from './retrieve';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { HealthProblem } from '../../contracts/health';
 import {DisclosureIcon} from './DisclosureIcon';
 import { request } from './api';
 
 type Source = { key:string; label:string; date:string; url:string; id:string; field:string };
-type Turn = { id:number; text:string; hits:HealthProblem[] };
+type Turn = { id:number; text:string; context:string; hits:HealthProblem[] };
 
 async function sources(signal:AbortSignal) {
   const kinds = [
@@ -26,6 +28,8 @@ async function sources(signal:AbortSignal) {
 }
 
 const topics = [
+  [/\b(investigations?|investigate|trigger|root cause)\b/i,'Choose a saved trace to investigate what triggered the failure. Review the evidence before approving a change.','Open investigations','?investigation'],
+  [/\b(home|landing)\b/i,'Open Home for the workflow guide and recent activity.','Go home','/'],
   [/\b(?:purpose|what is|what does|explain|tell me about|introduce)\b.*\b(?:m[ -]?tools?|this (?:app|tool))\b|\bm[ -]?tools?\b.*\b(?:purpose|kya|kia|kis liye|kaam|used for)\b|^m[ -]?tools?[?!.]*$/i,
     'Mtool checks websites and source code, helps you trace failures, and tests proposed fixes in a copy. For supported fixes, it asks for your approval before changing your project, then runs the check again.',
     'Explore Mtool','/'],
@@ -38,13 +42,22 @@ const topics = [
 ] as const;
 
 export function ReportChat({guide=false}:{guide?:boolean}) {
-  const [help,setHelp]=useState(guide);
+  const [mode,select]=useState(guide?0:1);
+  const [reports,load]=useState(!guide);
+  const [backward,reverse]=useState(false);
   return <>
-    <div className="chat-mode" role="group" aria-label="Chat mode">
-      <button aria-pressed={help} onClick={()=>setHelp(true)}>Quick guide</button>
-      <button aria-pressed={!help} onClick={()=>setHelp(false)}>Saved reports</button>
+    <div className="chat-mode" data-mode={mode} role="group" aria-label="Chat mode">
+      {['Quick guide','Saved reports','Web'].map((label,i)=>
+        <button key={label} aria-pressed={mode===i} onClick={()=>{
+          if(i===mode)return;
+          reverse(i<mode);select(i);if(i===1)load(true);
+        }}>{label}</button>)}
     </div>
-    {help ? <Conversation key="guide"/> : <Reports/>}
+    <div className="chat-panes" data-back={backward}>
+      <div hidden={mode!==0}><Conversation key="guide"/></div>
+      <div hidden={mode!==1}>{reports && <Reports/>}</div>
+      <div hidden={mode!==2}><WebSources/></div>
+    </div>
   </>;
 }
 
@@ -120,15 +133,15 @@ function Conversation({source}:{source?:Source}) {
   if(source && !problems)return <p role="status" className="reading-report">Reading findings <i/><i/><i/></p>;
   if(source && !problems?.length)return <p>This report has no recorded findings. <a href={'?'+source.key}>Check coverage</a></p>;
   function search(query:string) {
-    const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if(!words.length || pending)return;
-    const hits=(problems ?? []).filter(p=>{
-      const content=[p.title,p.area,p.why,p.fix,p.place?.file].join(' ').toLowerCase();
-      return words.every(word=>content.includes(word));
-    }).slice(0,3);
+    if(!query.trim() || pending)return;
+    const last=turns.at(-1);
+    const context=last && followUp(query) ? last.context : query.trim();
+    const rows=problems??[];
+    const matches=rank(context,rows.map(p=>[p.title,p.area,p.why,p.fix,p.place?.file].join(' ')));
+    const hits=matches.slice(0,3).map(i=>rows[i]);
     const id=++sequence.current;
     setPending(!matchMedia('(prefers-reduced-motion: reduce)').matches);
-    update(old=>[...old.slice(-19),{id,text:query.trim(),hits}]);
+    update(old=>[...old.slice(-19),{id,text:query.trim(),context,hits}]);
     field.current?.focus({preventScroll:true});
     edit('');
   }
@@ -148,7 +161,8 @@ function Conversation({source}:{source?:Source}) {
           <div className="reply-dots" role="status" aria-label={source?'Preparing report matches':'Preparing a guide reply'}>
             <i/><i/><i/>
           </div> : <div className="chat-reply">
-        {!source ? <GuideReply text={turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a shorter keyword."/>}
+        {!source ? <GuideReply text={turn.context} detail={turn.context!==turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a shorter keyword."/>}
+        {source && turn.hits.length>0 && <LocalAnswer question={turn.context+' '+turn.text} evidence={turn.hits.map(p=>[p.title,p.why,p.fix].join(' '))}/>}
         {source && turn.hits.map(p=><article key={p.id} className="finding-answer">
           <strong>What happened</strong>
           <a href={'?'+source.key+'#finding-'+encodeURIComponent(p.id)}>{p.title} ↗</a>
@@ -162,6 +176,10 @@ function Conversation({source}:{source?:Source}) {
         </div>
       </div>)}
     </div>
+    {!source && <details className="chat-links"><summary>Go to a screen</summary>
+      <nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
+        <a key={path} href={path}>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav>
+    </details>}
     <div className="suggestions">{(source ? [...new Set(problems?.map(p=>p.area))].slice(0,3) : ['Check a website','Review code','Trace a bug']).map(area=>
       <button key={area} disabled={pending} onClick={()=>search(area)}>{area}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();search(text)}}>
@@ -180,14 +198,20 @@ const paths = {
   '?recipes': ['Project','Recipe','Rerun'],
   '?projects': ['Source','Analyze','Findings'],
   '?activity': ['Activity','Report','Findings'],
+  '?investigation': ['Trace','Trigger','Evidence'],
   '?tools': ['Tool','Inputs','Run'],
 };
 
-function GuideReply({text}:{text:string}){
+function GuideReply({text,detail}:{text:string;detail:boolean}){
   const query=text.replace(/\bm[ -]?tools?\b/gi,'Mtool').replace(/\s+/g,' ').trim();
   const match=topics.find(([pattern])=>pattern.test(query));
+  const refs=retrieveManual(query,match?.[3],detail);
+  const evidence=refs.map(r=>r.text);
+  const sources=<>{refs.map(r=><blockquote key={r.line}><small>README · line {r.line}</small>{r.text}</blockquote>)}</>;
+  if(!match && refs.length)return <article><LocalAnswer manual question={query} evidence={evidence}/>{sources}</article>;
   if(!match)return <Answer text="I can help with Mtool workflows. Try asking about websites, projects, tools, reports, recipes or tracing a bug."/>;
   return <article className="guide-answer">
+    <LocalAnswer manual question={detail?'Explain in more detail: '+query:query} evidence={[match[1],...evidence]}/>
     <ol className="answer-path" aria-label="Suggested workflow">
       {paths[match[3]].map(title=><li key={title}>
         <DisclosureIcon name={title==='URL'?'branch':title==='Run'||title==='Rerun'?'terminal':
@@ -195,7 +219,9 @@ function GuideReply({text}:{text:string}){
           title==='Project'||title==='Source'?'folder':'list'}/>{title}
       </li>)}
     </ol>
-    <Answer text={match[1]}/><a href={match[3]}>{match[2]} ↗</a></article>;
+    {!detail && <Answer text={match[1]}/>}
+    {detail ? sources : refs.length>0 && <details><summary>Source · README</summary>{sources}</details>}
+    <a href={match[3]}>{match[2]} ↗</a></article>;
 }
 
 // Reserve the final bubble height. Expose one complete answer to assistive technology.

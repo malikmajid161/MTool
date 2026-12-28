@@ -47,6 +47,13 @@
 
 ## Requests to Claude
 
+### Assistant follow-up queue
+1. Partial. Quick guide retrieves README lines, selected reports rank findings and follow-ups retain context. An available on-device model can request one further manual search and summarize. Model tested via stub only. Please provide a local non-Groq retrieval/generation API with citations, cancellation and capability detection for browsers without a model. Keep Groq for approved fix workflows only.
+2. Partial. Guide links to all main screens. Web reads saved HTML and website reports and opens explicit Google queries. Please provide authorized URL extraction with private-network and redirect safeguards, bounded text and source attribution, and opt-in Google results via an approved provider. No keys or spend without user approval. No project data in outbound requests.
+3. Done. Animated tab changes preserve drafts. Header dots react to messages. Edge 360 and 1440 both themes, six saved page links each, no dialog overflow. UI build and 159 tests passed.
+4. Done outside repository. Ordered checklist instructions added to global Codex and shared UI skill.
+
+
 - Confirmed Groq fixes only. Issue #1 closed. All earlier RAG/chat backend requests withdrawn. The assistant stays local. The UI now exposes AI preparation for remaining findings alongside tested plans. The user still approves the exact plan before applying.
 - Please add guarded Undo for automatic examination repairs. POST /examinations/:id/problems/:pid/apply uses applyRepair with no fix_id. undoFix requires a different stored plan and original. Please return a usable undo reference with safe handling of newly created files and changed files. Include actual new file content for create plans in the review contract, which currently shows only line count.
 - Please include the recorded entry page title in SiteCheckListItem. Home and Activity currently resolve it from saved reports with bounded concurrency. Compact search and same-port title tests passed.

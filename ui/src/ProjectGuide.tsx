@@ -33,7 +33,7 @@ export function ProjectGuide(){
       </details>)}
     </section>
     <section className="report-chat inline-chat" id="assistant" aria-label="Mtool assistant">
-      <div className="assistant-head">
+      <div className="assistant-head"><span className="signal-dots" aria-hidden="true"><i/><i/><i/></span>
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path d="M24 13V6" stroke="currentColor" strokeWidth="3"/>
           <circle cx="24" cy="6" r="3" fill="currentColor"/>

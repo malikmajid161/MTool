@@ -775,7 +775,6 @@
 .workbench dialog.report-chat { width:min(478px,95vw); padding:0; overflow:auto; }
 .report-chat .chat-title { margin:0 0 14px; padding:14px 18px; border-bottom:1px solid var(--line); }
 .report-chat .chat-title h2 {display:flex;align-items:center;gap:10px}
-.report-chat .chat-title h2::before {content:'';width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px var(--wash);margin-inline:5px}
 .report-chat > :is(label,.source-date,.suggestions,form,p) { margin-inline:18px; }
 .workbench .report-chat select {display:block;margin:4px 18px;width:calc(100% - 36px)}
 .source-date {display:block;color:var(--muted);font-size:12px;margin-block:6px 0}
@@ -976,10 +975,6 @@
   .json-repair pre {animation:reply-arrive .3s var(--settle)}
 }
 
-.report-chat .chat-title h2::before,.assistant-head::before {
-  content:'';display:block;width:9px;height:9px;flex:none;border-radius:50%;
-  background:#fa6861;box-shadow:14px 0 #f1bd48,28px 0 #36bf78;margin:0 34px 0 0;
-}
 .workbench .report-chat .conversation {background:var(--bg);border-radius:0;padding:18px 14px}
 .workbench .inline-chat .conversation {height:clamp(300px,39dvh,380px);max-height:none}
 .report-chat .user-message,.report-chat .assistant-message {display:flex;gap:9px;align-items:flex-start;margin-block:0 18px}
@@ -1159,13 +1154,35 @@
 }
 
 @media(prefers-reduced-motion:no-preference){
-  .report-chat:has(.reply-dots) :is(.chat-title h2,.assistant-head)::before {
-    animation:assistant-wave .55s ease-in-out 2;
-  }
-  @keyframes assistant-wave {
-    0%,100% {transform:translateY(0);box-shadow:14px 0 #f1bd48,28px 0 #36bf78}
-    22% {transform:translateY(-5px);box-shadow:14px 5px #f1bd48,28px 5px #36bf78}
-    48% {transform:translateY(0);box-shadow:14px -5px #f1bd48,28px 0 #36bf78}
-    74% {transform:translateY(0);box-shadow:14px 0 #f1bd48,28px -5px #36bf78}
-  }
+
+}
+
+.report-chat .signal-dots {display:inline-flex;gap:5px;align-items:center;flex:none;margin-inline-end:4px}
+.signal-dots i {width:9px;height:9px;border-radius:50%;background:#fa6861}
+.signal-dots i:nth-child(2){background:#f1bd48;--lag:.13s}
+.signal-dots i:nth-child(3){background:#36bf78;--lag:.26s}
+.workbench .report-chat .chat-mode {position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-inline:12px}
+.chat-mode::before {content:'';position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/3);border-radius:10px;background:var(--surface);box-shadow:var(--lift);border:1px solid var(--line);box-sizing:border-box}
+.chat-mode[data-mode="1"]::before {transform:translateX(100%)}
+.chat-mode[data-mode="2"]::before {transform:translateX(200%)}
+.workbench .report-chat .chat-mode button {position:relative;padding:5px 2px;background:transparent;border:0;box-shadow:none;font-size:13px;min-height:42px}
+.chat-panes {overflow:clip;--direction:12px}
+.chat-panes[data-back=true]{--direction:-12px}
+.chat-panes>div[hidden]{display:none}
+.chat-panes>div>:is(label,form,.suggestions,p,.chat-links){margin-inline:16px}
+.web-sources {display:grid;gap:12px;padding:16px;max-height:55dvh;overflow:auto;overflow-wrap:anywhere}
+.web-sources label {display:grid;gap:5px}
+.web-sources small,.guide-answer blockquote small {color:var(--muted);display:block}
+.web-sources input {max-width:100%;box-sizing:border-box}
+.chat-links nav {display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}
+.chat-links summary,.guide-answer summary {cursor:pointer;color:var(--accent);font-size:13px;padding-block:8px}
+.guide-answer blockquote,.local-answer {margin:8px 0;padding:10px;border-inline-start:3px solid var(--accent);background:var(--wash);border-radius:8px}
+@media(prefers-reduced-motion:no-preference){
+  .signal-dots i {animation:dot-idle 2.6s var(--lag,0s) ease-in-out infinite}
+  .report-chat:has(.reply-dots) .signal-dots i {animation:dot-active .55s var(--lag,0s) ease-in-out infinite}
+  @keyframes dot-idle {0%,28%,100%{transform:none}14%{transform:translateY(-4px) scale(1.12)}}
+  @keyframes dot-active {0%,100%{transform:none}50%{transform:translateY(-6px) scale(1.15)}}
+  .chat-mode::before {transition:transform .36s cubic-bezier(.2,.75,.25,1)}
+  .chat-panes>div:not([hidden]) {animation:chat-slide .32s var(--settle)}
+  @keyframes chat-slide {from{opacity:.35;transform:translateX(var(--direction))}}
 }
