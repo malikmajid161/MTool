@@ -810,3 +810,37 @@
 @media(prefers-reduced-motion:no-preference){
   .site .limit-row button[aria-pressed=true] {animation:theme-in .32s var(--settle)}
 }
+
+.workbench .tool-layout .hub-main:has(.active-run) {max-width:820px;width:100%;justify-self:center}
+.active-run {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}
+.workbench .active-run h2 {flex:1 1 190px;font-size:18px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+.active-run svg {width:42px;height:42px;padding:9px;border-radius:13px;background:var(--wash);color:var(--accent)}
+.active-run span {font-size:13px;font-weight:600;text-transform:capitalize;color:var(--accent);background:var(--wash);padding:5px 12px;border-radius:20px}
+.workbench .run-progress {margin:0;padding:18px;background:var(--bg);border:1px solid var(--line)}
+.run-progress meter {display:block;width:100%;margin:10px 0}
+.run-progress[data-offline=true] .stream-track i {animation:none;background:var(--muted)}
+.run-progress small {color:var(--muted)}
+.workbench .run-progress .stream-caption span {font-size:14px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.workbench .tool-layout .past-runs > summary {list-style:none;display:flex;align-items:center;gap:10px}
+.past-runs summary::before {content:'';width:16px;height:16px;border:2px solid var(--accent);border-radius:50%;background:linear-gradient(var(--accent) 0 0) 50% 30%/1.5px 5px no-repeat,linear-gradient(var(--accent) 0 0) 65% 54%/5px 1.5px no-repeat}
+.past-runs summary::after {content:'';margin-inline:auto 5px;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.past-runs[open] summary::after {transform:rotate(225deg)}
+:root[data-theme=dark] .workbench .quick-actions a:nth-child(2) {--tone:#56d8c8}
+:root[data-theme=dark] .workbench .quick-actions a:last-child {--tone:#b69aff}
+@media(max-width:540px){
+  .limit-row [role=group] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .site .limit-row button {min-height:44px}
+  .workbench .tool-layout .past-runs {padding:10px 14px}
+  .workbench .active-run h2 {flex-basis:calc(100% - 60px);font-size:16px}
+  .active-run span {margin-left:54px}
+  .workbench .run-progress {padding:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .active-run path {stroke-dasharray:46;animation:run-signal 1.8s ease-in-out infinite}
+  @keyframes run-signal {from{stroke-dashoffset:92}to{stroke-dashoffset:0}}
+  .past-runs summary::after {transition:transform .22s var(--settle)}
+  .workbench .past-runs[open] .history-entry:nth-of-type(-n+4) {animation:browse-in .32s var(--settle) backwards}
+  .past-runs[open] .history-entry:nth-of-type(2) {animation-delay:45ms!important}
+  .past-runs[open] .history-entry:nth-of-type(3) {animation-delay:90ms!important}
+  .past-runs[open] .history-entry:nth-of-type(4) {animation-delay:135ms!important}
+}

@@ -18,7 +18,13 @@ it('shows elapsed time, safe progress, and does not invent a percentage',()=>{
     expect(screen.getByText('Running the tests')).toBeVisible();
     emit('GET https://example.test/?key=private');
     expect(screen.queryByText(/private/)).toBeNull();
-    expect(screen.getByText(/Percentage unavailable/)).toBeVisible();
+    expect(screen.queryByText(/%/)).toBeNull();
+    emit('Step 2 of 5: private');
+    expect(screen.getByLabelText('Current step')).toHaveAttribute('aria-valuenow','2');
+    expect(screen.queryByText(/private/)).toBeNull();
+    emit('Installing DuckDB');
+    expect(screen.queryByLabelText('Current step')).toBeNull();
+    expect(screen.getByText('Installing the tool')).toBeVisible();
     app.unmount();
     expect(stream.close).toHaveBeenCalled();
   } finally {vi.useRealTimers()}

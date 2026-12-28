@@ -24,7 +24,7 @@ export function App() {
   } = useWorkbench(closeDrawer);
 
   if (project && bundledShop(project)) {
-    return <div className="workbench trace desk"><Header/><main id="main"><ChooseProject/></main></div>;
+    return <div className="workbench trace desk"><Header/><main id="main"><ChooseProject forTrace/></main></div>;
   }
 
   return <>

@@ -175,11 +175,18 @@ function ToolForm({
 function Result({ run }: { run: ToolRun }) {
   return (
     <article className="tool-result">
+      {run.status === 'running' ? <header className="active-run">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 12h4l3-8 4 16 3-8h4"/>
+        </svg>
+        <h2>{run.tool_name}</h2>
+        <span>{run.status}</span>
+      </header> : <>
       <div className="proof-strip">
         <b>{run.tool_name}</b>
         <b>{run.outcome || run.status}</b>
       </div>
-      <h2>{run.summary}</h2>
+      <h2>{run.summary}</h2></>}
       {run.status === 'running' ? <ToolProgress key={run.run_id} id={run.run_id} start={run.started_at} /> :
         Number.isFinite(run.duration_ms) && <small>Duration {duration(run.duration_ms)}</small>}
       {run.error && <p role="alert">{run.error}</p>}

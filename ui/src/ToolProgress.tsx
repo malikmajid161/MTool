@@ -49,12 +49,17 @@ export function ToolProgress({id,start}:{id:string;start:string}) {
     return ()=>{clearInterval(timer);source.close()};
   },[id]);
   const began=Date.parse(start);
-  return <section className="run-progress" aria-label="Tool progress">
+  const match=!offline && /^Step (\d+) of (\d+)$/.exec(phase);
+  const index=match ? Number(match[1]) : 0;
+  const count=match ? Number(match[2]) : 0;
+  const numbered=index>0 && index<=count && Number.isSafeInteger(count);
+  return <section className="run-progress" data-offline={offline} aria-label="Tool progress">
     <div className="stream-caption">
       <strong role="status">{offline?'Live stream interrupted. Checking run status.':phase}</strong>
       <span role="timer">Elapsed {Number.isFinite(began)?duration(now-began):'unavailable'}</span>
     </div>
-    <div className="stream-track" aria-hidden="true"><i/></div>
-    <small>Percentage unavailable · No time estimate{last!==undefined?' · Last step '+duration(now-last)+' ago':''}</small>
+    {numbered ? <meter aria-label="Current step" min={1} max={count} value={index} aria-valuenow={index}/> :
+      <div className="stream-track" aria-hidden="true"><i/></div>}
+    <small>{last!==undefined?'Last update '+duration(now-last)+' ago':'Waiting for the first update'}</small>
   </section>;
 }

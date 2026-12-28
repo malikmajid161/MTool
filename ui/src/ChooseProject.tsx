@@ -123,7 +123,7 @@ function Inventory() {
 
 import { ExaminationReport, examine, exams } from './ExaminationReport';
 import type { ExaminationListItem } from '../../contracts/examination';
-export function ChooseProject() {
+export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
   const current = () =>
     new URLSearchParams(location.search).get('examination') || '';
   const [id, setId] = useState(current);
@@ -164,7 +164,7 @@ export function ChooseProject() {
       });
     return () => controller.abort();
   }, [id]);
-  const [tab, setTab] = useState('Scan folder');
+  const [tab, setTab] = useState(forTrace ? 'Project setup' : 'Scan folder');
   const [locked, setLocked] = useState(false);
   const [saved, setSaved] = useState<HealthListItem[]>([]);
   const [error, setError] = useState(false);
@@ -244,8 +244,8 @@ export function ChooseProject() {
     <div className="project-hub">
       <header className="project-title">
         <div>
-          <h1>Projects</h1>
-          <p>Inspect a codebase or pick up a previous review.</p>
+          <h1>{forTrace?'Local trace':'Projects'}</h1>
+          <p>{forTrace?'Choose your project folder to set up a trace. Inspect the folder first, then review the setup steps.':'Inspect a codebase or pick up a previous review.'}</p>
         </div>
 
         <a className="tools-link" href="?tools">
