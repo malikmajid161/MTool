@@ -126,6 +126,19 @@ it('choosing a folder connects it, without running its code', async () => {
   await waitFor(() => expect(sent).toEqual([{ url: '/api/workspace', body: { folder: 'C:/new', allow_runs: false } }]));
 });
 
+it('opens the Unity picker and shows results without leaving Analyze', async () => {
+  const {sent}=stub();
+  render(<ChooseProject/>);
+  const click=vi.spyOn(HTMLInputElement.prototype,'click').mockImplementation(()=>{});
+  fireEvent.click(await screen.findByText('Check Unity scenes and prefabs'));
+  expect(click).toHaveBeenCalledOnce();
+  expect(screen.getByText('Analyze')).toHaveAttribute('aria-pressed','true');
+  const input=screen.getByLabelText('Unity Assets folder');
+  fireEvent.change(input,{target:{files:[{webkitRelativePath:'Assets/Main.unity',size:30,text:async()=>'%YAML 1.1\nm_Script: {fileID: 0}'}]}});
+  expect(await screen.findByText('Main.unity:2')).toBeInTheDocument();
+  expect(sent).toEqual([]);
+});
+
 it('keeps a dedicated GitHub tab alongside the unified Analyze form', async () => {
   const {sent} = stub();
   render(<ChooseProject/>);

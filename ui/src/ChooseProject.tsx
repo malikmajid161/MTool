@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { HealthListItem } from '../../contracts/health';
 import { request } from './api';
 import { inspectFiles } from './inspectFiles';
+import { unityReview } from './unityReview';
 import { ProjectSetup } from './ProjectSetup';
 import { RepositorySetup } from './RepositorySetup';
 import { RemoteCard, startRemote, useRemotes } from './RemoteCards';
@@ -13,6 +14,51 @@ import { SavedReview } from './SavedReview';
 import { ConnectedFolders, connect, useWorkspace } from './ConnectedFolders';
 import './trace-start.css';
 import './projects.css';
+
+type UnityResult = NonNullable<Awaited<ReturnType<typeof unityReview>>>;
+
+function UnityDetails({result}: {result: UnityResult}) {
+  return <section className="review-scope" aria-label="Unity references">
+    <h2>Unity script references</h2>
+    <p>{result.scripts} C# files · {result.inspected} scenes and prefabs read · {result.matched} references matched to local scripts</p>
+    <p>Checks serialized script links in text files up to 16 MiB. External packages may supply unresolved scripts. Gameplay was not tested.</p>
+    {Object.entries({'Empty script references':result.empty,'Unresolved in selected folder':result.external,'Skipped files':result.skipped}).map(([label, paths]) =>
+      paths.length ? <details key={label}><summary>{label} ({paths.length})</summary>
+        {paths.map(path => <div key={path}><code>{path}</code></div>)}
+      </details> : <p key={label}>{label} · 0</p>)}
+  </section>;
+}
+
+function UnityPicker() {
+  const input=useRef<HTMLInputElement>(null);
+  const [result,setResult]=useState<UnityResult>();
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const active=useRef<AbortController | null>(null);
+  useEffect(()=>()=>active.current?.abort(),[]);
+  return <>
+    <button type="button" disabled={busy} onClick={()=>input.current?.click()}>Check Unity scenes and prefabs</button>
+    <input hidden aria-label="Unity Assets folder" ref={input} type="file" multiple {...{webkitdirectory:''}} onChange={async e=>{
+      const files=Array.from(e.currentTarget.files ?? []);
+      e.currentTarget.value='';
+      if (!files.length) return;
+      const job=active.current=new AbortController();
+      setBusy(true);
+      setResult(undefined);
+      setMessage('Reading Unity files…');
+      try {
+        const next=await unityReview(files,job.signal);
+        if (job.signal.aborted) return;
+        setResult(next);
+        setMessage(next ? 'Unity check finished.' : 'No Unity files detected. Choose the Assets folder containing scenes or prefabs.');
+      } catch {
+        if (!job.signal.aborted) setMessage('Could not read Unity files. Choose the Assets folder again.');
+      } finally { if (!job.signal.aborted) setBusy(false); }
+    }}/>
+    <small role="status">{message || 'Choose your Unity Assets folder. Files stay on this device.'}</small>
+    {result && <UnityDetails result={result}/>}
+  </>;
+}
 
 function Inventory() {
   const [data, setData] = useState<Awaited<ReturnType<typeof inspectFiles>>>();
@@ -88,15 +134,7 @@ function Inventory() {
       </div>
       {data && (
         <div className="inventory">
-          {data.unity && <section className="review-scope" aria-label="Unity references">
-            <h2>Unity script references</h2>
-            <p>{data.unity.scripts} C# files · {data.unity.inspected} scenes and prefabs read · {data.unity.matched} references matched to local scripts</p>
-            <p>Checks serialized script links in text files up to 16 MiB. External packages may supply unresolved scripts. Gameplay was not tested.</p>
-            {Object.entries({'Empty script references':data.unity.empty,'Unresolved in selected folder':data.unity.external,'Skipped files':data.unity.skipped}).map(([label, paths]) =>
-              paths.length ? <details key={label}><summary>{label} ({paths.length})</summary>
-                {paths.map(path => <div key={path}><code>{path}</code></div>)}
-              </details> : <p key={label}>{label} · 0</p>)}
-          </section>}
+          {data.unity && <UnityDetails result={data.unity}/>}
           <h2>Technology inventory</h2>
           <p>
             {data.count} files included · {data.skipped.length} files skipped
@@ -307,7 +345,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
                 <span>Check folders again by itself after big changes
                 <small>5 new files, 10 changes in total, or a change to dependencies, configuration or a database schema.</small></span>
               </label>
-              <button type="button" onClick={() => setTab('Scan folder')}>Check Unity scenes and prefabs</button>
+              <UnityPicker/>
               <ConnectedFolders {...workspace} open={(next, problem) => { open(next); if (problem) window.history.replaceState(null, '', '?examination=' + encodeURIComponent(next) + '#finding-' + encodeURIComponent(problem)); }}>
                 {remotes.items.length > 0 && remotes.items.map((item, i) => <RemoteCard key={item.kind + item.id} item={item} unfold={i === 0} again={async (x) => remotes.add(await startRemote({ kind: x.kind, value: x.target }))} />)}
               </ConnectedFolders>
