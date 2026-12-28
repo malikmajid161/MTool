@@ -27,7 +27,15 @@ export interface NewSiteCheck {
   flows?: SiteFlow[];
 }
 
+export interface Interaction {
+  label: string;
+  detail: string;
+  state: "observed" | "problem" | "skipped";
+  shot?: string;
+}
+
 export interface SitePage {
+  interactions?: Interaction[];
   controls?: {links:number; forms:number; buttons:number; fields:number};
   page_id: string;
   url: string;
@@ -100,6 +108,7 @@ export interface SiteCheckListItem {
 }
 
 export interface SiteEvent {
+  shot?: string;
   type: "progress" | "done";
   step: string;
   pages_done: number;

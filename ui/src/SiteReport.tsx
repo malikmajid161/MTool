@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SiteCheck } from '../../contracts/site';
 
-function Shot({ src, label }: { src: string | null; label: string }) {
+export function Shot({ src, label }: { src: string | null; label: string }) {
   return (
     <div>
       {label}
@@ -201,7 +201,18 @@ export function SiteReport({ check }: { check: SiteCheck }) {
               {page.controls && <section className="review-scope" aria-label="Controls found">
                 <strong>On this page</strong>
                 <p>{page.controls.links} links · {page.controls.buttons} buttons · {page.controls.forms} forms · {page.controls.fields} fields</p>
-                <small>Counts reflect the desktop page. Interaction tests only run for configured flows.</small>
+                <small>Desktop inventory. {page.interactions ? 'Automatic clicks run offline. Form tests use copies of fields without submitting data.' : 'No automatic interaction log for this capture.'}</small>
+              </section>}
+              {!!page.interactions?.length && <section className="action-log">
+                {page.interactions.filter(row=>row.state==='problem').map((row,i)=><article key={i}>
+                  <strong>{row.label}</strong><p>{row.detail}</p>
+                  {row.shot && <Shot src={row.shot} label="Click target highlighted in red" />}
+                </article>)}
+                <details open><summary>Control log ({page.interactions.length})</summary>
+                  {page.interactions.map((row,i)=><div className="control-row" key={i}>
+                    <strong>{row.label}</strong><span>{row.state} · {row.detail}</span>
+                  </div>)}
+                </details>
               </section>}
               <p className="capture-note">Saved screenshots from the check started <time dateTime={check.started_at}>{new Date(check.started_at).toLocaleString()}</time></p>
               <div className="shots">

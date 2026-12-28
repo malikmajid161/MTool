@@ -11,7 +11,7 @@ import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
 import type { NewSiteCheck, SiteCheck, SiteEvent } from '../../contracts/site';
 import { SiteForm } from './SiteForm';
-import { SiteReport } from './SiteReport';
+import { SiteReport, Shot } from './SiteReport';
 import { Header } from './Header';
 import { App } from './App';
 import './site.css';
@@ -63,6 +63,7 @@ export function Site({ id = '' }: { id?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [check, setCheck] = useState<SiteCheck>();
+  const [history, setHistory] = useState<SiteEvent[]>([]);
   const [progress, setProgress] = useState<SiteEvent>();
   async function start(request: NewSiteCheck) {
     setBusy(true);
@@ -96,6 +97,8 @@ export function Site({ id = '' }: { id?: string }) {
       setError('Invalid check address.');
       return;
     }
+    setHistory([]);
+    setProgress(undefined);
     const path = endpoint + '/' + id;
     let closed = false,
       sequence = 0;
@@ -128,7 +131,7 @@ export function Site({ id = '' }: { id?: string }) {
                 Number.isInteger(event.pages_done) &&
                 Number.isInteger(event.pages_found)
               )
-                setProgress(event);
+                { setProgress(event); setHistory(prev=>[event,...prev.slice(0,11)]); }
               if (event.type === 'done' || event.pages_done > pagesDone) {
                 pagesDone = event.pages_done;
                 void read();
@@ -180,6 +183,13 @@ export function Site({ id = '' }: { id?: string }) {
               />
             </p>
           )}
+          {check?.status === 'running' && history.length>0 && <section className="action-log">
+            <h2>Recent browser activity</h2>
+            {history.map((event,i)=><div className="control-row" key={event.at+i}>
+              <time>{new Date(event.at).toLocaleTimeString()}</time>
+              <div>{event.step}{event.shot && <Shot src={event.shot} label="Click target" />}</div>
+            </div>)}
+          </section>}
           {check && <SiteReport check={check} />}
         </>
       ) : (
