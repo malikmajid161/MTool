@@ -502,6 +502,7 @@ export function ExaminationReport({
             )}
             <div>{step.message}</div>
             <small>
+              {step.status==='done' && step.checked?.files!=null && <span>{step.checked.files} source files checked · </span>}
               {step.tools.join(', ')} · {step.found} findings ·{' '}
               {step.duration_ms} ms
             </small>

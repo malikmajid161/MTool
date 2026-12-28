@@ -483,3 +483,8 @@ it('distinguishes Unity cache packages from game code', async () => {
   render(<ExaminationReport id="scan1" open={vi.fn()}/>);
   expect(await screen.findByRole('region',{name:'Review scope'})).toHaveTextContent('Unity package cache');
 });
+it('shows the source count only on completed steps',async()=>{
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,steps:[{...report.steps[0],status:'done',checked:{files:17},tools:[],duration_ms:30,found:0}]}))
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>)
+ expect(await screen.findByText(/17 source files checked/)).toBeTruthy()
+})

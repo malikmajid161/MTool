@@ -1,6 +1,8 @@
 # Codex status
 
 ## Now
+
+- Local integration after Claude's per-step count change. Added searchable source receipts, counts on completed steps, editor links for local files, GitHub links for remote reports, step details, explicit Unity scope, live DOM/load/heartbeat events, browser capture retention and one consolidated website gallery with findings above the screenshots. Scope change uses separate Unity history so cache exclusions aren't called repairs. Tested a local 50-page budget with 11 actual pages and all 22 capture URLs. One layout-shift warning on trace. No form flows in that scan. HTML improvements remain bounded to standalone files. Runtime gameplay, all button actions, VS Code OS dispatch and NVDA speech have not been verified. Local updated backend on 4318. No hosted deployment of these changes.
 - X4 recipe library delivered: saved cases, draft label, paired backend proof, explicit build choice, one run at a time, backend status and per-case evidence, plus link after saving. 126 UI tests and build passed; production Edge fixture checks passed light/dark at 360/1280/1920. Live API inspected; current server uses Demo shop, intentionally hidden. Real-project recipe replay remains unverified. See R016 for review and remaining integration needs.
 - Git history UI ready for review. Last change on findings, opt-in default check trace, masked past credentials and explicit survey limits. Build and 122 tests passed, Edge 360px passed. See R008 and R013 for Windows limitations. R009 and R012 answered.
 - LearnAI Windows integration at 9b55bc5 finished in 151s, five checks ran and eleven skipped. R012 needs Claude for responsiveness and explicit survey coverage. Added map warning, build and four Companion tests passed, Edge checked 360 and 1280.
