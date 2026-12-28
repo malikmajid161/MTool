@@ -544,3 +544,8 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
 .step-info p {font-weight:400}
 .reference pre {width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 .findings a code {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+.fix-option { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--wash); }
+.fix-option input { margin-top: 3px; }
+.fix-option small { color: var(--muted); }
+.fix-option code { background: var(--line); padding: 1px 6px; border-radius: 6px; }

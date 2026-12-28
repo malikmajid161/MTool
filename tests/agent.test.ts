@@ -298,3 +298,27 @@ test("on a git repo the survey counts tracked source, not generated files (R013-
   assert.ok(!s.structure.some((x) => x.path === "generated"), "untracked generated tree is not surveyed");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("the apply route can put the fix in a new copy of the folder, leaving the original untouched", async () => {
+  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import("node:fs/promises"); const { existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os"); const { basename, join } = await import("node:path");
+  const { applyRepair } = await import("../src/agent/fix.ts"); const { deterministicRepairs } = await import("../src/agent/repair.ts");
+  const parent = await mkdtemp(join(tmpdir(), "mtool-copy-")), root = join(parent, "app");
+  const output = join(parent, "out"); await mkdir(root, { recursive: true });
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", version: "0.0.1", scripts: {} }));
+  const e = newExamination(root, false);
+  e.steps = [{ id: "delivery", name: "Delivery and documents", why: "", tools: [], runs: false, status: "ran" } as never];
+  e.problems = [{ id: "d1", step: "delivery", area: "delivery", severity: "warning", title: "The project has no README", why: "", fix: "", evidence: [], state: "new", proof: "static" } as never];
+  await deterministicRepairs(e, output);
+  assert.ok(e.problems[0]!.repair?.plan_id, "the deterministic repair prepared a plan");
+  const result = await applyRepair(e, "d1", e.problems[0]!.repair!.plan_id, output, true);
+  assert.equal(result.status, "applied");
+  assert.ok(result.folder && basename(result.folder) === "app-mtool-fixes", "the new sibling folder was created");
+  assert.ok(!existsSync(join(root, "README.md")), "the original folder was NOT touched");
+  assert.ok(existsSync(join(result.folder!, "README.md")), "the README was written in the new copy");
+  // Collision: a second apply picks the next free name.
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", version: "0.0.1", scripts: {} })); // reset marker
+  const again = await applyRepair(e, "d1", e.problems[0]!.repair!.plan_id, output, true);
+  assert.equal(again.status, "applied"); assert.equal(basename(again.folder!), "app-mtool-fixes-1");
+  await rm(parent, { recursive: true, force: true });
+});

@@ -224,10 +224,10 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         res.end();
       },
       "POST examinations/:id/problems/:pid/apply": async (req, res, [id, pid]) => {
-        const e = await load(id!), { plan_id } = await readBody(req);
+        const e = await load(id!), { plan_id, into_new_folder } = await readBody(req);
         if (typeof plan_id !== "string") throw new RequestError(400, "not_approved", "Send the plan_id of the proven fix");
         jobs.assertFree();
-        const result = await jobs.run<ExaminationEvent, AppliedFix>("examination", id!, () => applyRepair(e, pid!, plan_id, output));
+        const result = await jobs.run<ExaminationEvent, AppliedFix>("examination", id!, () => applyRepair(e, pid!, plan_id, output, into_new_folder === true));
         if (result.status !== "applied") { json(res, 200, result); return; }
         // A fresh full report, so the user sees the fix in context.
         const next = newExamination(e.folder, e.runs), stop = new AbortController();

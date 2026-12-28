@@ -35,6 +35,7 @@ export function FolderFixes({
   },[data]);
   const [guide, showGuide] = useState(false);
   const [attempt, setAttempt] = useState('');
+  const [intoNewFolder, setIntoNewFolder] = useState(true);
   const id = data.examination_id;
   useEffect(()=>{
     if(target?.report!==id)return;
@@ -130,6 +131,16 @@ export function FolderFixes({
                       {plan.retest}
                     </p>
                     {!attempt && (
+                      <label className="fix-option">
+                        <input type="checkbox" checked={intoNewFolder} onChange={(e) => setIntoNewFolder(e.target.checked)} />
+                        <span>
+                          Apply in a new folder next to this one, so the original stays untouched.
+                          <br />
+                          <small>Mtool will create <code>{(data.folder || '').split(/[\\/]/).pop()}-mtool-fixes</code> as a sibling of this project, apply the change there and re-run the check.</small>
+                        </span>
+                      </label>
+                    )}
+                    {!attempt && (
                       <button
                         className="primary"
                         disabled={pending}
@@ -155,6 +166,7 @@ export function FolderFixes({
                                 },
                                 body: JSON.stringify({
                                   plan_id: plan.plan_id,
+                                  into_new_folder: intoNewFolder,
                                 }),
                               },
                             );

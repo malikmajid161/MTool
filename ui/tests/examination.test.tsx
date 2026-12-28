@@ -264,9 +264,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   expect(api.mock.calls[1][0]).toBe(
     '/api/examinations/scan1/problems/p0/apply',
   );
-  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({
-    plan_id: 'plan1',
-  });
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ plan_id: 'plan1', into_new_folder: true });
 });
 it('blocks another approval after a stale plan and offers a fresh scan', async () => {
   const repair = {
