@@ -1157,3 +1157,15 @@
 @media(pointer:coarse){
   .workbench .recent input[type="search"],.workbench .recent > div:first-child button {min-height:44px}
 }
+
+@media(prefers-reduced-motion:no-preference){
+  .report-chat:has(.reply-dots) :is(.chat-title h2,.assistant-head)::before {
+    animation:assistant-wave .55s ease-in-out 2;
+  }
+  @keyframes assistant-wave {
+    0%,100% {transform:translateY(0);box-shadow:14px 0 #f1bd48,28px 0 #36bf78}
+    22% {transform:translateY(-5px);box-shadow:14px 5px #f1bd48,28px 5px #36bf78}
+    48% {transform:translateY(0);box-shadow:14px -5px #f1bd48,28px 0 #36bf78}
+    74% {transform:translateY(0);box-shadow:14px 0 #f1bd48,28px -5px #36bf78}
+  }
+}

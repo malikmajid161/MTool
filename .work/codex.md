@@ -135,3 +135,5 @@ Saved review local fix disclosure now uses a wrench and rotating chevron. Edge l
 Hidden scrollbar chrome across the workbench outside forced colors. Build passed. Edge confirmed hidden page, dialog and conversation bars and 542px PageDown scroll.
 
 Recent search placeholder now fits Home and Activity at 320, 360, 541, 768, 1024 and 1440 CSS pixels in Edge. Build passed.
+
+Assistant now handles M tools purpose questions and repeats the header wave per message. Build and three chat tests passed. Edge confirmed two consecutive waves and correct topic links.

@@ -26,6 +26,9 @@ async function sources(signal:AbortSignal) {
 }
 
 const topics = [
+  [/\b(?:purpose|what is|what does|explain|tell me about|introduce)\b.*\b(?:m[ -]?tools?|this (?:app|tool))\b|\bm[ -]?tools?\b.*\b(?:purpose|kya|kia|kis liye|kaam|used for)\b|^m[ -]?tools?[?!.]*$/i,
+    'Mtool checks websites and source code, helps you trace failures, and tests proposed fixes in a copy. For supported fixes, it asks for your approval before changing your project, then runs the check again.',
+    'Explore Mtool','/'],
   [/\b(website|site|url|links?|pages?|accessibility)\b/i, 'Enter the website address and confirm you have permission. Set a page limit, then start the check. Open the report to compare desktop and mobile captures.', 'Open website check','?site'],
   [/\b(recipes?|repeat|regression)\b/i, 'Open Recipes to rerun saved cases. Choose a configured project first if there are no recipes.', 'Browse recipes','?recipes'],
   [/\b(trace|failure|bug|api|database|failed|error)\b/i,'Choose a configured project. Compare a passing case with a failing one and look for the first difference across browser, API and database evidence.', 'Start a local trace','?trace'],
@@ -171,6 +174,7 @@ function Conversation({source}:{source?:Source}) {
 }
 
 const paths = {
+  '/': ['Inspect','Trace','Recheck'],
   '?site': ['URL','Check','Report'],
   '?trace': ['Project','Trace','Evidence'],
   '?recipes': ['Project','Recipe','Rerun'],
@@ -180,7 +184,8 @@ const paths = {
 };
 
 function GuideReply({text}:{text:string}){
-  const match=topics.find(([pattern])=>pattern.test(text));
+  const query=text.replace(/\bm[ -]?tools?\b/gi,'Mtool').replace(/\s+/g,' ').trim();
+  const match=topics.find(([pattern])=>pattern.test(query));
   if(!match)return <Answer text="I can help with Mtool workflows. Try asking about websites, projects, tools, reports, recipes or tracing a bug."/>;
   return <article className="guide-answer">
     <ol className="answer-path" aria-label="Suggested workflow">

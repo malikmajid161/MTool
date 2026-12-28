@@ -32,3 +32,16 @@ it('answers a workflow question without sending the prompt or starting a check',
   expect(screen.getByRole('list',{name:'Suggested workflow'}).children).toHaveLength(3);
   expect(get).not.toHaveBeenCalled();
 });
+
+it('restarts the dots and explains Mtool on a follow-up',async()=>{
+  render(<ReportChat guide/>);
+  const send=()=> {
+    fireEvent.change(screen.getByLabelText('Ask the guide'),{target:{value:'tell me teh purpose of this M tools'}});
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(screen.getByRole('status').querySelectorAll('i')).toHaveLength(3);
+  };
+  send();
+  await screen.findByRole('link',{name:/Explore Mtool/},{timeout:2400});
+  send();
+  expect(screen.queryByText('Open toolbox')).toBeNull();
+});
