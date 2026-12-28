@@ -1257,3 +1257,6 @@
 .host-setup {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;padding:24px;margin-block:32px;border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin-top:100px}
 .host-setup code {display:block;padding:12px;background:var(--bg);border-radius:10px}
 .host-reports {padding:20px}
+.report-chat .report-stream {display:grid;gap:8px}
+.report-chat .report-stream small {color:var(--muted);line-height:1.5}
+.report-chat .report-stream p {white-space:pre-wrap;overflow-wrap:anywhere}

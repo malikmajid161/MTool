@@ -69,7 +69,7 @@ export function Welcome(){
           </a>
         </nav>
         {hosted && <section id="setup" className="host-setup">
-          <div><h2>On this device</h2><p>Review files, public GitHub repositories and website markup. Checks run in your browser. Only summaries stay in this tab.</p></div>
+          <div><h2>Where checks run</h2><p>Your browser checks files and public GitHub repositories. Website scans send the URL to Mtool’s hosted scanner. This tab keeps report summaries.</p></div>
           <div><h3>Need full project access?</h3><p>Run npm start in the Mtool folder on your computer. Open the local workbench there for live scans, tests and fixes. Phone pairing is unavailable.</p></div>
         </section>}
         <ProjectGuide/>

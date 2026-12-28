@@ -87,3 +87,27 @@ it('opens a preview workflow instead of downloading a skill',async()=>{
   fireEvent.click(screen.getByLabelText('Send message'));
   expect(await screen.findByText('Preview UI changes',{},{timeout:2400})).toBeVisible();
 });
+import {EventStream} from './setup';
+import {act} from '@testing-library/react';
+it('streams only on request, cites report findings and closes the connection',async()=>{
+ const get=vi.spyOn(globalThis,'fetch').mockImplementation(async url=>Response.json(
+   String(url).endsWith('/ex1')?{examination_id:'ex1',problems:[{id:'p1',title:'Missing route',area:'api',why:'Missing',fix:'Register'}]}:
+   String(url).endsWith('examinations')?[{examination_id:'ex1',project:'test',status:'finished'}]:[]));
+ try{
+   render(<ReportChat/>);
+   fireEvent.change(await screen.findByRole('searchbox'),{target:{value:'route & fix'}});
+   fireEvent.click(screen.getByRole('button',{name:'Search'}));
+   expect(EventStream.instances).toHaveLength(0);
+   fireEvent.click(await screen.findByRole('button',{name:'Ask AI'},{timeout:3000}));
+   const s=EventStream.instances[0];
+   expect(s.url).toBe('/api/examinations/ex1/chat?q=route%20%26%20fix');
+   const emit=(v:unknown)=>act(()=>s.onmessage?.({data:JSON.stringify(v)}));
+   emit({kind:'status',state:'ready'});emit({kind:'sources',ids:['p1','bogus']});
+   emit({kind:'delta',text:'First part'});
+   expect(screen.getByText('First part')).toBeVisible();
+   emit({kind:'delta',text:' done'});emit({kind:'done'});
+   expect(screen.getByText('First part done')).toBeVisible();
+   expect(screen.getByRole('link',{name:/p1 · Missing route/})).toHaveAttribute('href','?examination=ex1#finding-p1');
+   expect(s.close).toHaveBeenCalled();
+ }finally{get.mockRestore()}
+});

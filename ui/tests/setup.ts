@@ -4,7 +4,7 @@ import { cleanup } from '@testing-library/react';
 import type { ProgressEvent } from '../../contracts/evidence';
 
 afterEach(cleanup);
-Object.defineProperty(window, 'matchMedia', { writable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
+if(typeof window!=='undefined')Object.defineProperty(window, 'matchMedia', { writable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
 
 export class EventStream {
   static instances: EventStream[] = [];

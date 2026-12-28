@@ -1,13 +1,13 @@
-import {useState} from 'react';
+import {useState,useRef,useEffect} from 'react';
 import {Header} from './Header';
 import {Welcome} from './Welcome';
-import {fromGitHub,pageSource,webAddress} from './remote-input';
+import {scanRepository,scanSite} from './remote-input';
 import {DisclosureIcon} from './DisclosureIcon';
 import './browser-desk.css';
 
 const screens={
  projects:['Projects','Choose a source to start your review.','folder'],
- site:['Website check','Check one page for a title, heading, viewport and image descriptions.','globe'],
+ site:['Website check','Follow internal links and check page status, metadata and accessibility markup.','globe'],
  trace:['Local trace','Compare two response bodies line by line. The first difference is a starting point for investigation.','branch'],
  tools:['Toolbox','Validate and format JSON in this browser.','setup'],
  activity:['Activity','Recent browser checks in this tab. Closing it clears the history.','watch'],
@@ -52,6 +52,9 @@ function Desk({route}:{route:Route}){
   const [error,fail]=useState(''),[output,show]=useState('');
   const [result,report]=useState<Entry>();
   const [busy,setBusy]=useState(false);
+  const [progress,update]=useState('');
+  const active=useRef<AbortController|null>(null);
+  useEffect(()=>()=>active.current?.abort(),[]);
   const [files,setFiles]=useState<File[]>([]);
   const [mode,choose]=useState(route==='site'?(new URLSearchParams(location.search).has('paste')?'Paste HTML':'Website'):new URLSearchParams(location.search).has('github')?'GitHub':'Files');
   const [address,setAddress]=useState('');
@@ -62,12 +65,24 @@ function Desk({route}:{route:Route}){
   function reset(){fail('');show('');report(undefined)}
   async function run(){
     reset();setBusy(true);
+    const controller=new AbortController();
+    active.current=controller;
+    update('Starting…');
     try{
       const issues:string[]=[];
       let summary='';
-      if(route==='projects'&&mode!=='Website'){
-        const repo=mode==='GitHub'?await fromGitHub(address):undefined;
-        const selected=repo?.files??files;
+      if(mode==='GitHub'){
+        const r=await scanRepository(address,update,controller.signal,inspectMarkup);
+        summary=r.slug+' · '+r.checked+' of '+r.total+' files inspected · '+r.skipped+' skipped · '+r.failed+' unread';
+        for(const issue of r.issues)issues.push(issue);
+        if(r.failed)issues.push('Incomplete scan. Review unread paths below.');
+        show('Commit '+r.revision.slice(0,10)+'\n'+r.lines.join('\n'));
+      }else if(mode==='Website'){
+        if(!permission)throw Error('Confirm permission to check this site.');
+        const r=await scanSite(address,update,controller.signal);
+        summary=r.summary;issues.push(...r.issues);show(r.lines.join('\n'));
+      }else if(route==='projects'){
+        const selected=files;
         if(!selected.length||selected.length>20||selected.some(f=>f.size>500000))throw Error('Select 1–20 files, up to 500 KB each.');
         const lines=[];
         for(const [i,file] of selected.entries()){
@@ -81,11 +96,9 @@ function Desk({route}:{route:Route}){
           }else if(/^(<<<<<<< |>>>>>>> )/m.test(text))issues.push(prefix+'Possible unresolved merge marker.');
           lines.push(prefix+file.name+' · '+(text?text.split('\n').length:0)+' lines');
         }
-        summary=repo?repo.slug+' · '+selected.length+' of '+repo.total+(repo.truncated?'+':'')+' eligible files inspected':selected.length+' files inspected';show(lines.join('\n'));
-      }else if(route==='site'||mode==='Website'){
-        if(mode==='Website'&&!permission)throw Error('Confirm permission to check this site.');
-        const source=mode==='Website'?await pageSource(address):left;
-        issues.push(...inspectMarkup(source));summary=(mode==='Website'?new URL(webAddress(address)).hostname+' · ':'')+'4 markup checks completed';
+        summary=selected.length+' files inspected';show(lines.join('\n'));
+      }else if(route==='site'){
+        issues.push(...inspectMarkup(left));summary='4 markup checks completed';
       }else if(route==='tools'){
         let parsed;
         try{parsed=JSON.parse(left)}catch{throw Error('Invalid JSON. Check the quotes, commas and brackets.')}
@@ -105,7 +118,7 @@ function Desk({route}:{route:Route}){
       report(entry);
       const next=[entry,...rows].slice(0,30);save(next);
       try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{fail('This browser blocked history storage.')}
-    }catch(e){fail(e instanceof Error?e.message:'Could not read this input.')}
+    }catch(e){fail(controller.signal.aborted?'Scan stopped.':e instanceof Error?e.message:'Could not read this input.')}
     finally{setBusy(false)}
   }
   return <div className="workbench browser-desk"><Header/><main id="main">
@@ -125,7 +138,7 @@ function Desk({route}:{route:Route}){
       </div>}
       {remote?<><label>{mode==='GitHub'?'Public GitHub repository':'Website URL'}
         <input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} value={address} disabled={busy} placeholder={mode==='GitHub'?'owner/repository':'https://example.com'} onChange={e=>{reset();allow(false);setAddress(e.target.value)}}/>
-        <small>{mode==='GitHub'?'Checks up to 5 public files for HTML structure, JSON syntax or merge markers.':'Checks source HTML only. Use the final HTTPS URL. Some sites block browser access.'}</small></label>
+        <small>{mode==='GitHub'?'Checks all readable text files up to 2 MB each for conflict markers, plus HTML, JSON and CSS checks. No code runs.':'Sends the URL to Mtool for an HTTPS scan of up to 30 pages or 40 seconds. No scripts or forms run. Avoid private links.'}</small></label>
         {mode==='Website'&&<><label className="site-consent"><input type="checkbox" disabled={busy} checked={permission} onChange={e=>allow(e.target.checked)}/>I have permission to check this page</label>
         {route==='projects'&&<a className="paste-option" href="?site&paste">Paste HTML instead</a>}</>}</>:
       route==='projects'?<label>Project files<input type="file" multiple disabled={busy} accept=".html,.htm,.json,.js,.ts,.tsx,.jsx,.css,.py,.txt" onChange={e=>{reset();setFiles(Array.from(e.target.files??[]))}}/><small>Up to 20 files · 500 KB per file</small></label>:
@@ -133,6 +146,7 @@ function Desk({route}:{route:Route}){
       {route==='trace'&&<label>Actual response<textarea spellCheck={false} maxLength={500000} value={right} onChange={e=>{reset();compare(e.target.value)}}/></label>}
       <button className="primary" onClick={run} disabled={busy||(remote?!address.trim()||(mode==='Website'&&!permission):route==='projects'?!files.length:!left.trim()||(route==='trace'&&!right.trim()))}>
         {busy?'Reading…':mode==='GitHub'?'Inspect repository':mode==='Website'?'Check website':route==='site'?'Check markup':route==='projects'?'Inspect files':route==='trace'?'Compare responses':'Format JSON'}</button>
+      {busy&&remote&&<div className="scan-progress"><progress aria-label="Scan running"/><p role="status">{progress}</p><button onClick={()=>active.current?.abort()}>Stop scan</button></div>}
       {error&&<p role="alert">{error}</p>}
     </section>
     {result&&<section role="status"><h2>{result.summary}</h2>{output&&<pre>{output}</pre>}{result.issues.map((s,i)=><p key={i}>{s}</p>)}<a href="?activity">View activity</a></section>}</>}
