@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:hosted": "tsc --noEmit && vite build --mode hosted --outDir dist-hosted",
+    "build:hosted": "tsc --noEmit && vite build --mode hosted --outDir dist-hosted && esbuild hosted-api/scan.mjs --bundle --platform=node --format=esm --outfile=dist-hosted/api/scan.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
@@ -25,7 +25,10 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "esbuild": "^0.28.2",
+    "ipaddr.js": "^2.2.0",
     "jsdom": "^27.2.0",
+    "parse5": "^8.1.1",
     "typescript": "^5.9.3",
     "vite": "^7.2.0",
     "vitest": "^4.0.0"

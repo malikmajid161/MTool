@@ -157,7 +157,23 @@ export function Command({ folder }: { folder: string }) {
 }
 
 type Row = { kind: string; message: string; where?: string; at: string };
+const watchLabels = new Map([
+  ['started','Browser started'], ['navigated','Page navigation'],
+  ['console','Console error'], ['script-error','Script error'],
+  ['failed-request','Request failed'], ['bad-response','HTTP error'],
+  ['stopped','Watcher stopped'], ['error','Could not watch page']
+]);
+function WatchTime({start,last}:{start:number;last:number}) {
+  const [now,tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => tick(Date.now()),1000);
+    return () => window.clearInterval(timer);
+  },[]);
+  const seconds = (t:number) => Math.max(0,Math.floor((now-t)/1000));
+  return <small role="timer">Elapsed {seconds(start)}s {last > 0 && ' · Last event '+seconds(last)+'s ago'}</small>;
+}
 export function LiveWatch() {
+  const [stats,update] = useState({start:0,last:0,pages:0,errors:0,requests:0});
   const [url, setUrl] = useState(''),
     [rows, setRows] = useState<Row[]>([]),
     [error, setError] = useState(''),
@@ -200,6 +216,7 @@ export function LiveWatch() {
         '/api/observe?url=' + encodeURIComponent(u.href),
       );
       stream.current = s;
+      update({start:Date.now(),last:0,pages:0,errors:0,requests:0});
       setActive(true);
       s.onerror = () => {
         if (stream.current === s) {
@@ -218,6 +235,10 @@ export function LiveWatch() {
             (row.where != null && typeof row.where !== 'string')
           )
             throw Error();
+          const last = Date.now();
+          update(old=>({...old,last,pages:old.pages+Number(row.kind==='navigated'),
+            errors:old.errors+Number(['console','script-error'].includes(row.kind)),
+            requests:old.requests+Number(['failed-request','bad-response'].includes(row.kind))}));
           setRows((old) => [...old.slice(-199), row]);
           if (['error', 'stopped'].includes(row.kind)) stop();
         } catch {
@@ -240,7 +261,7 @@ export function LiveWatch() {
     >
       <summary><DisclosureIcon name="watch"/>Live watch{active ? ' · active' : ''}</summary>
       <p>
-        Open one page in a separate browser and follow the latest 200 events.
+        Watch one page in a separate browser. For a multi-page scan, use Start check above.
         Closing this panel stops watching.
       </p>
       <label>
@@ -265,12 +286,19 @@ export function LiveWatch() {
         {active ? 'Stop watching' : 'Start watching'}
       </button>
       {error && <p role="alert">{error}</p>}
+      {(active || rows.length>0) && <section className="watch-progress" data-live={active} aria-label="Watch session">
+        <strong role="status">{!active ? 'Watching stopped' : stats.pages ? 'Listening for browser errors' : rows.length ? 'Opening the page…' : 'Connecting to the watcher…'}</strong>
+        {active && <WatchTime start={stats.start} last={stats.last}/>}
+        {active && stats.pages>0 && <p>New navigations and errors appear below. A quiet page may produce no more events.</p>}
+        <div>Navigations {stats.pages} · Script and console errors {stats.errors} · Request problems {stats.requests}</div>
+        {rows.length===200 && <small>Showing the latest 200 events</small>}
+      </section>}
       <div ref={log} tabIndex={0} onScroll={({currentTarget: el}) => {
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }} role="log" aria-label="Page events">
         {rows.map((r, i) => (
           <div className="tool-row" data-kind={r.kind} key={r.at + i}>
-            <strong>{display(r.kind)}</strong> ·{' '}
+            <strong>{watchLabels.get(r.kind) ?? display(r.kind)}</strong> ·{' '}
             {new Date(r.at).toLocaleTimeString()}
             <pre>{display(r.message)}</pre>
             {r.where && <code>{display(r.where)}</code>}

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { HealthProblem } from '../../contracts/health';
 import {DisclosureIcon} from './DisclosureIcon';
 import { request } from './api';
+import type {ChatEvent} from '../../contracts/report-chat';
 
 type Source = { key:string; label:string; date:string; url:string; id:string; field:string };
 type Turn = { id:number; text:string; context:string; hits:HealthProblem[] };
@@ -57,7 +58,7 @@ export function ReportChat({guide=false}:{guide?:boolean}) {
     </div>
     <div className="chat-panes" data-back={backward}>
       <div hidden={mode!==0}><Conversation key="guide"/></div>
-      <div hidden={mode!==1}>{hosted ? <section className="host-reports"><h3>Your reports stay on this computer</h3><p>Start Mtool locally to search findings and review saved checks.</p><a href={destination('?activity')}>Open local activity</a></section> : reports && <Reports/>}</div>
+      <div hidden={mode!==1}>{hosted ? <section className="host-reports"><h3>Reports from this tab</h3><p>Review the browser checks you ran in this tab.</p><a href={destination('?activity')}>Open activity</a></section> : reports && <Reports/>}</div>
 
     </div>
   </>;
@@ -98,6 +99,54 @@ function SearchFallback({unresolved=false}:{unresolved?:boolean}){
   return <article className="search-fallback">
     <strong>{unresolved?'Let’s narrow it down.':'No matching local information.'}</strong>
     <span>Live web search is unavailable. Try the exact error or look for a matching finding in Saved reports.</span>
+  </article>;
+}
+
+function ReportStream({source,question,rows}:{source:Source;question:string;rows:HealthProblem[]}){
+  const ref=useRef<EventSource|null>(null);
+  const [ids,cite]=useState<string[]>([]);
+  const [reply,append]=useState('');
+  const [busy,working]=useState(false);
+  const [notice,say]=useState('');
+  useEffect(()=>()=>{ref.current?.close();ref.current=null},[]);
+  function stop(message:string){
+    ref.current?.close();ref.current=null;
+    working(false);say(message);
+  }
+  function ask(){
+    if(ref.current)return;
+    append('');cite([]);working(true);say('Connecting…');
+    const stream=new EventSource(source.url+'/chat?q='+encodeURIComponent(question));
+    ref.current=stream;
+    stream.onerror=()=>{if(ref.current===stream)stop('Stream interrupted. Check your local Mtool server.')};
+    stream.onmessage=({data})=>{
+      if(ref.current!==stream)return;
+      try{
+        const ev:ChatEvent=JSON.parse(data);
+        switch(ev.kind){
+          case 'status':
+            if(ev.state==='off')stop('AI is off. Set GROQ_API_KEY in .env and restart Mtool.');
+            else say('Reading report findings…');
+            break;
+          case 'sources':cite(rows.filter(r=>ev.ids?.includes(r.id)).map(r=>r.id));break;
+          case 'delta':
+            if(typeof ev.text!=='string')throw Error();
+            say('');append(old=>old+ev.text);break;
+          case 'done':stop('');break;
+          case 'error':stop('Could not complete the AI answer. Your local results are still available.');break;
+          default:throw Error();
+        }
+      }catch{stop('Invalid stream response.')}
+    };
+  }
+  return <article className="report-stream">
+    <strong>AI answer</strong>
+    <small>Sends this question and matching findings to the configured provider. Usage may cost money.</small>
+    <button onClick={busy?()=>stop('Stopped'):ask}>{busy?'Stop response':'Ask AI'}</button>
+    {notice&&<span role="status">{notice}</span>}
+    {busy&&!reply&&<div className="reply-dots" aria-hidden="true"><i/><i/><i/></div>}
+    {reply&&<p aria-busy={busy}>{reply}</p>}
+    {ids.map(id=><a key={id} href={'?'+source.key+'#finding-'+encodeURIComponent(id)}>{id} · {rows.find(r=>r.id===id)?.title}</a>)}
   </article>;
 }
 
@@ -175,6 +224,7 @@ function Conversation({source}:{source?:Source}) {
           <div className="reply-dots" role="status" aria-label={source?'Preparing report matches':'Preparing a guide reply'}>
             <i/><i/><i/>
           </div> : <div className="chat-reply">
+        {!hosted&&source?.field==='examination_id'&&<ReportStream source={source} question={turn.text} rows={problems??[]}/>}
         {/still (?:not|broken|failing|stuck)|didn.t (?:work|help)|not (?:fixed|solved|working)|unresolved|(?:hal|solve|kaam|theek|fix) (?:nai|nahi|ni)|(?:nai|nahi|ni) (?:hua|hoa|chal|ho raha)/i.test(turn.text) ? <SearchFallback unresolved/> : <>
         {!source ? <GuideReply text={turn.context} detail={turn.context!==turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a file name or keyword."/>}
         {source && turn.hits.length>0 && <LocalAnswer question={turn.context+' '+turn.text} evidence={turn.hits.map(p=>[p.title,p.why,p.fix].join(' '))}/>}
@@ -225,7 +275,7 @@ function GuideReply({text,detail}:{text:string;detail:boolean}){
   if(/\b(ui|ux|interface|redesign|design skill)\b/i.test(query))
     return <article className="guide-answer">
       <strong>Improve your project’s UI</strong>
-      <LayoutReview/>
+      {hosted ? <a href="?projects">Review project files</a> : <LayoutReview/>}
     </article>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);

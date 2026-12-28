@@ -6,7 +6,7 @@ const messages: Record<string,string> = {
   running:'Review in progress', finished:'Review finished', error:'Review error',
   offline:'Waiting for an update', pending:'Request sent', loading:'Working…',
   inventory:'Inventory ready', browsing:'Browsing folders', problem:'Check the message',
-  GitHub:'Repository review', Analyze:'Source analysis', 'Scan folder':'Folder inventory',
+  Website:'Website review', Files:'File review', GitHub:'Repository review', Analyze:'Source analysis', 'Scan folder':'Folder inventory',
   'Project setup':'Configuration',
 };
 
