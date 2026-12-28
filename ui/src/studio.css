@@ -1253,3 +1253,7 @@
 .layout-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:12px}
 .layout-pair section>div {overflow:auto;border:1px solid var(--line);border-radius:12px;background:white}
 .layout-pair iframe {display:block;max-width:none;border:0;height:340px}
+.host-note {font-size:14px;margin-bottom:14px;color:var(--muted)}
+.host-setup {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;padding:24px;margin-block:32px;border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin-top:100px}
+.host-setup code {display:block;padding:12px;background:var(--bg);border-radius:10px}
+.host-reports {padding:20px}

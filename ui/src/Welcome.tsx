@@ -1,3 +1,4 @@
+import {hosted,destination} from './hosted';
 import {useState} from 'react';
 import {Header} from './Header';
 import {ProjectGuide} from './ProjectGuide';
@@ -42,9 +43,10 @@ export function Welcome(){
           <span className="journey">Mtool / Developer workbench</span>
           <h1>Find the failure.<br/>Test the fix.</h1>
           <p>Check a website, inspect a codebase or trace a failed request back through your app.</p>
+          {hosted && <div className="host-note">Project tools open on this computer. <a href="#setup">Set up local Mtool</a></div>}
           <div className="start-actions">
-            <a href="?projects"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3zM3 11h18"/></svg>Open projects</a>
-            <a href="?site"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q3 12 12 21Q21 12 12 3"/></svg>Check a website</a>
+            <a href={destination('?projects')}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3zM3 11h18"/></svg>Open projects</a>
+            <a href={destination('?site')}><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3Q3 12 12 21Q21 12 12 3"/></svg>Check a website</a>
           </div>
           <a className="guide-jump" href="#assistant">Ask Mtool for help <span aria-hidden="true">↓</span></a>
         </div>
@@ -53,31 +55,38 @@ export function Welcome(){
       <div className="welcome-content">
         <h2>What would you like to check?</h2>
         <nav className="quick-actions" aria-label="Start a check">
-          <a href="?projects">
+          <a href={destination('?projects')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M9 57V14h25l8 9h32v34zM9 30h65"/><g><path d="M35 37l-7 7 7 7m15-14 7 7-7 7m-6-14-4 14"/></g></svg>
             <span><strong>Review source code</strong>Analyze a folder or public GitHub repository.</span>
           </a>
-          <a href="?site#live-watch">
+          <a href={destination('?site#live-watch')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><rect x="8" y="10" width="68" height="48" rx="10"/><path d="M32 64h20m-10-6v6"/><path className="pulse-line" d="M15 36h12l7-14 9 25 7-17 5 6h14"/></svg>
             <span><strong>Watch a local page</strong>Follow browser events as they happen.</span>
           </a>
-          <a href="?tools">
+          <a href={destination('?tools')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><rect x="10" y="16" width="64" height="44" rx="8"/><path d="M30 16v-6h24v6M10 34h64"/><g><rect x="35" y="29" width="14" height="12" rx="3"/></g></svg>
             <span><strong>Run a specific tool</strong>Explore tests, API checks and database tools.</span>
           </a>
         </nav>
+        {hosted && <section id="setup" className="host-setup">
+          <div><h2>Start the local workbench</h2>
+          <p>On your computer, open the Mtool folder with Node.js 22.18 or newer installed. Run the command and keep that terminal open.</p>
+          <code>npm start</code></div>
+          <div><h3>Keep your project local</h3><p>This site runs the guide and standalone HTML preview in your browser. Scans, reports and project fixes open in the local app on port 4317.</p>
+          <a href="http://127.0.0.1:4317/" rel="noreferrer">Open local Mtool</a></div>
+        </section>}
         <ProjectGuide/>
         <h2>Pick up where you left off</h2>
         <nav className="quick-actions" aria-label="Saved work">
-          <a href="?activity">
+          <a href={destination('?activity')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M21 8h31l12 12v44H21zM52 8v13h12"/><g><path d="M31 32h22M31 42h22M31 52h12"/></g></svg>
             <span><strong>Browse reports</strong>Reopen a past check and review its findings.</span>
           </a>
-          <a href="?investigation">
+          <a href={destination('?investigation')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><circle cx="36" cy="30" r="20"/><path d="M51 45l16 16"/><g><path d="M27 30h18M36 21v18"/></g></svg>
             <span><strong>Open investigations</strong>Review the evidence behind a failure.</span>
           </a>
-          <a href="?recipes">
+          <a href={destination('?recipes')}>
             <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M17 13h49v48H17zM26 7v12M56 7v12"/><g><path d="M28 38l9 9 18-20"/></g></svg>
             <span><strong>Explore recipes</strong>Find repeatable checks for your project.</span>
           </a>

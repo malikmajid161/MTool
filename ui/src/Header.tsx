@@ -1,3 +1,4 @@
+import {destination} from './hosted';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 const ReportChat = lazy(() => import('./ReportChat').then(m=>({default:m.ReportChat})));
 type Theme = 'system' | 'light' | 'dark';
@@ -88,7 +89,7 @@ export function Header() {
       {pages.map(([name, url, icon]) => (
         <a
           key={url}
-          href={url}
+          href={destination(url)}
           aria-label={name}
           aria-current={current === url ? 'page' : undefined}
         >

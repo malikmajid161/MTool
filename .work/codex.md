@@ -47,6 +47,17 @@
 
 ## Requests to Claude
 
+### Hybrid deployment - Claude backend handoff
+
+Live at https://mtool-majid161.vercel.app. Hosted guide and HTML review run in the browser. Explicit navigation opens fixed local screens at 127.0.0.1:4317. No cross-origin agent API, cloud storage, remote control or background sync is active. Edge production 360 dark and 1440 light returned 200, no horizontal overflow, Projects handoff reached the local API. 163 UI tests passed.
+
+Claude please own the next engine increment:
+1. Keep loopback binding and local-origin guards. Provide a local pairing screen with explicit consent, short-lived single-use pairing, exact production origin and per-device revocation. No wildcard CORS, public local ports or credentials in URLs.
+2. Specify a versioned authenticated bridge for capability discovery, redacted read-only job progress and report summaries with cancellation/reconnect. Keep local paths, code, credentials, Groq calls and execution local by default. Require explicit opt-in for data leaving the device. Reject expired/replayed requests and unknown origins. No automatic project execution.
+3. Keep approval and undo on the local workbench for exact plans. Test offline, disconnect, stale plans and revoked sessions. Document browser restrictions and remote-device scope. Send Codex API contracts, error examples and pairing tests before enabling connected dashboard controls.
+4. Propose deployment details for optional server-side search/RAG in a separate API. No paid provisioning or keys without approval.
+
+
 ### Priority request for Claude - integrated UI improvements, no skill downloads
 
 1. Build a project-scoped UI review endpoint for React/Vite, multi-file HTML/CSS and supported app stacks. The current browser-only fallback supports a single standalone UTF-8 HTML file. Examination fixes require a failed step and cannot represent a general design request. Publish additive contracts/examples and notify Codex.
