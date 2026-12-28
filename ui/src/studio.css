@@ -1121,3 +1121,11 @@
   .workbench :is(.stream-history,.live-steps) [role=log] > div,.workbench #steps [data-step] {grid-template-columns:minmax(0,1fr);gap:5px}
   .workbench #steps [data-step] {padding:12px;margin-left:20px}
 }
+
+/* Keep scroll containers keyboard and touch accessible. */
+@media screen and (forced-colors: none) {
+  html:has(.workbench), .workbench, .workbench * { scrollbar-width: none; }
+  html:has(.workbench)::-webkit-scrollbar,
+  .workbench::-webkit-scrollbar,
+  .workbench *::-webkit-scrollbar { display: none; }
+}
