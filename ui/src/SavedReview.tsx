@@ -53,7 +53,7 @@ export function SavedReview({ id }: { id: string }) {
             <section>
 
               {data.status === 'finished' && data.problems.length > 0 && (
-                <details className="local-tool local-fix">
+                <details id="checkout-repair" className="local-tool local-fix">
                   <summary>
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                       <path d="M21 7a6 6 0 0 1-7.9 6.7L6 20.8a2 2 0 0 1-2.8-2.8l7.1-7.1A6 6 0 0 1 17 3l-4 4 4 4z"/>
@@ -70,7 +70,12 @@ export function SavedReview({ id }: { id: string }) {
               )}
               {data.siteCheckId && <p><a href={'?site='+encodeURIComponent(data.siteCheckId)}>View pages and screenshots from this run</a></p>}
               <SourceList receipt={data.sourceReceipt} folder={data.project}/>
-              <Findings problems={data.problems} folder={data.project} />
+              <Findings problems={data.problems} folder={data.project} review={data.status==='finished' ? () => {
+                const panel=document.getElementById('checkout-repair') as HTMLDetailsElement;
+                panel.open=true;
+                panel.querySelector('summary')?.focus();
+                panel.scrollIntoView?.({block:'start'});
+              } : undefined} />
               
               <details className="report-group" id="coverage"><summary><DisclosureIcon name="list"/>Coverage and limitations</summary>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
@@ -81,8 +86,11 @@ export function SavedReview({ id }: { id: string }) {
                   </b>
                   <div>
                     <strong>{area.area}</strong>
-                    <p>{area.message}</p>
-                    {data.status !== 'running' && area.status === 'not_checked' && (area.area === 'types' || area.area === 'lint') && <ToolchainSetup key={id + area.area} id={id} area={area.area} />}
+                    <p>{area.message==='The project does not use ESLint' ? 'ESLint did not run. This older report does not distinguish a missing config from an unavailable executable. Check the lint script in package.json.' : area.message}</p>
+                    {area.area==='security' && <p>Limited source checks only. This result does not establish that sign-in, permissions, sessions or deployed settings are secure. Review package advisories separately.</p>}
+                    {area.status==='not_checked' && area.area==='types' && <p>This describes the reviewed copy. A JavaScript project may intentionally omit TypeScript. Check its package.json and tsconfig.json before adding a compiler.</p>}
+                    {area.status==='not_checked' && area.area==='lint' && <p>Lint checks code against project rules. Check package.json for an existing lint script before adding ESLint.</p>}
+                    {data.status !== 'running' && area.status === 'not_checked' && !/npm run lint references/.test(area.message) && (area.area === 'types' || area.area === 'lint') && <ToolchainSetup key={id + area.area} id={id} area={area.area} />}
                   </div>
                 </div>
               ))}

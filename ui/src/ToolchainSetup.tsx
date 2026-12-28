@@ -8,7 +8,7 @@ export function ToolchainSetup({id,area}:{id:string;area:'types'|'lint'}){
  async function run(work:()=>Promise<void>){setBusy(true);setMessage('');setOutput('');setReport('');try{await work()}catch{setPlan(undefined);setMessage('Could not complete setup. Check the folder, existing configuration and other active jobs before reviewing a fresh plan.')}finally{setBusy(false)}}
  const base='/api/health-reviews/'+encodeURIComponent(id)+'/setup-plans';
  return <details className="local-tool"><summary><DisclosureIcon name="setup"/>Set up {area==='types'?'TypeScript':'ESLint'}</summary>
- <p>Choose the local checkout to change. This will not change the GitHub repository.</p>
+ <p>Optional setup. Enter the full path to the folder containing package.json on this computer. Review the proposed files and commands before approval. No GitHub changes.</p>
  <label>Local checkout folder<input disabled={busy} value={folder} onChange={e=>{setFolder(e.target.value);setPlan(undefined);setMessage('');setOutput('')}} placeholder="Full path to your project"/></label>
  <button disabled={busy||!folder.trim()} onClick={()=>run(async()=>{const p=await post<SetupPlan>(base,{folder:folder.trim(),area});if(!p||typeof p.plan_id!=='string'||typeof p.folder!=='string'||!Array.isArray(p.files)||!Array.isArray(p.install)||!Array.isArray(p.check)||!p.dev_dependencies||!p.scripts)throw Error();setPlan(p)})}>{busy?'Working…':'Review setup plan'}</button>
  {plan&&<section aria-label="Exact setup plan"><h3>Review changes to {plan.folder}</h3><p>{plan.note}</p>

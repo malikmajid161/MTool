@@ -14,3 +14,20 @@ it('opens a remote location when no local checkout is known',()=>{
  render(<Findings problems={[problem]} folder="org/app"/>)
  expect(screen.getByText('package.json:15').closest('a')?.getAttribute('href')).toBe('https://github.com/org/app/blob/HEAD/package.json#L15')
 })
+it('explains package references and offers a fix review even before a verified plan',()=>{
+ let target=''
+ render(<Findings problems={[{...problem,area:'packages',title:'Installed packages have known weaknesses'}]} review={id=>target=id}/>)
+ screen.getByRole('button',{name:'Explore auto-fix with Mtool'}).click()
+ expect(target).toBe('a')
+ expect(screen.getByText(/Dependency declaration/)).toBeTruthy()
+})
+it('shows file totals without presenting the first import as faulty',()=>{
+ render(<Findings problems={[{...problem,area:'structure',title:'3 files have more than 500 lines'}]}/>)
+ expect(screen.queryByText(/Exact location/)).toBeNull()
+ expect(screen.getByText(/Whole file/)).toBeTruthy()
+})
+it('requires an explicit license selection before creation',()=>{
+ render(<Findings problems={[{...problem,area:'documents',title:'The project has no license'}]}/>)
+ expect(screen.getByText('Add LICENSE with Mtool')).toBeTruthy()
+ expect(screen.queryByText(/Approve and create/)).toBeNull()
+})

@@ -537,7 +537,10 @@ export function ExaminationReport({
           <b className={area.status}>{area.status.replaceAll('_', ' ')}</b>
           <div>
             <strong>{area.area}</strong>
-            <p>{area.message}</p>
+            <p>{area.message==='The project does not use ESLint' ? 'ESLint did not run. This older report does not distinguish a missing config from an unavailable executable. Check the lint script in package.json.' : area.message}</p>
+                    {area.area==='security' && <p>Limited source checks only. This result does not establish that sign-in, permissions, sessions or deployed settings are secure. Review package advisories separately.</p>}
+                    {area.status==='not_checked' && area.area==='types' && <p>This describes the reviewed copy. A JavaScript project may intentionally omit TypeScript. Check its package.json and tsconfig.json before adding a compiler.</p>}
+                    {area.status==='not_checked' && area.area==='lint' && <p>Lint checks code against project rules. Check package.json for an existing lint script before adding ESLint.</p>}
           </div>
         </div>
       ))}
