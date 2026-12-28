@@ -1129,3 +1129,13 @@
   .workbench::-webkit-scrollbar,
   .workbench *::-webkit-scrollbar { display: none; }
 }
+
+/* Reserve room for the native search clear button before wrapping the action. */
+.workbench .recent > div:first-child {flex-wrap:wrap;max-width:100%}
+.workbench .recent input[type="search"] {
+  width:18em;max-width:100%;min-width:0;flex:0 0 auto;box-sizing:border-box;font-size:14px;
+}
+.workbench .recent > div:first-child button {flex:none;white-space:nowrap}
+@media(max-width:540px){
+  .workbench .recent input[type="search"] {width:100%}
+}
