@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import type {HealthProblem,SourceReceipt} from '../../contracts/health';
 import {auditFiles} from './evidence-review';
+import {PathFilter} from './SourceList';
 
 type Audit=Awaited<ReturnType<typeof auditFiles>>;
 export function EvidenceReview({id,receipt,problems}:{id:string;receipt:SourceReceipt;problems:HealthProblem[]}) {
@@ -35,11 +36,7 @@ export function EvidenceReview({id,receipt,problems}:{id:string;receipt:SourceRe
       <details open>
         <summary>{audit.excluded.length} files outside the source list</summary>
         <p>These files were outside the source scan. Some have separate checks.</p>
-        <div className="path-filter">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input type="search" placeholder="Search files" aria-label="Filter excluded paths" value={filter} onChange={e=>{search(e.target.value);more(50)}}/>
-          <span aria-live="polite">{matches.length} / {audit.excluded.length}</span>
-        </div>
+        <PathFilter label="Filter excluded paths" value={filter} count={matches.length} total={audit.excluded.length} change={value=>{search(value);more(50)}}/>
         {matches.slice(0,limit).map(x=><div className="evidence-row" key={x.path}><code>{x.path}</code><span>{x.reason}</span></div>)}
         {!matches.length&&<p>No matching paths.</p>}
         {matches.length>limit&&<button onClick={()=>more(limit+50)}>Show more files</button>}

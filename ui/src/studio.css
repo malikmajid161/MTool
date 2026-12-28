@@ -1289,11 +1289,11 @@
 .evidence-review summary { padding:12px 0; cursor:pointer; color:var(--accent); font-weight:600; }
 .evidence-review .evidence-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:12px; border-bottom:1px solid var(--line); padding:10px 0; font-size:14px; }
 .evidence-review label {display:block; margin-top:16px}
-.workbench .evidence-review .path-filter {display:flex; align-items:center; gap:10px; padding:0 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin:12px 0 4px; color:var(--muted);}
-.workbench .evidence-review .path-filter:focus-within,.workbench .compare-folder:focus-within {outline:2px solid var(--accent); outline-offset:2px}
-.workbench .evidence-review .path-filter input {flex:1; min-width:0; width:100%; height:44px; padding:0; margin:0; border:0; border-radius:0; outline:none; box-shadow:none; background:transparent; color:var(--ink); font:inherit; font-size:15px;}
-.evidence-review .path-filter input::placeholder {color:var(--muted);opacity:1}
-.evidence-review .path-filter span {white-space:nowrap; font-variant-numeric:tabular-nums;}
+.workbench :is(.source-list,.evidence-review) .path-filter {display:flex; align-items:center; gap:10px; padding:0 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin:12px 0 4px; color:var(--muted);}
+.workbench :is(.source-list,.evidence-review) .path-filter:focus-within,.workbench .compare-folder:focus-within {outline:2px solid var(--accent); outline-offset:2px}
+.workbench :is(.source-list,.evidence-review) .path-filter input {flex:1; min-width:0; width:100%; height:44px; padding:0; margin:0; border:0; border-radius:0; outline:none; box-shadow:none; background:transparent; color:var(--ink); font:inherit; font-size:15px;}
+:is(.source-list,.evidence-review) .path-filter input::placeholder {color:var(--muted);opacity:1}
+:is(.source-list,.evidence-review) .path-filter span {white-space:nowrap; font-variant-numeric:tabular-nums;}
 .workbench .evidence-review .compare-folder {display:flex; align-items:center; width:fit-content; min-height:44px; border:1px solid var(--line); color:var(--accent); font-weight:600; font-size:14px; padding:0 14px; border-radius:10px; margin:16px 0 8px; cursor:pointer}
 .workbench .evidence-review .compare-folder:hover {background:var(--wash)}
 @media(max-width:640px){.evidence-review .evidence-row {grid-template-columns:1fr; gap:4px;}}
