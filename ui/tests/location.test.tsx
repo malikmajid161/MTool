@@ -1,0 +1,16 @@
+import {render,screen} from '@testing-library/react'
+import {expect,it} from 'vitest'
+import {Findings} from '../src/ReportDetails'
+import type {HealthProblem} from '../../contracts/health'
+const problem={id:'a',title:'Large files',place:{file:'package.json',line:15,certainty:'exact',first_line:15,lines:['"example": "1"']},more_places:[{file:'src/Home.jsx',line:1},{file:'../bad',line:3}],evidence:['src/Home.jsx: 689 lines']} as HealthProblem
+it('opens evidence and other locations without interpreting totals as line numbers',()=>{
+ render(<Findings problems={[problem]} folder="C:/My Project"/>)
+ expect(screen.getByText('package.json:15').closest('a')?.getAttribute('href')).toBe('vscode://file/C:/My%20Project/package.json:15')
+ expect(screen.getByText('src/Home.jsx: 689 lines').closest('a')?.getAttribute('href')).toBe('vscode://file/C:/My%20Project/src/Home.jsx:1')
+ expect(screen.getByText('src/Home.jsx:1').closest('a')).toBeTruthy()
+ expect(screen.getByText('../bad:3').closest('a')).toBeNull()
+})
+it('opens a remote location when no local checkout is known',()=>{
+ render(<Findings problems={[problem]} folder="org/app"/>)
+ expect(screen.getByText('package.json:15').closest('a')?.getAttribute('href')).toBe('https://github.com/org/app/blob/HEAD/package.json#L15')
+})

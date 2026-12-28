@@ -6,6 +6,7 @@ import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
 import { Findings } from './ReportDetails';
 
+import {SourceList} from './SourceList';
 export function SavedReview({ id }: { id: string }) {
   const review = useReview(id);
   const {data, error, retry} = review;
@@ -67,7 +68,9 @@ export function SavedReview({ id }: { id: string }) {
                   }} />
                 </details>
               )}
-              <Findings problems={data.problems} />
+              {data.siteCheckId && <p><a href={'?site='+encodeURIComponent(data.siteCheckId)}>View pages and screenshots from this run</a></p>}
+              <SourceList receipt={data.sourceReceipt} folder={data.project}/>
+              <Findings problems={data.problems} folder={data.project} />
               
               <details className="report-group" id="coverage"><summary><DisclosureIcon name="list"/>Coverage and limitations</summary>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}

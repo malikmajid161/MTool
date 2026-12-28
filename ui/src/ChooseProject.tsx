@@ -135,6 +135,7 @@ function Inventory() {
 import { ExaminationReport, examine, exams } from './ExaminationReport';
 import type { ExaminationListItem } from '../../contracts/examination';
 export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
+  const chosenTab = useRef(false);
   const current = () =>
     new URLSearchParams(location.search).get('examination') || '';
   const [id, setId] = useState(current);
@@ -166,7 +167,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
       .then((rows) => {
         if (!Array.isArray(rows) || controller.signal.aborted) return;
         setHistory(rows);
-        setTab((previous) =>
+        if (!chosenTab.current) setTab((previous) =>
           previous === 'Scan folder' ? 'Analyze' : previous,
         );
       })
@@ -268,6 +269,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
                 aria-pressed={tab === name}
                 disabled={locked}
                 onClick={() => {
+                  chosenTab.current=true;
                   setTab(name);
                 }}
               >

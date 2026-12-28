@@ -140,3 +140,10 @@ it('opens page evidence directly from a finished report and returns to all resul
   fireEvent.click(screen.getByRole('button', { name: 'All checked pages' }));
   expect(screen.getByText('Broken link')).toBeVisible();
 });
+it('offers a fresh check on a saved report without reusing previous consent', async()=>{
+ const api=vi.spyOn(globalThis,'fetch').mockResolvedValue(Response.json(report))
+ render(<Site id="abc"/>)
+ fireEvent.click(await screen.findByRole('button',{name:'Run fresh check'}))
+ expect(screen.getByLabelText(/I own this site/)).not.toBeChecked()
+ expect(api.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false)
+})

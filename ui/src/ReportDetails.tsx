@@ -3,16 +3,26 @@ import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
 import {planFor} from './FileHelp';
+import {LayoutReview} from './LayoutReview';
 
 function editorLink(folder:string|undefined,file:string,line:number){
   if(!folder || !Number.isSafeInteger(line) || line<1)return;
   const base=folder.replaceAll('\\','/').replace(/\/$/,'');
   const path=file.replaceAll('\\','/');
-  if(!/^(?:[A-Za-z]:\/|\/(?!\/))/.test(base) || !path || path.startsWith('/') ||
+  if(!path || path.startsWith('/') ||
     path.includes(':') || /[\x00-\x1f]/.test(base+path) ||
     path.split('/').some(part=>!part || part==='.' || part==='..'))return;
+  if (/^[\w-]+\/[\w.-]+$/.test(base) && !base.endsWith('/..') && !base.endsWith('/.'))
+    return 'https://github.com/'+base+'/blob/HEAD/'+path.split('/').map(encodeURIComponent).join('/')+'#L'+line;
+  if(!/^(?:[A-Za-z]:\/|\/(?!\/))/.test(base)) return;
   const full=(base+'/'+path).split('/').map((part,i)=>i===0 ? part : encodeURIComponent(part)).join('/');
   return 'vscode://file/'+full.replace(/^\//,'')+':'+line;
+}
+
+export function Location({folder,file,line,label}:{folder?:string;file:string;line:number;label?:string}){
+  const href=editorLink(folder,file,line);
+  const text=<code>{label ?? file+':'+line}</code>;
+  return href ? <a href={href} target={href.startsWith('https:')?'_blank':undefined} rel="noreferrer">{text}</a> : text;
 }
 
 type Actions={folder?:string;review?:(id:string)=>void};
@@ -53,11 +63,10 @@ function Finding({
       {p.introduced && <LastChange change={p.introduced} />}
       {place ? (
         <div className="reference">
-          <code>
-            {place.file}:{place.line}
-          </code>{' '}
+          <Location folder={folder} file={place.file} line={place.line}/>{' '}
           · {place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
-          {link && <a className="editor-jump" href={link}>Open in VS Code ↗</a>}
+          {link && <a className="editor-jump" href={link}>{link.startsWith('https:')?'Open on GitHub ↗':'Open in VS Code ↗'}</a>}
+          {place.lines?.length>0 && <pre>{place.lines.map((line,i)=><span key={i} style={{display:'block',fontWeight:place.first_line+i===place.line?700:400}}>{place.first_line+i===place.line?'› ':'  '}{place.first_line+i}  {line}</span>)}</pre>}
         </div>
       ) : <p className="no-location">No source file or line was recorded for this finding.</p>}
       {review && planFor(item as ExaminedProblem) &&
@@ -75,9 +84,10 @@ function Finding({
       {item.evidence?.length > 0 && (
         <details>
           <summary>Supporting evidence</summary>
-          {item.evidence.map((line, i) => (
-            <pre key={i}>{line}</pre>
-          ))}
+          {item.evidence.map((line, i) => {
+            const m=/^([^:\n]+\.[\w-]+):\s*(\d+)(\s+lines?\b)?/.exec(line);
+            return <pre key={i}>{m ? <Location folder={folder} file={m[1]} line={m[3]?1:Number(m[2])} label={line}/> : line}</pre>
+          })}
         </details>
       )}
       {item.more_places?.length > 0 && (
@@ -85,7 +95,7 @@ function Finding({
           <summary>Other locations</summary>
           {item.more_places.map((loc, i) => (
             <p key={i}>
-              {loc.file}:{loc.line}
+              <Location folder={folder} file={loc.file} line={loc.line}/>
             </p>
           ))}
         </details>
@@ -139,6 +149,10 @@ export function Findings({ problems,...actions }: Actions & { problems: HealthPr
       {problems.length > 0 && (
         <>
           <h2>Start here</h2>
+          <details className="report-group"><summary>Improve UI</summary>
+            <p>Choose a standalone HTML file to preview changes before approval. This will not update dependencies.</p>
+            <LayoutReview/>
+          </details>
           <Finding {...actions} item={problems[0]} first all={problems} />
         </>
       )}

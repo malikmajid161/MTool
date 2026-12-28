@@ -1,4 +1,4 @@
-import {DisclosureIcon} from './DisclosureIcon';
+import {StepInfo} from './SourceList';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthEvent, HealthReview } from '../../contracts/health';
 import { request } from './api';
@@ -136,9 +136,9 @@ export function ReviewStream({review, id, inline=false}: {review:Review; id:stri
       <div role="log" aria-label="Review steps" aria-live="off" tabIndex={0} ref={log}
         onScroll={e=>{const el=e.currentTarget; follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<24;}}>
         {!events.length && <small>{active?'Waiting for the first step…':'No steps received during this session.'}</small>}
-        {events.map(event=><div key={event.at+event.step}>
+        {events.map((event,i)=><div key={event.at+event.step}>
           <time dateTime={event.at}>{new Date(event.at).toLocaleTimeString([], {hour12:false})}</time>
-          <span className="stream-event"><DisclosureIcon name="terminal"/>{event.step}</span>
+          <StepInfo step={event.step} at={event.at} next={events[i+1]?.at} project={data?.project || id}/>
         </div>)}
       </div>
     </div>

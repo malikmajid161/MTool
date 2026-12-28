@@ -158,21 +158,23 @@ export function Command({ folder }: { folder: string }) {
 
 type Row = { kind: string; message: string; where?: string; at: string };
 const watchLabels = new Map([
+  ['document','Page response'], ['dom-ready','Document ready'], ['loaded','Page loaded'],
   ['started','Browser started'], ['navigated','Page navigation'],
   ['console','Console error'], ['script-error','Script error'],
   ['failed-request','Request failed'], ['bad-response','HTTP error'],
   ['stopped','Watcher stopped'], ['error','Could not watch page']
 ]);
-function WatchTime({start,last}:{start:number;last:number}) {
+function WatchTime({start,last,pulse}:{start:number;last:number;pulse:number}) {
   const [now,tick] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => tick(Date.now()),1000);
     return () => window.clearInterval(timer);
   },[]);
   const seconds = (t:number) => Math.max(0,Math.floor((now-t)/1000));
-  return <small role="timer">Elapsed {seconds(start)}s {last > 0 && ' · Last event '+seconds(last)+'s ago'}</small>;
+  return <small role="timer">Elapsed {seconds(start)}s {last > 0 && ' · Last event '+seconds(last)+'s ago'}{pulse > 0 && (seconds(pulse)>12 ? ' · Waiting for connection update' : ' · Signal received '+seconds(pulse)+'s ago')}</small>;
 }
-export function LiveWatch() {
+export function LiveWatch({onScan}:{onScan?:(url:string)=>void}={}) {
+  const [pulse,setPulse] = useState(0);
   const [stats,update] = useState({start:0,last:0,pages:0,errors:0,requests:0});
   const [url, setUrl] = useState(''),
     [rows, setRows] = useState<Row[]>([]),
@@ -197,6 +199,7 @@ export function LiveWatch() {
     setActive(false);
   }
   function start() {
+    setPulse(0);
     follow.current = true;
     setError('');
     setRows([]);
@@ -236,6 +239,7 @@ export function LiveWatch() {
           )
             throw Error();
           const last = Date.now();
+          if (row.kind === 'heartbeat') { setPulse(last); return; }
           update(old=>({...old,last,pages:old.pages+Number(row.kind==='navigated'),
             errors:old.errors+Number(['console','script-error'].includes(row.kind)),
             requests:old.requests+Number(['failed-request','bad-response'].includes(row.kind))}));
@@ -288,8 +292,10 @@ export function LiveWatch() {
       {error && <p role="alert">{error}</p>}
       {(active || rows.length>0) && <section className="watch-progress" data-live={active} aria-label="Watch session">
         <strong role="status">{!active ? 'Watching stopped' : stats.pages ? 'Listening for browser errors' : rows.length ? 'Opening the page…' : 'Connecting to the watcher…'}</strong>
-        {active && <WatchTime start={stats.start} last={stats.last}/>}
-        {active && stats.pages>0 && <p>New navigations and errors appear below. A quiet page may produce no more events.</p>}
+        {active && <WatchTime start={stats.start} last={stats.last} pulse={pulse}/>}
+        {active && stats.pages>0 && <p>Monitoring one page until you stop. No other pages are being scanned.</p>}
+        {rows.some(r=>r.kind==='navigated') && <p>Current page <code>{display(rows.filter(r=>r.kind==='navigated').at(-1)!.message)}</code></p>}
+        {onScan && <button type="button" onClick={()=>{stop();onScan(url)}}>Set up multi-page scan</button>}
         <div>Navigations {stats.pages} · Script and console errors {stats.errors} · Request problems {stats.requests}</div>
         {rows.length===200 && <small>Showing the latest 200 events</small>}
       </section>}

@@ -1,3 +1,4 @@
+import {SourceList,StepInfo} from './SourceList';
 import { DisclosureIcon } from './DisclosureIcon';
 import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
@@ -218,7 +219,8 @@ export function ExaminationReport({
         {(!running || data.survey) && (
           <section className="review-scope" aria-label="Review scope">
             <strong>{data.runs ? 'Check execution details' : 'Source only · App and tests were not run'}</strong>
-            {!running && !data.parts.length && (
+            {data.sourceReceipt?.unity && <p>Unity project · Generated cache excluded. Gameplay requires separate Unity tests.</p>}
+            {!running && !data.parts.length && !data.sourceReceipt?.unity && (
               <p>No application components identified. A packaged build can hide the original code. Choose the source folder instead. For Unity, look for Assets, Packages and ProjectSettings together.</p>
             )}
             {data.parts.some(part => /(^|[\\/])Library[\\/]PackageCache[\\/]/i.test(part.folder)) && (
@@ -235,6 +237,8 @@ export function ExaminationReport({
             {!running && !data.parts.length && <a href="?projects">Choose source folder</a>}
           </section>
         )}
+        <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
+        {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
           {[
@@ -342,12 +346,12 @@ export function ExaminationReport({
                   setFollow(false);
               }}
             >
-              {updates.map((row) => (
+              {updates.map((row,i) => (
                 <div key={row.key}>
                   <time dateTime={row.at}>
                     {new Date(row.at).toLocaleTimeString()}
                   </time>
-                  <span className="stream-event"><DisclosureIcon name="terminal"/>{row.step}</span>
+                  <StepInfo step={row.step} at={row.at} next={updates[i+1]?.at} project={data.folder}/>
                 </div>
               ))}
             </div>
@@ -509,7 +513,7 @@ export function ExaminationReport({
         </div>
       ))}
       </details>
-      {running && <Findings problems={data.problems} />}
+      {running && <Findings problems={data.problems} folder={data.folder} />}
       {data.risks.length > 0 && (
         <>
           <h2 id="risks">Files to investigate</h2>

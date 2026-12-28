@@ -22,6 +22,7 @@ export function SiteReport({ check }: { check: SiteCheck }) {
   const [severity, setSeverity] = useState('');
   const [pageId, setPage] = useState('');
   const page = check.pages.find((p) => p.page_id === pageId);
+  const index=check.pages.findIndex(p=>p.page_id===pageId);
   const findings = check.findings.filter(
     (f) =>
       (!category || category === f.category) &&
@@ -124,7 +125,7 @@ export function SiteReport({ check }: { check: SiteCheck }) {
           {check.status === 'finished' && !page && check.pages.length > 0 && (
             <section className="page-index">
               <h2>Pages checked</h2>
-              <p>Open a page to see its screenshots, timing and findings.</p>
+              <p>Open a page to see its screenshots, timing and findings. Each page has separate desktop and mobile views.</p>
               <div>
                 {check.pages.map((p) => (
                   <button
@@ -149,7 +150,12 @@ export function SiteReport({ check }: { check: SiteCheck }) {
           )}
           {page && (
             <section>
-              <button onClick={() => setPage('')}>All checked pages</button>
+              <nav aria-label="Captured pages" className="capture-pages">
+                <button onClick={() => setPage('')}>All checked pages</button>
+                <button disabled={index<=0} onClick={()=>setPage(check.pages[index-1].page_id)}>Previous page</button>
+                <strong aria-live="polite">Page {index+1} of {check.pages.length}</strong>
+                <button disabled={index>=check.pages.length-1} onClick={()=>setPage(check.pages[index+1].page_id)}>Next page</button>
+              </nav>
               <h2>{page.title || page.url}</h2>
               <p>
                 {page.url} · HTTP {page.status ?? 'unavailable'} {page.error}

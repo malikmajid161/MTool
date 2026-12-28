@@ -59,6 +59,7 @@ export function Home() {
 }
 
 export function Site({ id = '' }: { id?: string }) {
+  const [rerun,setRerun]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [check, setCheck] = useState<SiteCheck>();
@@ -158,6 +159,11 @@ export function Site({ id = '' }: { id?: string }) {
             <a href="?activity">← Recent checks</a>
             <a href="?site">New website check →</a>
           </div>
+          {check && check.status!=='running' && <section className="review-scope" aria-label="Saved website check">
+            <p>Saved on {new Date(check.started_at).toLocaleString()}. Screenshots reflect that visit.</p>
+            <button type="button" aria-expanded={rerun} onClick={()=>setRerun(!rerun)}>{rerun?'Cancel fresh check':'Run fresh check'}</button>
+            {rerun && <SiteForm initialUrl={check.url} start={start} busy={busy}/>}
+          </section>}
           {!check && !error && <p role="status">Loading check…</p>}
           {check?.status === 'running' && !progress && (
             <div className="processing-status" role="status">Website check running. Waiting for page updates...
@@ -189,7 +195,16 @@ export function Site({ id = '' }: { id?: string }) {
             </header>
             <div className="launch-panel">
               <SiteForm start={start} busy={busy} />
-              <LiveWatch />
+              <LiveWatch onScan={url=>{
+                const input=document.querySelector<HTMLInputElement>('.address-entry input[name=url]');
+                if(input?.form){
+                  input.value=url;
+                  const allowed=input.form.querySelector<HTMLInputElement>('input[name=allowed]');
+                  if(allowed)allowed.checked=false;
+                  input.focus();
+                  input.scrollIntoView({block:'center'});
+                }
+              }}/>
             </div>
             <aside className="site-guide" aria-label="How it works">
               <Globe />

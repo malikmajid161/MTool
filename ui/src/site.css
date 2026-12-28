@@ -290,7 +290,11 @@ progress {
 }
 .site .shots img {
   margin: 12px auto 0;
+  max-width:100%;
+  height:auto;
 }
+.site .shots > div { max-height:70vh; overflow:auto; }
+.capture-pages {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 .live progress {
   display: block;
   width: 100%;

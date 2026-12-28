@@ -12,7 +12,7 @@ const actions = {
 const step = () => ({ id: crypto.randomUUID(), action: 'goto', target: '' }) as SiteStep & { id: string };
 type Flow = { id: string; name: string; steps: ReturnType<typeof step>[] };
 
-export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => void; busy: boolean }) {
+export function SiteForm({ start, busy, initialUrl }: { start: (request: NewSiteCheck) => void; busy: boolean; initialUrl?:string }) {
   const [pages,setPages] = useState('10');
   const [issue, setIssue] = useState('');
   const [flows, setFlows] = useState<Flow[]>([]);
@@ -52,6 +52,7 @@ export function SiteForm({ start, busy }: { start: (request: NewSiteCheck) => vo
             required
             maxLength={2000}
             name="url"
+            defaultValue={initialUrl}
             type="text"
             inputMode="url"
             placeholder="https://example.com"

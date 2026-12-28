@@ -536,3 +536,11 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
   border-radius: .5rem;
 }
 .review-scope a { display: inline-block; margin: .4rem 1rem 0 0; }
+
+.source-list > div {overflow-wrap:anywhere;padding:.5rem 0;border-bottom:1px solid var(--line)}
+.step-info {min-width:0;overflow-wrap:anywhere}
+.step-info summary {cursor:pointer;color:var(--accent)}
+.step-info[open] {background:var(--surface);border-radius:.6rem;padding:.6rem}
+.step-info p {font-weight:400}
+.reference pre {width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.findings a code {color:var(--accent);text-decoration:underline;text-underline-offset:3px}

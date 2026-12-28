@@ -174,7 +174,7 @@ function ToolForm({
   );
 }
 
-function Result({ run,check,busy,install }: { run: ToolRun;install?:ToolInfo['install'];check?:(inputs:Record<string,string>)=>void;busy?:boolean }) {
+function Result({ run,check,busy,install,folder }: { folder?:string;run: ToolRun;install?:ToolInfo['install'];check?:(inputs:Record<string,string>)=>void;busy?:boolean }) {
   return (
     <article className="tool-result">
       {run.status === 'running' ? <header className="active-run">
@@ -200,7 +200,7 @@ function Result({ run,check,busy,install }: { run: ToolRun;install?:ToolInfo['in
       ))}
       {check && run.tool_id==='ajv' && run.outcome==='failed' &&
         <JsonRepair key={run.run_id} inputs={run.inputs} check={check} busy={!!busy}/>}
-      <Findings problems={run.problems} />
+      <Findings folder={folder} problems={run.problems} />
       {run.tables.map((table, i) => (
         <div key={i} className="tool-table">
           <table>
@@ -242,7 +242,7 @@ function Result({ run,check,busy,install }: { run: ToolRun;install?:ToolInfo['in
         </p>
       ))}
       {run.steps.map((step) => (
-        <Result run={step} key={step.run_id} />
+        <Result folder={folder} run={step} key={step.run_id} />
       ))}
     </article>
   );
@@ -476,7 +476,7 @@ export function Toolbox() {
                 <ToolForm tool={tool} key={tool.id} busy={busy} start={start} />
               )}
               {run ? (
-                <Result run={run} install={tools.find(t=>t.id===run.tool_id)?.install} busy={busy} check={inputs=>start('/api/toolbox/ajv/runs',{inputs})}/>
+                <Result folder={project?.folder} run={run} install={tools.find(t=>t.id===run.tool_id)?.install} busy={busy} check={inputs=>start('/api/toolbox/ajv/runs',{inputs})}/>
               ) : id ? (
                 <p role="status">Loading run…</p>
               ) : null}

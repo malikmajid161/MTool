@@ -66,7 +66,7 @@ export function FolderReview({ folder }: { folder: string }) {
             </small>
           )}
           {report.error && <p role="alert">{report.error}</p>}
-          <Findings problems={report.problems} />
+          <Findings problems={report.problems} folder={folder} />
           <details>
             <summary><DisclosureIcon name="list"/>Checks and limitations</summary>
             {report.areas.map((area) => (
