@@ -56,13 +56,27 @@ it('uses the last topic for a Roman Urdu follow-up and retrieves the manual',asy
   }
   expect((await screen.findAllByText(/working case do dafa/i,{selector:'.chat-turn:last-child blockquote'},{timeout:2500})).at(-1)).toBeVisible();
 });
-it('keeps a draft when switching to explicit Google search',()=>{
+it('keeps a draft when switching to reports',()=>{
   render(<ReportChat guide/>);
   const input=screen.getByLabelText('Ask the guide');
   fireEvent.change(input,{target:{value:'private project'}});
-  fireEvent.click(screen.getByRole('button',{name:'Web'}));
-  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'a & b'}});
-  expect(screen.getByRole('link',{name:/Search Google/})).toHaveAttribute('href','https://www.google.com/search?q=a%20%26%20b');
+  fireEvent.click(screen.getByRole('button',{name:'Saved reports'}));
+  expect(screen.queryByRole('link',{name:/Search Google/})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Quick guide'}));
   expect(input).toHaveValue('private project');
+});
+it('keeps navigation out of the initial guide until explicitly requested',async()=>{
+  render(<ReportChat guide/>);
+  expect(screen.queryByRole('navigation',{name:'Assistant shortcuts'})).toBeNull();
+  fireEvent.change(screen.getByLabelText('Ask the guide'),{target:{value:'show all screens'}});
+  fireEvent.click(screen.getByLabelText('Send message'));
+  expect(await screen.findByRole('navigation',{name:'Assistant shortcuts'},{timeout:2500})).toBeVisible();
+});
+it('does not present an upload or Google redirect as live search',async()=>{
+  render(<ReportChat guide/>);
+  expect(screen.queryByLabelText('Public search terms')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Ask the guide'),{target:{value:'still not working private-project'}});
+  fireEvent.click(screen.getByLabelText('Send message'));
+  expect(await screen.findByText(/Live web search is unavailable/,{},{timeout:2500})).toBeVisible();
+  expect(document.querySelector('input[type=file],a[href*=google]')).toBeNull();
 });

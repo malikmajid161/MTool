@@ -1,4 +1,4 @@
-import {WebSources,LocalAnswer} from './WebSources';
+import {LocalAnswer} from './WebSources';
 import {followUp,rank,retrieveManual} from './retrieve';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { HealthProblem } from '../../contracts/health';
@@ -47,16 +47,16 @@ export function ReportChat({guide=false}:{guide?:boolean}) {
   const [backward,reverse]=useState(false);
   return <>
     <div className="chat-mode" data-mode={mode} role="group" aria-label="Chat mode">
-      {['Quick guide','Saved reports','Web'].map((label,i)=>
-        <button key={label} aria-pressed={mode===i} onClick={()=>{
+      {['Quick guide','Saved reports'].map((label,i)=>
+        <button key={label} aria-label={label} aria-pressed={mode===i} onClick={()=>{
           if(i===mode)return;
           reverse(i<mode);select(i);if(i===1)load(true);
-        }}>{label}</button>)}
+        }}><span className="full-chat-label">{label}</span><span className="small-chat-label">{["Guide","Reports"][i]}</span></button>)}
     </div>
     <div className="chat-panes" data-back={backward}>
       <div hidden={mode!==0}><Conversation key="guide"/></div>
       <div hidden={mode!==1}>{reports && <Reports/>}</div>
-      <div hidden={mode!==2}><WebSources/></div>
+
     </div>
   </>;
 }
@@ -90,6 +90,13 @@ function Reports() {
       <Conversation key={source.key} source={source}/>
     </> : <p>No completed reports available. <a href="?projects">Open projects</a></p>}
   </>;
+}
+
+function SearchFallback({unresolved=false}:{unresolved?:boolean}){
+  return <article className="search-fallback">
+    <strong>{unresolved?'Let’s narrow it down.':'No matching local information.'}</strong>
+    <span>Live web search is unavailable. Try the exact error or look for a matching finding in Saved reports.</span>
+  </article>;
 }
 
 function Conversation({source}:{source?:Source}) {
@@ -147,11 +154,12 @@ function Conversation({source}:{source?:Source}) {
   }
   return <>
     <div className="conversation" ref={log} role="log" aria-label={source?'Report search history':'Guide conversation'} tabIndex={0}>
-      {!turns.length && <p>{source?'Search this report by keyword, file or area. Results come directly from saved findings.':'What would you like to check?'}</p>}
-    {!source && <details className="chat-links" open={!turns.length}><summary>Go to a screen</summary>
-      <nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
-        <a key={path} href={path}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav>
-    </details>}
+      {!turns.length && (source ? <p>Search this report by keyword, file or area. Results come directly from saved findings.</p> :
+        <div className="chat-welcome">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 10v1m8-1v1m-7 3q3 3 6 0"/></svg>
+          <strong>Hi! I’m your Mtool guide.</strong>
+          <span>What would you like to check today?</span>
+        </div>)}
       {turns.map((turn,i)=><div key={turn.id} className="chat-turn">
         <div className="user-message">
           <p className="question">{turn.text}</p>
@@ -165,7 +173,8 @@ function Conversation({source}:{source?:Source}) {
           <div className="reply-dots" role="status" aria-label={source?'Preparing report matches':'Preparing a guide reply'}>
             <i/><i/><i/>
           </div> : <div className="chat-reply">
-        {!source ? <GuideReply text={turn.context} detail={turn.context!==turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a shorter keyword."/>}
+        {/still (?:not|broken|failing|stuck)|didn.t (?:work|help)|not (?:fixed|solved|working)|unresolved|(?:hal|solve|kaam|theek|fix) (?:nai|nahi|ni)|(?:nai|nahi|ni) (?:hua|hoa|chal|ho raha)/i.test(turn.text) ? <SearchFallback unresolved/> : <>
+        {!source ? <GuideReply text={turn.context} detail={turn.context!==turn.text}/> : !turn.hits.length && <Answer text="No matching findings. Try a file name or keyword."/>}
         {source && turn.hits.length>0 && <LocalAnswer question={turn.context+' '+turn.text} evidence={turn.hits.map(p=>[p.title,p.why,p.fix].join(' '))}/>}
         {source && turn.hits.map(p=><article key={p.id} className="finding-answer">
           <strong>What happened</strong>
@@ -176,12 +185,13 @@ function Conversation({source}:{source?:Source}) {
           <Answer text={p.fix} delay={700}/>
           {p.place && <code>{p.place.file}:{p.place.line}</code>}
         </article>)}
+        </>}
         </div>}
         </div>
       </div>)}
     </div>
     <div className="suggestions">{(source ? [...new Set(problems?.map(p=>p.area))].slice(0,3) : ['Check a website','Review code','Trace a bug']).map(area=>
-      <button key={area} disabled={pending} onClick={()=>search(area)}>{area}</button>)}</div>
+      <button key={area} disabled={pending} onClick={()=>search(area)} aria-label={area}>{!source && area==='Check a website'?<><span className="full-chat-label">{area}</span><span className="small-chat-label">Website</span></>:area}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();search(text)}}>
       <input ref={field} aria-label={source?'Search findings':'Ask the guide'} type={source?'search':'text'} maxLength={180} placeholder={source?'Search findings…':'Type a question…'} value={text} onChange={e=>edit(e.target.value)}/>
       <button className="primary" disabled={pending || !text.trim()} aria-label={source?'Search':'Send message'}>
@@ -205,12 +215,17 @@ const paths = {
 
 function GuideReply({text,detail}:{text:string;detail:boolean}){
   const query=text.replace(/\bm[ -]?tools?\b/gi,'Mtool').replace(/\s+/g,' ').trim();
+  if(/^(?:show |list )?(?:all screens|all pages|all shortcuts|navigation|menu|sari screens|sab screens)[?.!]*$/i.test(query))
+    return <article className="chat-links"><strong>Choose a screen</strong><nav aria-label="Assistant shortcuts">{Object.keys(paths).map((path,i)=>
+        <a key={path} href={path}><DisclosureIcon name={shortcutIcons[i]}/>{['Home','Website check','Local trace','Recipes','Projects','Activity','Investigations','Toolbox'][i]}</a>)}</nav></article>;
+  if(/^(?:hi|hey|hello|salam|assalam[ -]?o?[ -]?alaikum)[!.? ]*$/i.test(query))
+    return <Answer text={/salam|alaikum/i.test(query)?'Wa alaikum assalam! Aaj website check karni hai, code review karna hai ya koi bug samajhna hai?':'Hello! What are you working on today? I can help you check a site, review code or trace a bug.'}/>;
   const match=topics.find(([pattern])=>pattern.test(query));
   const refs=retrieveManual(query,match?.[3],detail);
   const evidence=refs.map(r=>r.text);
   const sources=<>{refs.map(r=><blockquote key={r.line}><small>README · line {r.line}</small>{r.text}</blockquote>)}</>;
   if(!match && refs.length)return <article><LocalAnswer manual question={query} evidence={evidence}/>{sources}</article>;
-  if(!match)return <Answer text="I can help with Mtool workflows. Try asking about websites, projects, tools, reports, recipes or tracing a bug."/>;
+  if(!match)return <SearchFallback/>;
   return <article className="guide-answer">
     <LocalAnswer manual question={detail?'Explain in more detail: '+query:query} evidence={[match[1],...evidence]}/>
     <ol className="answer-path" aria-label="Suggested workflow">

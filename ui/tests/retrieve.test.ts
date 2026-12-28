@@ -1,12 +1,7 @@
 import {expect,it} from 'vitest';
-import {extractPage} from '../src/WebSources';
+
 import {rank,followUp} from '../src/retrieve';
 
-it('extracts readable content without executing markup',()=>{
-  const text=extractPage('<title>Help</title><script>bad()</script><h1>Setup</h1><p>Use a folder</p>');
-  expect(text).toContain('Use a folder');
-  expect(text).not.toContain('bad()');
-});
 it('ranks a file name and carries context only for follow-ups',()=>{
   expect(rank('which file has route errors?', ['route.ts missing route','unrelated'])).toEqual([0]);
   expect(followUp('yr ache se ans do')).toBe(true);
