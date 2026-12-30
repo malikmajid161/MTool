@@ -1,11 +1,13 @@
 import { aiState } from "../team/client.ts";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, isAbsolute, join } from "node:path";
-import type { Examination, ExaminationEvent, ExaminationListItem } from "../../contracts/examination.ts";
+import type { Examination, ExaminationEvent, ExaminationListItem, RepairResult } from "../../contracts/examination.ts";
 import { RequestError } from "../errors.ts";
 import type { Jobs } from "../jobs.ts";
-import { Store } from "../store.ts";
+import { recheckWebsite } from "./website-recheck.ts";
+import type { SiteCheck, SiteEvent } from "../../contracts/site.ts";
+import { newId, Store } from "../store.ts";
 import { examine, newExamination } from "./examine.ts";
 import { notify as systemNotice, type Notice, type Shown } from "../notify.ts";
 import { RULES } from "./memory.ts";
@@ -13,11 +15,23 @@ import { MOST_FOLDERS, Workspace, type Finished } from "./workspace.ts";
 import { applyFix, applyRepair, undoFix, undoRepair, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
-interface Tools { sitesFolder?: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
+interface Tools { sites: Store<SiteCheck>; sitesFolder: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
 
-export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder, address = () => "http://127.0.0.1:4317", notify = systemNotice }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => Promise<void> } {
+export function examinationRoutes(output: string, { json, readBody, jobs, sites, sitesFolder, address = () => "http://127.0.0.1:4317", notify = systemNotice }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => Promise<void> } {
   const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
   const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
+  // Keep the original report immutable. Only the link to the latest result changes.
+  async function reportWithLinks(e: Examination) {
+    const readLink = async (name: string): Promise<RepairResult | undefined> => {
+      try { return JSON.parse(await readFile(all.path(e.examination_id, name), "utf8")); }
+      catch { return undefined; }
+    };
+    const [before, after] = await Promise.all([readLink("last-repair.json"), readLink("repair-result.json")]);
+    return { ...e,
+      ...(before?.source === e.examination_id && before.original === e.folder && { last_repair: before }),
+      ...(after?.report === e.examination_id && after.folder === e.folder && { repair_result: after }),
+    };
+  }
   const existing = async (folder: unknown) => {
     const path = typeof folder === "string" && isAbsolute(folder.trim()) ? await realpath(folder.trim()).catch(() => null) : null;
     if (!path || !(await stat(path)).isDirectory()) throw new RequestError(400, "invalid_folder", "Give the full path of an existing project folder");
@@ -208,7 +222,15 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         json(res, 200, { plan, result: await runApprovedWrite(path, plan, output) });
       },
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
-      "GET examinations/:id": async (_req, res, [id]) => { const e = await load(id!); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
+      "POST examinations/:id/problems/:pid/website": async (req, res, [id, pid]) => {
+        if ((await readBody(req)).allow_runs !== true) throw new RequestError(400,"needs_permission","Allow the project to run in a copy first.");
+        const e = await load(id!);
+        if (await existing(e.folder) !== e.folder) throw new RequestError(400,"folder_changed","The project folder changed. Check it again.");
+        const next = newId();
+        await jobs.run<SiteEvent,void>("site", next, send =>
+          recheckWebsite(e,pid!,next,sites,sitesFolder,send,()=>json(res,202,{site_check_id:next})));
+      },
+      "GET examinations/:id": async (_req, res, [id]) => { const e = await reportWithLinks(await load(id!)); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
       // Report-scoped chat: a grounded answer about THIS examination, streamed. Opt-in (off without a key);
       // uses only the report's own findings and cites their ids. Validates the report before opening the stream.
@@ -230,10 +252,18 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         const result = await jobs.run<ExaminationEvent, AppliedFix>("examination", id!, () => applyRepair(e, pid!, plan_id, output, into_new_folder === true));
         if (result.status !== "applied") { json(res, 200, result); return; }
         // A fresh full report, so the user sees the fix in context.
-        const next = newExamination(e.folder, e.runs), stop = new AbortController();
+        const next = newExamination(result.folder ?? e.folder, e.runs), stop = new AbortController();
+        const outcome: RepairResult = {
+          kind: "applied", source: e.examination_id, report: next.examination_id, original: e.folder,
+          folder: next.folder, problem: pid!, title: e.problems.find(p => p.id === pid)?.title ?? result.file,
+          file: result.file, at: result.finished_at,
+        };
+        next.repair_result = outcome;
         all.hold(next.examination_id, next); stops.set(next.examination_id, stop);
         void jobs.run("examination", next.examination_id, (send) => examine(next, output, send, { signal: stop.signal, ...(sitesFolder && {sitesFolder}), ...(memory && { memory }), fresh: true })).catch(() => {}).finally(() => { stops.delete(next.examination_id); all.release(next.examination_id); });
-        json(res, 200, { examination_id: next.examination_id, applied: result });
+        // An unavailable history link must never turn an applied change into a retry.
+        await writeFile(all.path(e.examination_id, "last-repair.json"), JSON.stringify(outcome)).catch(() => {});
+        json(res, 200, { examination_id: next.examination_id, folder: next.folder, applied: result });
       },
       "POST examinations/:id/fixes": async (req, res, [id]) => {
         const e = await load(id!), { step_id, problem_id, file, before, after } = await readBody(req);
@@ -252,7 +282,14 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
       "POST examinations/:id/problems/:pid/undo": async (req, res, [id, pid]) => {
         const e = await load(id!), { folder } = await readBody(req);
         if (folder !== undefined && typeof folder !== "string") throw new RequestError(400, "bad_folder", "folder must be a string or omitted");
-        json(res, 200, await undoRepair(e, pid!, output, folder));
+        const undone = await undoRepair(e, pid!, output, folder);
+        // Both reports named this change as applied. After an undo that is no longer true.
+        const link = all.path(e.examination_id, "last-repair.json"), saved = await readFile(link, "utf8").then((x) => JSON.parse(x) as RepairResult, () => null);
+        if (saved && saved.problem === pid && saved.folder === (folder ?? e.folder)) {
+          await writeFile(all.path(saved.report, "repair-result.json"), JSON.stringify({ ...saved, undone: undone.finished_at })).catch(() => {});
+          await rm(link, { force: true });
+        }
+        json(res, 200, undone);
       },
       "POST examinations/:id/stop": async (req, res, [id]) => { await readBody(req); await load(id!); const s = stops.get(id!); if (!s) throw new RequestError(409, "not_running", "This examination is not running"); s.abort(); json(res, 200, {}); },
     },

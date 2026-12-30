@@ -254,10 +254,18 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
   expect(screen.getByText('Tested in a copy')).toBeVisible();
   expect(screen.getByText('+ # one')).toBeVisible();
+  fireEvent.click(screen.getByText('2 findings need manual work'));
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
     '# Changelog\n\n## Unreleased\n',
   );
+  const picker=screen.getByRole('combobox',{name:'Choose a manual finding'});
+  const draft=screen.getByLabelText('CHANGELOG.md');
+  fireEvent.change(draft,{target:{value:'My draft'}});
+  fireEvent.change(picker,{target:{value:'p2'}});
+  expect(draft).not.toBeVisible();
   expect(screen.getByText(/package-lock.json/)).toBeVisible();
+  fireEvent.change(picker,{target:{value:'p1'}});
+  expect(draft).toHaveValue('My draft');
   expect(api).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('radio', { name: /In my project/ }));
   fireEvent.click(screen.getByText('Approve and fix'));
@@ -537,4 +545,81 @@ it('disables approval when a ready preview names a different target from the tes
   fireEvent.click(await screen.findByRole('button',{name:'Review fixes'}));
   expect(screen.queryByText('Approve and fix')).toBeNull();
   expect(screen.getByText(/preview differs/)).toBeVisible();
+});
+it('puts the receipt for a fixed copy before the old findings and hides repeat approval', async () => {
+  const item={...report.problems[0],repair:{plan_id:'one',verified:true,diff:'+ # one',retest:'Review'}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({
+    ...report,problems:[item],last_repair:{kind:'applied',source:'scan1',report:'scan2',problem:'p1',title:item.title,
+      file:'CHANGELOG.md',folder:'/apps/one-mtool-fixes',original:report.folder,at:'2026-12-30T12:00:00Z'}
+  }));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  const link=await screen.findByRole('link',{name:'View checked copy'});
+  expect(link).toHaveAttribute('href','?examination=scan2');
+  expect(link.compareDocumentPosition(screen.getByRole('region',{name:'Review scope'})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText('CHANGELOG.md')).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Review tested fix'})).toBeNull();
+  expect(screen.queryByText('Approve and fix')).toBeNull();
+});
+it('separates an unapplied change from manual work and shows the exact destination',async()=>{
+  const item={...report.problems[0],id:'p2',title:'There is no list of changes',
+    preview:{status:'ready',file:'CHANGELOG.md',content:'# Log'},
+    repair:{plan_id:'one',verified:true,diff:'+ create CHANGELOG.md (1 lines)\n\n# Log',retest:'Check'}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,problems:[item,report.problems[0]]}));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Review fixes'}));
+  expect(screen.getByText('Awaiting approval')).toBeVisible();
+  expect(screen.getByText('Create CHANGELOG.md')).toBeVisible();
+  expect(screen.getByText('1 finding needs manual work')).toBeVisible();
+  expect(screen.getByText('/apps/one-mtool-fixes')).toBeVisible();
+  expect(screen.getByRole('radio',{name:/In a new copy/})).toBeChecked();
+  expect(screen.getByRole('radio',{name:/In my project/})).toHaveAccessibleName(/Mtool changes \/apps\/one\b/);
+});
+it('lets the user inspect completion, scope and verdict from the report header',async()=>{
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,verdict:'needs_work'}));
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ const done=await screen.findByRole('button',{name:'finished'});
+ fireEvent.click(done);
+ expect(screen.getByRole('link',{name:'See analysis steps'})).toHaveAttribute('href','#steps');
+ fireEvent.click(screen.getByRole('button',{name:'Source review'}));
+ expect(screen.getByText(/Only source files were reviewed/)).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'needs work'}));
+ expect(screen.getByRole('link',{name:'Go to findings'})).toHaveAttribute('href','#findings');
+ expect(done).toHaveAttribute('aria-expanded','false');
+})
+it('offers one stable fix control through refreshes and points to the correct investigation',async()=>{
+ const full={...report,sourceReceipt:{read:['file.js'],seen:1,excluded:0,limited:false}};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json(full));
+ const view=render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ await screen.findByText('Read source');
+ view.rerender(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ view.rerender(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ expect(screen.getAllByRole('button',{name:'Review fixes'})).toHaveLength(1);
+ expect(screen.getByRole('link',{name:'Investigate findings'})).toHaveAttribute('href','?investigation&source=%3Fexamination%3Dscan1');
+})
+it('shows one manual finding with a focused theme fix and a way to test it',async()=>{
+ const problem={...report.problems[0],id:'p2',title:'An error is caught and thrown away',area:'reliability',severity:'warning',
+   why:'The failure leaves no trace.',fix:'Handle the error, log it, or write in a comment why it may be ignored.',
+   place:{file:'public/app.js',line:23,first_line:22,lines:['applyTheme(next);','try { localStorage.setItem("mode", next); } catch {}']},
+   more_places:[{file:'public/app.js',line:434}]};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,problems:[{...report.problems[0],fix:'First fix'},problem]}));
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ const target=await screen.findByText(problem.title,{selector:'summary strong'});
+ const article=target.closest('article')!;
+ fireEvent.click(article.querySelector('summary')!);
+ fireEvent.click(article.querySelector('button.fix-open')!);
+ fireEvent.click(screen.getByRole('button',{name:'More help'}));
+ const picker=await screen.findByRole('combobox',{name:'Choose a manual finding'});
+ expect(picker).toHaveValue('p2');
+ const row=document.getElementById('repair-p2')!;
+ expect(row).toBeVisible();
+ expect(document.getElementById('repair-p1')).not.toBeVisible();
+ expect(row).toHaveTextContent('Tell users if their theme could not be saved');
+ expect(row).not.toHaveTextContent('The failure leaves no trace');
+ expect(row.querySelector('a')?.href).toContain('app.js:23');
+ fireEvent.click(screen.getByText('Show code example'));
+ expect(screen.getByText(/notify\("Theme changed/)).toBeVisible();
+ expect(row).toHaveTextContent('Block site storage');
+ fireEvent.change(picker,{target:{value:'p1'}});
+ expect(document.getElementById('repair-p1')).toBeVisible();
+ expect(row).not.toBeVisible();
 });

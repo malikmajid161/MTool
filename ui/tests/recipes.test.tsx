@@ -34,3 +34,15 @@ test('explains an empty library and exposes a retry on load errors',async()=>{
   fireEvent.click(screen.getByRole('button',{name:'Refresh recipes'}));
   expect(await screen.findByText('No saved recipes yet.')).toBeInTheDocument();
 });
+test('remembers build recipe outcomes across reload without captured data',async()=>{
+  localStorage.clear();
+  backend();const view=render(<Recipes/>);
+  fireEvent.change(await screen.findByLabelText('Build'),{target:{value:'fixed'}});
+  fireEvent.click(screen.getByRole('button',{name:'Run recipe'}));
+  await screen.findByText('Database unavailable');
+  view.unmount();
+  render(<Recipes/>);
+  expect(await screen.findByText('fixed · inconclusive')).toBeVisible();
+  expect(JSON.stringify(localStorage)).not.toContain('Database unavailable');
+  localStorage.clear();
+});

@@ -1,3 +1,4 @@
+import {ThemeGuide, themeStorageFailure} from './ThemeGuide';
 import './verification.css';
 import { useId, useState, type ReactNode } from 'react';
 import { ByHand, Diff } from './FixIt';
@@ -18,7 +19,7 @@ const labels = { confirmed: 'Confirmed in source', 'false-alarm': 'False alarm',
 export function SourceCheck({ check }: { check: HealthProblem['verification'] }) {
   if (!check || !Object.hasOwn(labels, check.verdict) || typeof check.reason !== 'string') return null;
   return <div className="source-check" data-verdict={check.verdict}>
-    <strong>{labels[check.verdict]}</strong> <span>{check.reason}</span>
+    <strong>{labels[check.verdict]}</strong> <span>{check.reason === 'No verifier rule for this title.' ? 'Mtool cannot confirm this from source alone. Check the evidence below.' : check.reason}</span>
   </div>;
 }
 
@@ -42,7 +43,7 @@ export function RepositoryPreview({ item, location, checkout }: { item: HealthPr
         <p>{ready.checked || 'The delivery check no longer reported this finding after adding the file in a temporary copy.'}</p>
         <p>This report read a download of the repository, so nothing can change here. Choose the project folder on your computer. Mtool tests the change there and asks before it writes anything.</p>
         <button type="button" onClick={checkout}>Choose the folder on my computer</button>
-      </> : <ByHand item={item} location={location} reason={reason}
+      </> : <ByHand item={item} location={location} reason={reason} more={themeStorageFailure(item) ? <ThemeGuide item={item}/> : undefined}
         again={<button type="button" onClick={checkout}>Choose the folder on my computer</button>}/>)}
     </div>
   </div>;

@@ -4,6 +4,7 @@ import type {HealthProblem} from '../../contracts/health';
 import {post} from './api';
 import {planFor} from './FileHelp';
 import {preview} from './repairPreview';
+import {manualReason} from './RequestHelp';
 import './fix-it.css';
 
 /** A change as text, with added and removed lines marked by sign and color. */
@@ -13,10 +14,13 @@ export function Diff({text,label='Proposed change'}:{text:string;label?:string})
 }
 
 /** What to do when Mtool has no proven change. It says why, and never shows an untested guess as a fix. */
-export function ByHand({item,location,reason,again}:{item:HealthProblem;location?:ReactNode;reason:string;again:ReactNode}) {
+export function ByHand({item,location,reason,again,more}:{item:HealthProblem;location?:ReactNode;reason:string;again:ReactNode;more?:ReactNode}) {
+  const decision=manualReason(item);
   return <div className="by-hand">
     <strong>Mtool does not change this by itself</strong>
     <p>{reason}</p>
+    {!decision.startsWith('This report has no tested')&&<p>{decision}</p>}
+    {more}
     <ol className="hand-fix">
       <li><b>Open the place.</b> {location??'This finding has no single file. Use the evidence below.'}</li>
       <li><b>Make the change.</b> {item.fix}</li>
@@ -38,7 +42,6 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
   const [copy,setCopy]=useState(true);
   const place=useId(),plan=planFor(item);
   if(!plan)return null;
-  const project=folder.split(/[\\/]/).filter(Boolean).pop()??'project';
   const full=preview(plan.diff);
   const stated=item.preview?.status==='ready'&&!item.preview.diff?item.preview:undefined;
   const header=/^\+ create (.+) \(\d+ lines\)\n\n/.exec(plan.diff);
@@ -49,11 +52,11 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
   async function apply() {
     set({at:'busy'});
     try {
-      const r=await post<{examination_id?:string;applied?:Applied}&Partial<Applied>>(root+'/apply',{plan_id:plan!.plan_id,into_new_folder:copy});
+      const r=await post<{examination_id?:string;folder?:string;applied?:Applied}&Partial<Applied>>(root+'/apply',{plan_id:plan!.plan_id,into_new_folder:copy});
       const result=r.applied??(r as Applied);
       if(result.status==='applied'){
         const made=text(result.folder);
-        set({at:'fixed',message:text(result.message),...(made&&made!==folder&&{folder:made}),...(!copy&&r.examination_id&&/^[\w-]+$/.test(r.examination_id)&&r.examination_id!==id&&{report:r.examination_id})});
+        set({at:'fixed',message:text(result.message),...(made&&made!==folder&&{folder:made}),...((!copy||(!!made&&r.folder===made))&&r.examination_id&&/^[\w-]+$/.test(r.examination_id)&&r.examination_id!==id&&{report:r.examination_id})});
       } else if(result.status==='rolled_back')set({at:'kept',message:text(result.message)});
       else set({at:'error',message:text(result.message)||'Mtool received no result for this change. Check the project before you try again.'});
     } catch(e) {set({at:'error',message:(e as Error).message})}
@@ -71,7 +74,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     <p>{plan.retest}</p>
     {state.at==='ready'&&<>
       <fieldset className="fix-where"><legend>Where should Mtool make this change?</legend>
-        <label><input type="radio" name={place} checked={copy} onChange={()=>setCopy(true)}/><span>In a new copy<small>Mtool creates <code>{project}-mtool-fixes</code> next to the project. Your folder stays as it is.</small></span></label>
+        <label><input type="radio" name={place} checked={copy} onChange={()=>setCopy(true)}/><span>In a new copy<small>Mtool creates <code>{folder}-mtool-fixes</code>, with a number if that name is taken. Your folder stays as it is.</small></span></label>
         <label><input type="radio" name={place} checked={!copy} onChange={()=>setCopy(false)}/><span>In my project<small>Mtool changes <code>{folder}</code>. You can undo it here.</small></span></label>
       </fieldset>
       <button type="button" className="primary" disabled={disabled} onClick={()=>void apply()}>Approve and fix</button>
@@ -81,8 +84,8 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
       <strong>Fixed. The check ran again and no longer finds it.</strong>
       <p>{state.message}</p>
       <div>
-        {state.folder?<button type="button" className="primary" disabled={disabled} onClick={()=>checkCopy(state.folder!)}>Check fixed copy</button>
-          :state.report?<button type="button" className="primary" onClick={()=>open(state.report!,state.message)}>Open the new report</button>
+        {state.report?<button type="button" className="primary" onClick={()=>open(state.report!,state.message)}>Open the new report</button>
+          :state.folder?<button type="button" className="primary" disabled={disabled} onClick={()=>checkCopy(state.folder!)}>Check fixed copy</button>
           :<button type="button" disabled={disabled} onClick={recheck}>Check again</button>}
         <button type="button" onClick={()=>void undo(state.folder)}>{state.folder?'Undo and remove the copy':'Undo'}</button>
       </div>

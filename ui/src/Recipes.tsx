@@ -1,3 +1,5 @@
+import { HistoryControls, useHiddenHistory } from './HistoryControls';
+import {SourceRecipes} from './SourceRecipes';
 import {useEffect, useState} from 'react';
 import type {Project} from '../../contracts/evidence';
 import type {Recipe, RecipeRun} from '../../contracts/investigation';
@@ -25,16 +27,12 @@ export function Recipes() {
   },[revision]);
   return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to recipes</a><Header/><main id="main" className="recipes">
     <div className="section-heading"><div><p className="eyebrow">Repeatable checks</p><h1>Recipes</h1></div><button disabled={loading||running} onClick={()=>setRevision(n=>n+1)}>Refresh recipes</button></div>
-    <div className="recipe-intro"><svg className="recipe-art" aria-hidden="true" viewBox="0 0 116 90" fill="var(--surface)" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <rect x="24" y="18" width="64" height="60" rx="10" transform="rotate(-12 56 48)" opacity=".5"/>
-      <rect x="30" y="10" width="64" height="60" rx="10"/>
-      <path d="M44 27h34m-34 9h20M45 51l6 6 11-12" fill="none"/>
-    </svg><div><p>Replay saved failure and control cases without AI. A run starts the selected build and tests its configured rules.</p>
-    {project&&<p className="muted">Active project · {project.folder||project.name}</p>}
-    </div></div>
+    <SourceRecipes revision={revision} locked={running} onRunning={setRunning}/>
     {loading&&<p role="status">Loading recipes…</p>}
     {error&&<p role="alert">{error}</p>}
-    {!loading&&!error&&project&&bundledShop(project)?<p><a href="?projects">Choose your project</a> to use saved recipes.</p>:!loading&&!error&&<>
+    {!loading&&!error&&project&&!bundledShop(project)&&<>
+      <h2>Build recipes · {project.name}</h2>
+      <p>Replay saved cases against a build. Running a build starts project code and checks its configured rules.</p>
       {!recipes.length&&<p>No saved recipes yet.</p>}
       <p>Save a recipe from a <a href="?investigation">verified investigation</a> to keep its cases and proof.</p>
       {recipes.map(recipe=><RecipeDetails key={`${revision}-${recipe.recipe_id}`} recipe={recipe} project={project} locked={running} onRunning={setRunning}/>)}
@@ -42,7 +40,21 @@ export function Recipes() {
   </main></div>;
 }
 
+type BuildSummary = Pick<RecipeRun,'build'|'status'|'started_at'>;
+function summaries(key:string):BuildSummary[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    if(Array.isArray(list))return list.filter(r=>r && typeof r.build==='string' &&
+      ['passed','failed','inconclusive','error'].includes(r.status) && typeof r.started_at==='string' && Number.isFinite(Date.parse(r.started_at)));
+  } catch { /* No saved runs in this browser. */ }
+  return [];
+}
+
 function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?:Project;locked:boolean;onRunning:(running:boolean)=>void}) {
+  const key = 'mtool:build-runs:'+JSON.stringify([project?.project_id,recipe.recipe_id,recipe.investigation_id]);
+  const hidden = useHiddenHistory();
+  const [runs,saveRuns] = useState(()=>summaries(key));
+  const runId = (run:BuildSummary)=>key+':'+run.started_at;
   const [build,setBuild]=useState('');
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState<RecipeRun>();
@@ -50,7 +62,17 @@ function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?
   async function run() {
     if(locked||busy||!project?.builds.some(item=>item.id===build))return;
     setBusy(true);onRunning(true);setError('');setResult(undefined);
-    try {setResult(await post<RecipeRun>(`/api/recipes/${encodeURIComponent(recipe.recipe_id)}/runs`,{build}));}
+    try {
+      const run = await post<RecipeRun>('/api/recipes/'+encodeURIComponent(recipe.recipe_id)+'/runs',{build});
+      if (run.recipe_id!==recipe.recipe_id || run.build!==build || !Array.isArray(run.cases) ||
+          !['passed','failed','inconclusive','error'].includes(run.status) || !Number.isFinite(Date.parse(run.started_at)))
+        throw Error('Could not read the recipe result.');
+      setResult(run);
+      const updated = [{build,status:run.status,started_at:run.started_at},...summaries(key)];
+      saveRuns(updated);
+      try {localStorage.setItem(key,JSON.stringify(updated));}
+      catch {setError('Run complete. Browser storage is unavailable, so this result will not persist.');}
+    }
     catch(e){setError(e instanceof Error?e.message:'Recipe run failed.');}
     finally{setBusy(false);onRunning(false);}
   }
@@ -73,5 +95,12 @@ function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?
       {recipe.proof&&<dl className="recipe-proof"><div><dt>Failed on</dt><dd>{recipe.proof.failed_on}</dd></div><div><dt>Passed on</dt><dd>{recipe.proof.passed_on}</dd></div></dl>}
       <a href={`?investigation=${encodeURIComponent(recipe.investigation_id)}`}>Open source investigation</a>
     </div>
+    {!!runs.length && <section aria-label="Build run history">
+      <h3>Build run history</h3>
+      <HistoryControls ids={runs.map(runId)} label="build run"/>
+      {runs.filter(r=>!hidden.has(runId(r))).map(r=><p key={runId(r)}>
+        <strong>{r.build} · {r.status}</strong> · {new Date(r.started_at).toLocaleString()}
+      </p>)}
+    </section>}
   </section>;
 }

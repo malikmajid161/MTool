@@ -1,7 +1,7 @@
 import {hosted} from './hosted';
 import {useEffect,useRef,useState} from 'react';
 import {lazy,Suspense} from 'react';
-import {Recent} from './Landing';
+const Recent=lazy(()=>import('./Landing').then(m=>({default:m.Recent})));
 
 const ReportChat=lazy(()=>import('./ReportChat').then(m=>({default:m.ReportChat})));
 const ignoreLatest=()=>{};
@@ -52,7 +52,7 @@ export function ProjectGuide(){
         <button aria-pressed={!local} onClick={()=>{show(true);change(false)}}>Website checks</button>
         <button aria-pressed={local} onClick={()=>{show(true);change(true)}}>Local traces</button>
       </div>
-      {seen && <Recent local={local} key={String(local)} onLatest={ignoreLatest}/>}
+      {seen && <Suspense fallback={<p role="status">Loading activity…</p>}><Recent local={local} key={String(local)} onLatest={ignoreLatest}/></Suspense>}
       <a href="?activity">Explore activity</a>
     </section>}
 

@@ -1,3 +1,4 @@
+import { ReportStatus } from './ReportStatus';
 import { VerificationSummary } from './Verification';
 import {SourceList,StepInfo} from './SourceList';
 import {EvidenceReview} from './EvidenceReview';
@@ -7,6 +8,7 @@ import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
+import { ChangeReceipt } from './ChangeReceipt';
 import { FolderFixes } from './FolderFixes';
 import { FixIt } from './FixIt';
 import { useEffect, useState, useRef } from 'react';
@@ -207,7 +209,9 @@ export function ExaminationReport({
   if (!data || data.examination_id !== id)
     return alert || <p role="status">Opening project report…</p>;
   const running = data.status === 'running';
-  // A review that found no application parts says so before its summary. Otherwise the scope stands beside the findings.
+  // The copy of this report was removed, so there is nothing left to change.
+  const removed = !!data.repair_result?.undone && data.repair_result.folder !== data.repair_result.original;
+  // A review that found no application parts says so before its summary. Otherwise the scope stands after the findings.
   const scope = (!running || data.survey) && (
           <section className="review-scope" aria-label="Review scope">
             <strong>{data.runs ? 'Check execution details' : 'Source only · App and tests were not run'}</strong>
@@ -232,18 +236,32 @@ export function ExaminationReport({
   return (
     <section className="analysis-report">
       <div className="report-lead">
-        <div className="proof-strip">
-          <b>{data.status}</b>
-          <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
-          {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
-        </div>
-        <ReportIdentity key={data.examination_id} data={data}/>
-        {receipt && (
+        <ReportStatus data={data}/>
+        <ReportIdentity key={'identity-'+data.examination_id} data={data}/>
+        {data.last_repair && <ChangeReceipt data={data} result={data.last_repair}/>}
+        {data.repair_result && <ChangeReceipt data={data} result={data.repair_result}/>}
+        {receipt && !data.repair_result && (
           <p role="status">
             <strong>{receipt}</strong>
           </p>
         )}
 
+        {!removed && !data.last_repair && !running && data.problems.length > 0 && (
+          <FolderFixes
+            key={'fix-'+id}
+            target={repairTarget}
+            data={data}
+            pending={pending}
+            action={action}
+            open={open}
+            prepare={async () =>
+              open(await examine(data.folder, true, true, true))
+            }
+            checkCopy={async folder=>open(await examine(folder,false,true))}
+            recheck={async () => open(await examine(data.folder, false, true))}
+          />
+        )}
+        {alert}
         {!data.parts.length && scope}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
@@ -366,30 +384,15 @@ export function ExaminationReport({
           )}
         </section>
       )}
-      {!running && data.problems.length > 0 && (
-        <FolderFixes
-          key={'fixes-' + id}
-          target={repairTarget}
-          data={data}
-          pending={pending}
-          action={action}
-          open={open}
-          prepare={async () =>
-            open(await examine(data.folder, true, true, true))
-          }
-          checkCopy={async folder=>open(await examine(folder,false,true))}
-          recheck={async () => open(await examine(data.folder, false, true))}
-        />
-      )}
+
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
         {(!running || data.survey) && <a href="#companion">Companion</a>}
-        <a href="#steps">Analysis steps</a>
+        <a href="#steps" onClick={()=>document.getElementById('steps')?.setAttribute('open','')}>Analysis steps</a>
         {data.risks.length > 0 && <a href="#risks">Risk files</a>}
         <a href="#limits">Coverage</a>
         {!running && <a href="#run-again">Run again</a>}
       </div>
-      {alert}
       {data.error && <p role="alert">{data.error}</p>}
       {data.fixed.length > 0 && (
         <div className="resolved">
@@ -404,12 +407,12 @@ export function ExaminationReport({
       {!running && (
         <div id="findings">
           {data.problems.length ? (
-            <Findings problems={data.problems} folder={data.folder}
-              fix={data.status==='finished' ? {disabled:pending, recheck:()=>void action(async()=>open(await examine(data.folder,false,true))),
+            <Findings examination={data.runs && data.status==='finished'?id:undefined} steps={data.steps} problems={data.problems} folder={data.folder}
+              fix={!removed && !data.last_repair && data.status==='finished' ? {disabled:pending, recheck:()=>void action(async()=>open(await examine(data.folder,false,true))),
                 use:item=><FixIt id={id} folder={data.folder} item={item} disabled={pending} open={open}
                   checkCopy={folder=>void action(async()=>open(await examine(folder,false,true)))}
                   recheck={()=>void action(async()=>open(await examine(data.folder,false,true)))}/>} : undefined}
-              review={data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
+              review={!removed && !data.last_repair && data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>
           )}
@@ -417,7 +420,7 @@ export function ExaminationReport({
       )}
       {!running && <SecuritySummary problems={data.problems} />}
         <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
-        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={'evidence-' + id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
+        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={'files-'+id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
       {data.parts.length > 0 && (
         <>
           <details className="report-group"><summary><DisclosureIcon name="folder"/>Project structure</summary>
@@ -468,7 +471,7 @@ export function ExaminationReport({
         </div>
       ))}
       </details>
-      {running && <Findings problems={data.problems} folder={data.folder} />}
+      {running && <Findings steps={data.steps} problems={data.problems} folder={data.folder} />}
       {data.risks.length > 0 && (
         <>
           <h2 id="risks">Files to investigate</h2>

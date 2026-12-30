@@ -1,3 +1,4 @@
+import { ReportFlow, ReportStatus } from './ReportStatus';
 import { VerificationSummary } from './Verification';
 import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
@@ -42,16 +43,14 @@ export function SavedReview({ id }: { id: string }) {
         <>
           <div className="saved-title">
             <div>
-              <div className="proof-strip">
-                <b>Source review</b>
-                <b>{unsupported ? 'Outside scan coverage' : (data.verdict || data.status).replaceAll('_', ' ')}</b>
-              </div>
+              <ReportStatus data={data} outside={unsupported}/>
               <h1>{data.project.split(/[\\/]/).pop()}</h1>
               <code>{data.project}</code>
               {data.revision && /^[a-f0-9]{40}$/.test(data.revision) && <span> · Commit <code>{data.revision.slice(0,10)}</code></span>}
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
+          {!unsupported && <ReportFlow data={data}/>}
           {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
             <p className="result-status" role="status">{data.summary}</p>}
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')
@@ -81,14 +80,13 @@ export function SavedReview({ id }: { id: string }) {
               )}
               {data.siteCheckId && <p><a href={'?site='+encodeURIComponent(data.siteCheckId)}>View pages and screenshots from this run</a></p>}
               <SourceList revision={data.revision} receipt={data.sourceReceipt} folder={data.project}/>
-              <Findings revision={data.revision} key={id} problems={data.problems} folder={data.project} review={data.status==='finished' ? problem => {
+              <div id="findings"><Findings revision={data.revision} key={id} problems={data.problems} folder={data.project} review={data.status==='finished' ? problem => {
                 if(!data.revision && plan?.id===id && plan.matched.includes(problem))return location.assign(plan.href);
                 const panel=document.getElementById('checkout-repair') as HTMLDetailsElement;
                 panel.open=true;
                 panel.querySelector<HTMLInputElement>('input[placeholder="Paste a folder path"]')?.focus();
                 panel.scrollIntoView?.({block:'start'});
-              } : undefined} />
-              
+              } : undefined} /></div>
               <details className="report-group" id="coverage"><summary><DisclosureIcon name="list"/>Coverage and limitations</summary>
               {data.status !== 'running' && data.areas.some(a => a.status === 'not_checked' && /only copied for reading|allow it to run/i.test(a.message)) && <RunRepositoryReview key={id} project={data.project} onStarted={next => location.assign('?review=' + encodeURIComponent(next))} />}
               {data.areas.map((area) => (

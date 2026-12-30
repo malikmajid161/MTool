@@ -44,7 +44,7 @@ function findInstaller(folder: string): string | null {
   return null;
 }
 
-export async function pythonFor(service: Service, extra: string[] = []): Promise<{ python: string } | { blocked: string }> {
+export async function pythonFor(service: Service, extra: string[] = [], allowInstall = true): Promise<{ python: string } | { blocked: string }> {
   if (service.kind === "Django") return { blocked: "Mtool cannot start Django projects yet" };
   const own = projectPython(service.folder);
   if (own && (await execute([own, "-c", "import sys, importlib.util as u; sys.exit(any(u.find_spec(m) is None for m in sys.argv[1:]))", ...service.modules], service.folder, 60)).code === 0) return { python: own };
@@ -55,6 +55,7 @@ export async function pythonFor(service: Service, extra: string[] = []): Promise
   const list = join(service.folder, "requirements.txt");
   if (!existsSync(list)) return { blocked: "Its packages are not installed, and it has no requirements.txt" };
   const folder = join(HOME, "mtool-output", "python", createHash("sha256").update(service.requirements + extra.join()).digest("hex").slice(0, 16)), windows = process.platform === "win32", python = join(folder, windows ? "Scripts" : "bin", windows ? "python.exe" : "python"), ready = join(folder, "mtool-ready");
+  if (!allowInstall && !existsSync(ready)) return { blocked: "Python environment missing" };
   if (!existsSync(ready)) {
     await rm(folder, { recursive: true, force: true });
     const made = await execute([base, "-m", "venv", folder], service.folder, 180);

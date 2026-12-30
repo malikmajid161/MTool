@@ -1,13 +1,15 @@
+import {RecheckButton} from './RequestHelp';
 import { Welcome } from './Welcome';
 import { rememberRun } from './RunReturn';
 import { LiveWatch } from './LocalTools';
-import {Recipes} from './Recipes';
-import {Toolbox} from './Toolbox';
+import {lazy,Suspense} from 'react';
+const Recipes = lazy(()=>import('./Recipes').then(m=>({default:m.Recipes})));
+const Toolbox = lazy(()=>import('./Toolbox').then(m=>({default:m.Toolbox})));
 import {ChooseProject} from './ChooseProject';
 import {hasBundledShop} from './bundled';
 import {InvestigationView, InvestigationList} from './InvestigationView';
 import { Globe } from './Globe';
-import { Landing } from './Landing';
+const Landing = lazy(()=>import('./Landing').then(m=>({default:m.Landing})));
 import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
 import type { NewSiteCheck, SiteCheck, SiteEvent } from '../../contracts/site';
@@ -41,8 +43,8 @@ function SavedInvestigation({id}:{id:string}) {
 export function Home() {
   const params = new URLSearchParams(location.search);
   if(!['projects','site','trace','check','investigation','activity','review','examination','tools','recipes'].some(key=>params.has(key)))return <Welcome/>;
-  if(params.has('recipes'))return <Recipes/>;
-  if(params.has('tools'))return <Toolbox/>;
+  if(params.has('recipes'))return <Suspense fallback={<p role="status">Opening recipes…</p>}><Recipes/></Suspense>;
+  if(params.has('tools'))return <Suspense fallback={<p role="status">Opening toolbox…</p>}><Toolbox/></Suspense>;
   if(!params.has('site')&&!params.has('trace')&&!params.has('check')&&!params.has('investigation')&&!params.has('activity'))return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to content</a><Header/><main id="main"><ChooseProject/></main></div>;
   if(params.has('investigation')) return params.get('investigation')?<SavedInvestigation id={params.get('investigation')!}/>:<InvestigationList/>;
   if (params.has('trace') || params.has('check')) return <App />;
@@ -53,7 +55,7 @@ export function Home() {
       </a>
       <Header />
       <main id="main" className={params.has('site') ? 'website' : 'landing'}>
-        {params.has('site') ? <Site id={params.get('site')!} /> : <Landing />}
+        {params.has('site') ? <Site id={params.get('site')!} /> : <Suspense fallback={<p role="status">Opening activity…</p>}><Landing history/></Suspense>}
       </main>
     </div>
   );
@@ -167,7 +169,17 @@ export function Site({ id = '' }: { id?: string }) {
           </div>
           {check && check.status!=='running' && <section className="review-scope" aria-label="Saved website check">
             <p>Saved on {new Date(check.started_at).toLocaleString()}. Screenshots reflect that visit.</p>
-            <button type="button" aria-expanded={rerun} onClick={()=>setRerun(!rerun)}>{rerun?'Cancel fresh check':'Run fresh check'}</button>
+            {check.recheck ? <>
+              <strong>{check.recheck.project} · {check.recheck.server}</strong>
+              <p>{check.recheck.path && <code>{check.recheck.path} · </code>}{check.recheck.status===null
+                ? 'No matching response observed. The earlier issue is still unconfirmed.'
+                : 'HTTP '+check.recheck.status+' observed in the browser'}</p>
+              <div className="source-bar">
+                <a href={'?examination='+encodeURIComponent(check.recheck.examination_id)+'#finding-'+encodeURIComponent(check.recheck.problem_id)}>Original finding</a>
+                <RecheckButton exam={check.recheck.examination_id} problem={check.recheck.problem_id}/>
+              </div>
+              <p>A new check starts the project in a fresh copy.</p>
+            </> : <button type="button" aria-expanded={rerun} onClick={()=>setRerun(!rerun)}>{rerun?'Cancel fresh check':'Run fresh check'}</button>}
             {rerun && <SiteForm initialUrl={check.url} start={start} busy={busy}/>}
           </section>}
           {!check && !error && <p role="status">Loading check…</p>}

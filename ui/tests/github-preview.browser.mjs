@@ -38,10 +38,10 @@ try {
         const card=page.locator('#finding-'+p.id);
         const summary=card.locator(':scope > details:not([open]) > summary');
         if(await summary.count()) await summary.first().click();
-        assert.equal(await card.locator('.source-check span').innerText(),p.verification.reason);
+        assert.equal(await card.locator('.source-check span').innerText(),p.verification.reason==='No verifier rule for this title.'?'Mtool cannot confirm this from source alone. Check the evidence below.':p.verification.reason);
         if(p.verification.verdict==='false-alarm')continue;
         if(p.title==='The project has no license'){assert.ok(await card.getByText('Add LICENSE with Mtool').isVisible());continue;}
-        const button=card.getByRole('button',{name:'See the tested fix'});
+        const button=card.getByRole('button',{name:p.preview.status==='ready'?'See the tested fix':'How to fix it'});
         await button.focus();
         await button.press('Enter');
         if(p.preview.status==='ready') {
@@ -50,6 +50,9 @@ try {
           assert.ok(await diff.isVisible());
           await diff.evaluate(el=>el.scrollIntoView({block:'center'}));
           if(process.env.MTOOL_SHOTS) await page.screenshot({path:process.env.MTOOL_SHOTS+'/preview-'+width+'-'+colorScheme+'.png'});
+        } else if(await card.locator('.repository-preview .manual-advice').count()){
+          await card.getByText('Show code example').click();
+          assert.ok(await card.getByLabel('Example catch block').isVisible());
         } else assert.equal(await card.locator('.repository-preview p').innerText(),p.preview.reason);
         assert.equal(await page.locator('#checkout-repair[open]').count(),0);
       }

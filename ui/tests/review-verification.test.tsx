@@ -60,3 +60,23 @@ it('shows the tested change of existing code and what did not run',async()=>{
   expect(screen.getByText(/tests did not run/)).toBeVisible();
   expect(screen.queryByText(/Approve and fix/)).toBeNull();
 });
+it('shows manual work and the observed lines on the finding card',async()=>{
+  stub({...problem,title:'An error is caught and thrown away',
+    place:{file:'public/app.js',line:23,first_line:23,lines:['try { save() } catch {}']},
+    more_places:[{file:'public/app.js',line:434}],
+    verification:{verdict:'confirmed',reason:'The catch block is still empty.'},
+    preview:{status:'unavailable',reason:'No automatic change.'}});
+  render(<RemoteCard item={{kind:'github',id:'run1',target:'org/service',at:'2026-12-29'}} unfold again={vi.fn()}/>);
+  fireEvent.click(await screen.findByText('Delivery'));
+  expect(screen.getByText('Manual change needed')).toBeVisible();
+  fireEvent.click(screen.getByText('View source evidence'));
+  expect(screen.getByText(/try \{ save/)).toBeVisible();
+  expect(screen.getByText('public/app.js:434').closest('a')).toHaveAttribute('href','https://github.com/org/service/blob/'+revision+'/public/app.js#L434');
+});
+it('shows why an empty catch needs a decision before any automatic action',async()=>{
+ stub({...problem,title:'An error is caught and thrown away',preview:{status:'unavailable',reason:'No automatic change.'}});
+ render(<SavedReview id="run1"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'How to fix it'}));
+ expect(screen.getByText(/An empty catch can be intentional/)).toBeVisible();
+ expect(screen.queryByRole('button',{name:'See the tested fix'})).toBeNull();
+});

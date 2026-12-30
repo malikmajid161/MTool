@@ -1,3 +1,4 @@
+import {useHiddenHistory} from './HistoryControls';
 import { rememberRun, useRunCard } from './RunReturn';
 import { useEffect, useState } from 'react';
 import type { HealthArea, HealthListItem, HealthReview } from '../../contracts/health';
@@ -44,7 +45,8 @@ export function useRemotes() {
     });
     return () => stop.abort();
   }, []);
-  return { items, add: (x: Remote) => add([x]) };
+  const hidden = useHiddenHistory();
+  return { items:items.filter(i=>!hidden.has((i.kind==='github'?'?review=':'?site=')+i.id)), add: (x: Remote) => add([x]) };
 }
 
 /** Reads a report now, after every step while it runs, and once more at its end. */
@@ -98,7 +100,7 @@ function GitHubCard({ item, unfold, again }: { item: Remote; unfold: boolean; ag
   const report = '?review=' + encodeURIComponent(item.id);
   const checks = (data?.areas ?? []).map((a): CardCheck => ({
     id: a.area, name: AREA[a.area] ?? a.area, state: a.status === 'not_checked' ? 'skipped' : 'clear', message: a.message,
-    findings: data!.problems.filter((p) => p.area === a.area).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, place: p.place, verification: p.verification, preview: p.preview })),
+    findings: data!.problems.filter((p) => p.area === a.area).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, place: p.place, more: p.more_places, repository:data!.project, revision:data!.revision, verification: p.verification, preview: p.preview })),
   }));
   return <ResultCard kind="github" title={item.target.split('/')[1] ?? item.target} address={'github.com/' + item.target} status={error ? 'Needs attention' : status(data?.status)} tone={error ? 'error' : tone(data?.status)}
     reason={`${time(data?.started_at ?? item.at)} · Repository review`} message={error || data?.error}

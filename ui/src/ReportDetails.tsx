@@ -1,3 +1,4 @@
+import { RequestHelp, failedRequest, type StepInfo } from './RequestHelp';
 import { SourceCheck, RepositoryPreview } from './Verification';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ByHand } from './FixIt';
@@ -27,7 +28,7 @@ export function Location({folder,file,line,label,revision}:{folder?:string;revis
   return href ? <a href={href} target={href.startsWith('https:')?'_blank':undefined} rel="noreferrer">{text}</a> : text;
 }
 
-type Actions={folder?:string;revision?:string;review?:(id:string)=>void;fix?:{use:(item:ExaminedProblem)=>ReactNode;recheck:()=>void;disabled?:boolean}};
+type Actions={examination?:string;steps?:StepInfo[];folder?:string;revision?:string;review?:(id:string)=>void;fix?:{use:(item:ExaminedProblem)=>ReactNode;recheck:()=>void;disabled?:boolean}};
 /** The suggestion of an examined folder, as something to use and not only to read. */
 function UseSuggestion({item,location,fix,review}:{item:ExaminedProblem;location?:ReactNode;fix:NonNullable<Actions['fix']>;review?:(id:string)=>void}) {
   const [open,show]=useState(false),panel=useId(),ready=!!planFor(item);
@@ -39,7 +40,7 @@ function UseSuggestion({item,location,fix,review}:{item:ExaminedProblem;location
   </div>;
 }
 function Finding({
-  folder,review,revision,fix,
+  folder,review,revision,fix,steps,examination,
   item,
   first,
   all,
@@ -50,6 +51,7 @@ function Finding({
 }) {
   const p = item as Partial<ExaminedProblem>;
   const place = item.place;
+  const requestHelp = failedRequest(item) && !planFor(item as ExaminedProblem) && item.verification?.verdict !== 'false-alarm';
   const large = item.area==='structure' && /more than .*lines/i.test(item.title);
   const audit = item.area==='packages' && /known weaknesses/i.test(item.title);
   const license = item.area==='documents' && /has no license/i.test(item.title);
@@ -77,7 +79,7 @@ function Finding({
       </div>
       <SourceCheck check={item.verification}/>
       {p.introduced && <LastChange change={p.introduced} />}
-      <div className="reason-pair">
+      {requestHelp ? <RequestHelp examination={examination} item={item} steps={steps}/> : <><div className="reason-pair">
         <div>
           <h4>Why it matters</h4>
           <p>{item.why}</p>
@@ -93,7 +95,7 @@ function Finding({
         fix && 'state' in item ? <UseSuggestion item={item as ExaminedProblem} fix={fix} review={review} location={place && <Location folder={folder} revision={revision} file={place.file} line={place.line}/>}/> :
         review && item.preview && !('state' in item) ? <RepositoryPreview item={item} location={place && <Location folder={folder} revision={revision} file={place.file} line={place.line}/>} checkout={()=>review(item.id)}/> :
         review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
-        {planFor(item as ExaminedProblem) ? 'Review tested fix' : 'Prepare fix'}
+        {planFor(item as ExaminedProblem) ? 'Review tested fix' : p.state ? 'View manual fix' : 'Prepare fix'}
       </button>}
       {place ? (
         <div className="reference">
@@ -103,6 +105,7 @@ function Finding({
           {!large && place.lines?.length>0 && <pre>{place.lines.map((line,i)=><span key={i} style={{display:'block',fontWeight:place.first_line+i===place.line?700:400}}>{place.first_line+i===place.line?'› ':'  '}{place.first_line+i}  {line}</span>)}</pre>}
         </div>
       ) : license ? null : <p className="no-location">No source file or line was recorded for this finding.</p>}
+      </>}
       {item.evidence?.length > 0 && (
         <details open={audit || large}>
           <summary>Supporting evidence</summary>

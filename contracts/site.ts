@@ -80,6 +80,9 @@ export interface SiteFlowResult {
 }
 
 export interface SiteCheck {
+  /** POST /api/examinations/:id/problems/:pid/website { allow_runs:true } returns a new site_check_id.
+   * Only actual same-origin browser responses populate status. A null value is inconclusive. */
+  recheck?: { examination_id:string; problem_id:string; project:string; server:string; path:string|null; status:number|null };
   schema_version: 1;
   site_check_id: string;
   url: string;
