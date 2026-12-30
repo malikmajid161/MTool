@@ -1,0 +1,26 @@
+.source-bar { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+.source-picker { flex:1 1 320px; display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; font-weight:600; }
+.source-picker select, .source-panel input { color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; width:100%; min-width:0; font:inherit; font-weight:400; padding:11px; }
+.source-note, .source-bar small { color:var(--muted); overflow-wrap:anywhere; }
+.source-note { margin:10px 0 20px; font-size:14px; }
+.evidence-desk { display:grid; grid-template-columns:minmax(280px, 1fr) minmax(0,2fr); gap:20px; align-items:start; }
+.source-panel { min-width:0; padding:clamp(16px,2vw,28px); background:var(--surface); border-radius:16px; border:1px solid var(--line); overflow-wrap:anywhere; }
+.workbench .source-panel h2 { margin:0 0 12px; font-size:21px; letter-spacing:-.025em; }
+.issue-choices { display:grid; margin-top:12px; gap:6px; max-height:60vh; overflow:auto; padding:4px; }
+.workbench .issue-choices button { text-align:left; background:transparent; color:var(--ink); white-space:normal; border:1px solid transparent; display:grid; gap:5px; padding:12px; font-size:15px; line-height:1.4; font-weight:600; border-radius:10px; }
+.issue-choices button span { color:var(--muted); font-size:13px; font-weight:500; }
+.issue-choices button span::first-letter { text-transform:uppercase; }
+.workbench .issue-choices button:hover, .workbench .issue-choices button[aria-pressed=true] { background:color-mix(in srgb,var(--accent) 8%,var(--surface)); border-color:var(--accent); }
+.issue-detail { scroll-margin-top:84px; }
+.source-step { font-size:13px; color:var(--accent); font-weight:650; margin-bottom:8px; }
+.source-step:not(:first-child) { border-top:1px solid var(--line); padding-top:18px; margin-top:18px; }
+.issue-detail p { margin:6px 0 14px; }
+.issue-detail pre { white-space:pre-wrap; background:var(--bg); padding:12px 0; border-radius:10px; font-size:13px; overflow:auto; }
+.issue-detail pre span { display:block; padding:2px 14px; }
+.issue-detail pre span[data-current=true] { border-left:3px solid var(--accent); padding-left:11px; background:color-mix(in srgb,var(--accent) 12%,transparent); font-weight:700; }
+.workbench a.source-action { background:var(--accent); color:var(--surface); font-weight:600; border-radius:10px; padding:12px 18px; display:inline-block; text-decoration:none; }
+.workbench a.source-action:hover { text-decoration:underline; }
+@media(max-width:760px) {
+  .evidence-desk { grid-template-columns:minmax(0,1fr); }
+  .issue-choices { max-height:210px; }
+}

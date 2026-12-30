@@ -1,7 +1,7 @@
 import { DisclosureIcon } from './DisclosureIcon';
 import { rememberRun } from './RunReturn';
 import { running } from './investigationRunning';
-import { Signal } from './Signal';
+import { InvestigationDesk } from './InvestigationDesk';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   Investigation,
@@ -111,8 +111,10 @@ export function InvestigationList() {
           <div className="kicker">Workspace</div>
           <h1>Investigations</h1>
         </div>
-        <a href="?trace">Open local trace →</a>
+        <a href="?projects">New check →</a>
       </div>
+      <InvestigationDesk/>
+      <div className="lab-intro"><h2>Local traces</h2><a href="?trace">View local checks →</a></div>
       {error ? (
         <p role="alert">
           {error} <a href="?investigation">Retry</a>
@@ -120,7 +122,7 @@ export function InvestigationList() {
       ) : !items ? (
         <p>Loading…</p>
       ) : !items.length ? (
-        <section className="pane case-start"><Signal /><h2>Trace a failure</h2><p>Open a failed local check and choose “Find the cause” to start.</p><a href="?trace">View local checks</a></section>
+        <p className="source-note">To test what triggers a failure, open a failed local check and choose “Find the cause”. Saved investigations appear here.</p>
       ) : (
         items.map((i) => (
           <a className="pane case-row" href={'?investigation=' + i.investigation_id} key={i.investigation_id}>
