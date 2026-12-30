@@ -1,3 +1,4 @@
+import { HistoryControls, useHiddenHistory } from './HistoryControls';
 import {SourceRecipes} from './SourceRecipes';
 import {useEffect, useState} from 'react';
 import type {Project} from '../../contracts/evidence';
@@ -39,7 +40,21 @@ export function Recipes() {
   </main></div>;
 }
 
+type BuildSummary = Pick<RecipeRun,'build'|'status'|'started_at'>;
+function summaries(key:string):BuildSummary[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    if(Array.isArray(list))return list.filter(r=>r && typeof r.build==='string' &&
+      ['passed','failed','inconclusive','error'].includes(r.status) && typeof r.started_at==='string' && Number.isFinite(Date.parse(r.started_at)));
+  } catch { /* No saved runs in this browser. */ }
+  return [];
+}
+
 function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?:Project;locked:boolean;onRunning:(running:boolean)=>void}) {
+  const key = 'mtool:build-runs:'+JSON.stringify([project?.project_id,recipe.recipe_id,recipe.investigation_id]);
+  const hidden = useHiddenHistory();
+  const [runs,saveRuns] = useState(()=>summaries(key));
+  const runId = (run:BuildSummary)=>key+':'+run.started_at;
   const [build,setBuild]=useState('');
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState<RecipeRun>();
@@ -47,7 +62,17 @@ function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?
   async function run() {
     if(locked||busy||!project?.builds.some(item=>item.id===build))return;
     setBusy(true);onRunning(true);setError('');setResult(undefined);
-    try {setResult(await post<RecipeRun>(`/api/recipes/${encodeURIComponent(recipe.recipe_id)}/runs`,{build}));}
+    try {
+      const run = await post<RecipeRun>('/api/recipes/'+encodeURIComponent(recipe.recipe_id)+'/runs',{build});
+      if (run.recipe_id!==recipe.recipe_id || run.build!==build || !Array.isArray(run.cases) ||
+          !['passed','failed','inconclusive','error'].includes(run.status) || !Number.isFinite(Date.parse(run.started_at)))
+        throw Error('Could not read the recipe result.');
+      setResult(run);
+      const updated = [{build,status:run.status,started_at:run.started_at},...summaries(key)];
+      saveRuns(updated);
+      try {localStorage.setItem(key,JSON.stringify(updated));}
+      catch {setError('Run complete. Browser storage is unavailable, so this result will not persist.');}
+    }
     catch(e){setError(e instanceof Error?e.message:'Recipe run failed.');}
     finally{setBusy(false);onRunning(false);}
   }
@@ -62,5 +87,12 @@ function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?
     {busy&&<p role="status">Running saved cases. This may take several minutes. Keep this page open for the result.</p>}
     {error&&<p role="alert">{error}</p>}
     {result&&<section aria-label="Recipe run result" aria-live="polite"><h3>Run result · {result.status}</h3><p>Build · {result.build}</p><p>{result.message}</p><ul>{result.cases.map((item,index)=><li key={index}><strong>{item.label}</strong> · {item.outcome}<p>{item.message}</p><details><summary>Captured case evidence</summary><pre>{JSON.stringify({inputs:item.inputs,results:item.results},null,2)}</pre></details></li>)}</ul></section>}
+    {!!runs.length && <section aria-label="Build run history">
+      <h3>Build run history</h3>
+      <HistoryControls ids={runs.map(runId)} label="build run"/>
+      {runs.filter(r=>!hidden.has(runId(r))).map(r=><p key={runId(r)}>
+        <strong>{r.build} · {r.status}</strong> · {new Date(r.started_at).toLocaleString()}
+      </p>)}
+    </section>}
   </section>;
 }

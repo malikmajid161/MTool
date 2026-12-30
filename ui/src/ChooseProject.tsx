@@ -1,3 +1,4 @@
+import {useHiddenHistory} from './HistoryControls';
 import {ProjectTitle} from './ProjectTitle';
 import {refreshShortcut, rememberRun} from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
@@ -254,6 +255,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(0);
   const [direction, setDirection] = useState('next');
+  const hidden = useHiddenHistory();
   const rows = [
     ...(history ?? []).map((r) => ({
       id: r.examination_id,
@@ -273,7 +275,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
       kind: 'review',
       status: r.status,
     })),
-  ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  ].filter(r=>!hidden.has('?'+r.kind+'='+r.id)).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const seen = new Set<string>();
   const latest = rows
     .filter((r) => {
@@ -423,7 +425,7 @@ export function ChooseProject({forTrace=false}:{forTrace?:boolean}) {
             </div>
           )}
           <div className="hub-site">
-            <a href="?activity">What can Mtool check? →</a>
+            <a href="?activity">View or clear history →</a>
           </div>
         </aside>
         <nav aria-label="Quick actions" className="quick-actions">

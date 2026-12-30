@@ -1,3 +1,4 @@
+import {useHiddenHistory} from './HistoryControls';
 import { useState } from 'react';
 import { ReportPicker, useReports, type SavedReport } from './SourceReports';
 import { startRemote } from './RemoteCards';
@@ -14,6 +15,7 @@ function readSaved(): string[] {
 export function SourceRecipes({revision, locked, onRunning}: {
   revision:number; locked:boolean; onRunning:(running:boolean)=>void;
 }) {
+  const hidden = useHiddenHistory();
   const {rows,error} = useReports(revision);
   const [saved, change] = useState(readSaved);
   const [choice, choose] = useState(new URLSearchParams(location.search).get('source'));
@@ -23,7 +25,7 @@ export function SourceRecipes({revision, locked, onRunning}: {
   const [remove, confirm] = useState('');
   if (!rows) return <p role="status">Looking for previous source checks…</p>;
   const seen = new Set<string>();
-  const sources = rows.filter(r=>r.status==='finished' && !seen.has(r.target) && seen.add(r.target));
+  const sources = rows.filter(r=>r.status==='finished' && (!hidden.has(r.href) || saved.includes(r.href) || choice===r.href) && !seen.has(r.target) && seen.add(r.target));
   const savedRows = saved.map(link=>rows.find(r=>r.href===link)).filter((r):r is SavedReport=>!!r);
   const pick = rows.find(r=>r.href===choice)?.target ?? savedRows[0]?.target;
   const selected = sources.find(r=>r.target===pick) ?? sources[0];
@@ -57,11 +59,12 @@ export function SourceRecipes({revision, locked, onRunning}: {
           <a href="?projects">Add project →</a>
         </div>
         <p className="source-note">{selected.target}</p>
-<div className="source-bar">
+        <div className="source-bar">
           <button className="primary" disabled={locked} onClick={()=>run(selected)}>{busy?'Starting check…':'Run source check'}</button>
           {!pinned ? <button disabled={locked} onClick={()=>save([selected.href,...readSaved()])}>Save recipe</button> :
             <span role="status">✓ Recipe saved</span>}
           <a href={selected.href}>Previous report</a>
+          <a href="?activity">View history</a>
         </div>
         {started && <div className="run-follow" role="status">Check started. The new report will show progress and findings. <a href={started}>Follow this run</a></div>}
         {issue && <p role="alert">{issue}</p>}

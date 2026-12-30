@@ -42,3 +42,26 @@ test('save a repeatable source check without running a build or storing a path',
  expect(await screen.findByRole('link',{name:'Follow this run'})).toHaveAttribute('href','?review=newrun');
  expect(fetch).toHaveBeenCalledWith('/api/health-reviews',expect.objectContaining({body:JSON.stringify({repository:'https://github.com/org/app',allow_runs:false})}));
 });
+import {ReportHistory} from '../src/ReportHistory';
+test('report history stays cleared across reloads, keeps active and new checks and can be restored',async()=>{
+ const {data,fetch}=mockServer();
+ const rows=data['/api/health-reviews'] as Record<string,string>[];
+ rows.push({...rows[0],review_id:'active',status:'running',project:'org/live'});
+ const view=render(<ReportHistory/>);
+ await screen.findByText('org/app');
+ fireEvent.click(screen.getByRole('button',{name:'Clear history'}));
+ fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+ expect(screen.getByText('org/app')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Clear history'}));
+ fireEvent.click(screen.getByRole('button',{name:'Confirm clear'}));
+ expect(screen.queryByText('org/app')).toBeNull();
+ expect(screen.getByText('org/live')).toBeVisible();
+ view.unmount();
+ rows.push({...rows[0],review_id:'fresh',project:'org/new'});
+ render(<ReportHistory/>);
+ expect(await screen.findByText('org/new')).toBeVisible();
+ expect(screen.queryByText('org/app')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Restore history'}));
+ expect(await screen.findByText('org/app')).toBeVisible();
+ expect(fetch.mock.calls.every(c=>!c[1]?.method)).toBe(true);
+});

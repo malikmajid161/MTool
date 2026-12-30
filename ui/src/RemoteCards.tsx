@@ -1,3 +1,4 @@
+import {useHiddenHistory} from './HistoryControls';
 import { rememberRun, useRunCard } from './RunReturn';
 import { useEffect, useState } from 'react';
 import type { HealthArea, HealthListItem, HealthReview } from '../../contracts/health';
@@ -44,7 +45,8 @@ export function useRemotes() {
     });
     return () => stop.abort();
   }, []);
-  return { items, add: (x: Remote) => add([x]) };
+  const hidden = useHiddenHistory();
+  return { items:items.filter(i=>!hidden.has((i.kind==='github'?'?review=':'?site=')+i.id)), add: (x: Remote) => add([x]) };
 }
 
 /** Reads a report now, after every step while it runs, and once more at its end. */

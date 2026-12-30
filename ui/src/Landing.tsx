@@ -1,3 +1,5 @@
+import { HistoryControls, useHiddenHistory } from './HistoryControls';
+import {ReportHistory} from './ReportHistory';
 import { hasBundledShop } from './bundled';
 import { useEffect, useState } from 'react';
 import { verdictNames } from './CheckResult';
@@ -20,6 +22,7 @@ export function Recent({
   local: boolean;
   onLatest: (item: Report | undefined) => void;
 }) {
+  const hidden = useHiddenHistory();
   const [items, setItems] = useState<Report[]>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
@@ -50,7 +53,8 @@ export function Recent({
     void load();
     return ()=>c.abort();
   },[items,local,searchAll]);
-  const matches = items?.filter((item) =>
+  const visible = items?.filter(item=>!hidden.has(item.href));
+  const matches = visible?.filter((item) =>
     (
       (item.title || titles[item.href] || '') + ' ' + item.label +
       ' ' +
@@ -112,8 +116,6 @@ export function Recent({
             started_at: item.started_at,
           };
         });
-        if (!controller.signal.aborted && !local)
-          onLatest(reports.find((r) => r.status === 'finished' && r.counts));
         if (!controller.signal.aborted)
           setItems(
             reports.sort(
@@ -126,11 +128,15 @@ export function Recent({
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [attempt, local, onLatest]);
+  }, [attempt, local]);
+  useEffect(()=>{
+    if(!local)onLatest(items?.find(r=>!hidden.has(r.href) && r.status==='finished' && r.counts));
+  },[items,hidden,local,onLatest]);
   return (
     <div className="recent">
+      <HistoryControls key={String(local)} ids={(items??[]).filter(i=>i.status!=='running').map(i=>i.href)} label={local?'local trace':'website check'}/>
       <div>
-        {!!items?.length && (
+        {!!visible?.length && (
           <input
             type="search"
             aria-label={local ? 'Search local traces' : 'Search website checks'}
@@ -162,7 +168,7 @@ export function Recent({
         </p>
       ) : !items ? (
         <p role="status">Loading checks…</p>
-      ) : !items.length ? (
+      ) : !visible?.length ? (
         <p className="empty-history">
           Your first {local ? 'local trace' : 'website report'} will appear
           here.
@@ -236,15 +242,16 @@ const routes = [
     icon: 'M3 8h18v12H3ZM8 8V4h8v4M3 13h18M10 13v2h4v-2',
   },
 ];
-export function Landing() {
+export function Landing({history=false}:{history?:boolean}={}) {
   const [latest, setLatest] = useState<Report>();
   const [local, setLocal] = useState(false);
   const [help, setHelp] = useState(false);
   return (
     <>
+      {history && <ReportHistory/>}
       <div className="intro-line">
         <div>
-          <h1>What can you check?</h1>
+          {history?<h2>Other checks</h2>:<h1>What can you check?</h1>}
           <p>Mtool finds issues in code and running websites, shows the evidence and suggests what to fix first.</p>
         </div>
         <a href="#activity">

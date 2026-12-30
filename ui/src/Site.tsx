@@ -8,7 +8,7 @@ import {ChooseProject} from './ChooseProject';
 import {hasBundledShop} from './bundled';
 import {InvestigationView, InvestigationList} from './InvestigationView';
 import { Globe } from './Globe';
-import { Landing } from './Landing';
+const Landing = lazy(()=>import('./Landing').then(m=>({default:m.Landing})));
 import { validReport } from './siteValidation';
 import { useEffect, useState } from 'react';
 import type { NewSiteCheck, SiteCheck, SiteEvent } from '../../contracts/site';
@@ -54,7 +54,7 @@ export function Home() {
       </a>
       <Header />
       <main id="main" className={params.has('site') ? 'website' : 'landing'}>
-        {params.has('site') ? <Site id={params.get('site')!} /> : <Landing />}
+        {params.has('site') ? <Site id={params.get('site')!} /> : <Suspense fallback={<p role="status">Opening activity…</p>}><Landing history/></Suspense>}
       </main>
     </div>
   );

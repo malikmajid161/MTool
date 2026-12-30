@@ -1,3 +1,4 @@
+import {useHiddenHistory} from './HistoryControls';
 import { RequestHelp, failedRequest, manualReason, type StepInfo } from './RequestHelp';
 import { useEffect, useState } from 'react';
 import type { ExaminedProblem } from '../../contracts/examination';
@@ -13,7 +14,8 @@ export function InvestigationDesk() {
   const [refresh, retry] = useState(0);
   const {rows, error} = useReports(refresh);
   const [choice, choose] = useState(new URLSearchParams(location.search).get('source'));
-  const reports = rows?.filter(r => r.status === 'finished');
+  const hidden = useHiddenHistory();
+  const reports = rows?.filter(r => r.status === 'finished' && (!hidden.has(r.href) || r.href===choice));
   const selected = reports?.find(r => r.href === choice) ?? reports?.[0];
   return <>
     {error && <p role="alert">{error} <button onClick={() => retry(n=>n+1)}>Retry</button></p>}

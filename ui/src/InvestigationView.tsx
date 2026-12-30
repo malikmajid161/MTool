@@ -1,3 +1,4 @@
+import { HistoryControls, useHiddenHistory } from './HistoryControls';
 import { DisclosureIcon } from './DisclosureIcon';
 import { rememberRun } from './RunReturn';
 import { running } from './investigationRunning';
@@ -88,6 +89,7 @@ export function Frame({ children, inline }: { children: ReactNode; inline?: bool
 }
 import {hasBundledShop} from './bundled';
 export function InvestigationList() {
+  const hidden = useHiddenHistory();
   const [items, setItems] = useState<InvestigationListItem[]>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -111,20 +113,21 @@ export function InvestigationList() {
           <div className="kicker">Workspace</div>
           <h1>Investigations</h1>
         </div>
-        <a href="?projects">New check →</a>
+        <div className="source-bar"><a href="?activity">View history</a><a href="?projects">New check →</a></div>
       </div>
       <InvestigationDesk/>
       <div className="lab-intro"><h2>Local traces</h2><a href="?trace">View local checks →</a></div>
+      {items && <HistoryControls ids={items.filter(i=>i.status!=='running').map(i=>'?investigation='+i.investigation_id)} label="investigation"/>}
       {error ? (
         <p role="alert">
           {error} <a href="?investigation">Retry</a>
         </p>
       ) : !items ? (
         <p>Loading…</p>
-      ) : !items.length ? (
+      ) : !items.some(i=>!hidden.has('?investigation='+i.investigation_id)) ? (
         <p className="source-note">To test what triggers a failure, open a failed local check and choose “Find the cause”. Saved investigations appear here.</p>
       ) : (
-        items.map((i) => (
+        items.filter(i=>!hidden.has('?investigation='+i.investigation_id)).map((i) => (
           <a className="pane case-row" href={'?investigation=' + i.investigation_id} key={i.investigation_id}>
             <strong>
               {i.build} · {i.finding}
