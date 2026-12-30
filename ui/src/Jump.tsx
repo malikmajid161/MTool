@@ -94,7 +94,7 @@ export function Jump({places}:{places:Entry[]}) {
               else if(e.key==='ArrowUp'){e.preventDefault();setAt(now<=0?last:now-1)}
               else if(e.key==='Enter'&&active&&!e.nativeEvent.isComposing){e.preventDefault();go(active)}
             }}/>
-          <button type="button" onClick={()=>dialog.current?.close()} aria-label="Close search"><kbd>Esc</kbd></button>
+          <button type="button" onClick={()=>dialog.current?.close()} aria-label="Esc Close search"><kbd>Esc</kbd></button>
         </div>
         <div className="jump-list" id={list} role="listbox" aria-label="Results" ref={box}>
           {found.map(e=>{const first=e.group!==group;group=e.group;return <div key={e.id} role="presentation">

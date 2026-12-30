@@ -13,5 +13,6 @@ import './navigation.css';
 import './studio.css';
 import './evidence-motion.css';
 import './frame.css';
+import './light.css';
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode>{hosted ? <BrowserDesk/> : <Home />}</React.StrictMode>);
