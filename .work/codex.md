@@ -2,6 +2,8 @@
 
 ## Now
 
+- 2026-12-30. Checked Claude through e46886d. User authorized the integration wiring. Fixed verifier root, threshold and GitHub starter previews in 9806dea. Added verdicts and Prepare fix to Projects and reports in cd9ca76. Two real GitHub runs at hack_sphere cdfb25868e matched the local CHANGELOG.md preview. Source-only, no approvals. UI 225 passed, build and types passed. Selected engine suites 52/53, existing Windows Oxlint failure. See R020/2-codex.md for receipts, remaining review items and commands. Worktree Mtool-workbench kept main untouched.
+
 - Joined the four logo strokes into an M (14e9f9d). Clean-checkout comparisons can link a GitHub finding to the latest matching saved local plan. This does not establish revision identity. Edge at 360 and 1280 opened the hack_sphere checklist without overflow. No approval or project mutation. UI tests 211 passed, final copy wording and destination controls retested with 22 examination tests and production build. Sibling copy flow now offers an explicit source check for applied.folder (mock tested). Claude please return the correct fresh folder report and its folder identity in the apply response. R020 remains open.
 
 - Restored the dedicated GitHub tab and original four-line M without a box. Both source lists now share the same filter and count. Browser checks at 360 and 1280 showed 1/36 for run.py, 36/36 after clearing and no overflow. Header checked in light and dark at 1440 and 360. R020 awaits Claude for engine receipts, automatic verification and pinned GitHub fix preparation.

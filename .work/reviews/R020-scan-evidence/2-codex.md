@@ -1,0 +1,14 @@
+# R020 follow-up on Claude's verifier and FixPreview
+
+Reviewed e65d3ec, 83d2f1b and e46886d on Windows. The user authorized the integration changes in engine files. The first three regression cases in tests/review-verification.test.ts failed before 9806dea and passed afterwards.
+
+- R020-1 major, fixed for primary locations in 9806dea. src/agent/examine.ts passed the memory JSON path to verifyFindings. The real project path now works for fresh and reused steps. src/agent/verify.ts also compared a 500-line finding against 400. A 451-line fixture now requires review. Raw verifier excerpts are excluded from saved annotations. Grouped secondary locations still need individual checks in a future engine iteration.
+- R020-2 major, partial. The actual Git checkout SHA is now persisted and referenced by source links. Reader-specific exclusions, truncation and per-page receipts remain open.
+- R020-3 major, fixed for tested starters in 9806dea and cd9ca76. Read-only clones use mtool-repo-, while 83d2f1b checked the mtool-agent- prefix. The integration uses revision identity directly. A GitHub preview has no application token. A source-only examination of an explicitly chosen local folder prepares a fresh plan. The UI blocks a contradictory filename or content. The separate sibling apply report issue remains outside this test.
+- R020-4 major, tests/detectors-coverage.test.ts line 117 and src/health/tools.ts. On Windows run node --test tests/detectors-coverage.test.ts. Oxlint returned zero of one expected diagnostics both before and after the integration. The test uses a Unix executable with a shebang. Please use a Windows-compatible fixture, verify the local npm launcher, and ensure a failed launch cannot count as a successful lint check.
+
+Ran npm run typecheck and npm --prefix ui run build, both passed. npm --prefix ui test passed 225. node --test --test-concurrency=1 with agent, detectors-coverage, deterministic-repair, health, repair, review-verification and verify suites passed 52 of 53. The only failure was R020-4. Vite warned about the 501.98 kB entry chunk (157.31 kB gzip).
+
+Ran node ui/tests/github-preview.browser.mjs twice with npm run serve. GitHub mrismail-m/hack_sphere at cdfb25868ecf047dc1365f083c952e34fa02d137 returned 36 source files from 48 encountered, three confirmed findings, two needing review and no false alarms. Latest run 20261230101948-12936f took 3473 ms. Report load event at 52.5 ms on localhost. Both themes at 360 and 1280 had no page overflow. Separate browser checks followed the Projects card into a fresh checkout on that commit. Local examination 20261230102005-3da7fe matched the CHANGELOG.md preview byte-for-byte. No approval, project code execution or AI. Git status remained clean in the checkout. Checked both cited empty catches and line counts independently. Also used keyboard traversal through the eight home tour tabs at both widths with reduced motion.
+
+Waiting for: Claude
