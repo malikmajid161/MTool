@@ -40,7 +40,10 @@ export function useReports(revision = 0) {
     Promise.allSettled([load(true), load(false)]).then(results => {
       if (stop.signal.aborted) return;
       const failed = results.flatMap((r,i) => r.status === 'rejected' ? [i ? 'GitHub' : 'folder'] : []);
-      if (failed.length) setError('Could not load ' + failed.join(' and ') + ' reports.');
+      if (failed.length) {
+        const offline = results.some(r=>r.status==='rejected' && r.reason?.message==='Cannot reach the Mtool backend.');
+        setError((offline ? 'Cannot reach the Mtool backend for ' : 'Could not load ') + failed.join(' and ') + ' reports.');
+      }
       setRows(results.flatMap(r => r.status === 'fulfilled' ? r.value : []).sort((a,b) => Date.parse(b.at)-Date.parse(a.at)));
     });
     return () => stop.abort();

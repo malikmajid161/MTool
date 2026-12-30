@@ -26,3 +26,19 @@ test('investigate real saved findings by file and open the matching report witho
  expect(screen.getByText('Log it')).toBeVisible();
  expect(fetch.mock.calls.every(c=>!c[1]?.method)).toBe(true);
 });
+import {Recipes} from '../src/Recipes';
+test('save a repeatable source check without running a build or storing a path',async()=>{
+ const {fetch,data}=mockServer();
+ data['/api/recipes']=[];
+ const view=render(<Recipes/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Save recipe'}));
+ expect(fetch.mock.calls.every(c=>!c[1]?.method)).toBe(true);
+ view.unmount();
+ render(<Recipes/>);
+ expect(await screen.findByRole('heading',{name:'Saved source recipes'})).toBeVisible();
+ expect(JSON.stringify(localStorage)).not.toContain('org/app');
+ data['/api/health-reviews']={review_id:'newrun'};
+ fireEvent.click(await screen.findByRole('button',{name:'Run source check'}));
+ expect(await screen.findByRole('link',{name:'Follow this run'})).toHaveAttribute('href','?review=newrun');
+ expect(fetch).toHaveBeenCalledWith('/api/health-reviews',expect.objectContaining({body:JSON.stringify({repository:'https://github.com/org/app',allow_runs:false})}));
+});

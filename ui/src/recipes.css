@@ -10,3 +10,10 @@
 .recipe dd { margin: 8px 0; }
 .recipe pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 @media (max-width: 600px) { .recipes .section-heading { flex-wrap: wrap; gap: 16px; } }
+.recipe-source { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); margin-block:22px; }
+.recipe-flow { display:grid; grid-template-columns:repeat(3,1fr); padding:20px; background:var(--bg); border-radius:12px; gap:24px; margin:18px 0 24px; }
+.recipe-flow p { color:var(--muted); font-size:15px; margin:6px 0 0; }
+.saved-source, .run-follow { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; padding:16px 0; border-top:1px solid var(--line); }
+.saved-source p { margin:4px 0; }
+.run-follow { margin-top:14px; }
+@media(max-width:760px){.recipe-flow {grid-template-columns:1fr; gap:16px} }

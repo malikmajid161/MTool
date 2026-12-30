@@ -1,8 +1,9 @@
 import { Welcome } from './Welcome';
 import { rememberRun } from './RunReturn';
 import { LiveWatch } from './LocalTools';
-import {Recipes} from './Recipes';
-import {Toolbox} from './Toolbox';
+import {lazy,Suspense} from 'react';
+const Recipes = lazy(()=>import('./Recipes').then(m=>({default:m.Recipes})));
+const Toolbox = lazy(()=>import('./Toolbox').then(m=>({default:m.Toolbox})));
 import {ChooseProject} from './ChooseProject';
 import {hasBundledShop} from './bundled';
 import {InvestigationView, InvestigationList} from './InvestigationView';
@@ -41,8 +42,8 @@ function SavedInvestigation({id}:{id:string}) {
 export function Home() {
   const params = new URLSearchParams(location.search);
   if(!['projects','site','trace','check','investigation','activity','review','examination','tools','recipes'].some(key=>params.has(key)))return <Welcome/>;
-  if(params.has('recipes'))return <Recipes/>;
-  if(params.has('tools'))return <Toolbox/>;
+  if(params.has('recipes'))return <Suspense fallback={<p role="status">Opening recipes…</p>}><Recipes/></Suspense>;
+  if(params.has('tools'))return <Suspense fallback={<p role="status">Opening toolbox…</p>}><Toolbox/></Suspense>;
   if(!params.has('site')&&!params.has('trace')&&!params.has('check')&&!params.has('investigation')&&!params.has('activity'))return <div className="workbench trace desk"><a className="skip-link" href="#main">Skip to content</a><Header/><main id="main"><ChooseProject/></main></div>;
   if(params.has('investigation')) return params.get('investigation')?<SavedInvestigation id={params.get('investigation')!}/>:<InvestigationList/>;
   if (params.has('trace') || params.has('check')) return <App />;
