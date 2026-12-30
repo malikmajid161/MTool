@@ -1,0 +1,25 @@
+.fix-panel {margin:12px 0}
+.workbench .fix-open {display:inline-flex;align-items:center;gap:8px}
+.fix-panel > div {margin-top:12px;padding:clamp(14px,1.6vw,22px);border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow-wrap:anywhere}
+.fix-it > p,.by-hand > p {max-width:80ch}
+.workbench pre.fix-diff {margin:10px 0;padding:10px 0;max-height:26rem;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:13px/1.7 'IBM Plex Mono',monospace;white-space:pre}
+.fix-diff span {display:block;min-width:max-content;padding:0 14px}
+.fix-diff [data-line=head] {color:var(--muted)}
+.fix-diff [data-line=cut] {background:var(--violation-tint);color:var(--violation)}
+.fix-diff [data-line=add] {background:var(--fixed-tint,#e6f4ec);color:var(--fixed,#17714a)}
+:root[data-theme=dark] {--fixed:#6fcf9f;--fixed-tint:#17332a}
+.workbench .fix-where {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0;padding:0;border:0}
+.fix-where legend {margin-bottom:8px;font-weight:550}
+.workbench .fix-where label {display:flex;gap:10px;align-items:start;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;font-size:14px}
+.workbench .fix-where label:has(:checked) {border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.workbench .fix-where input {width:18px;height:18px;min-height:0;margin:2px 0 0;padding:0;flex:none;accent-color:var(--accent)}
+.fix-where small {display:block;margin-top:4px;color:var(--muted);font-size:13px;line-height:1.5}
+.fix-busy {display:flex;align-items:center;gap:10px}
+.fix-result {margin-top:14px;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.fix-result strong {font-size:16px}
+.fix-result[data-result=fixed] {border-color:var(--fixed,#17714a)}
+.fix-result[data-result=fixed] > strong {color:var(--fixed,#17714a)}
+.fix-result[data-result=kept] {border-color:var(--violation)}
+.fix-result[data-result=kept] > strong {color:var(--violation)}
+.fix-result p {margin:6px 0 0}
+.fix-result > div {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

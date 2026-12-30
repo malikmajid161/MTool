@@ -1,5 +1,6 @@
 import { SourceCheck, RepositoryPreview } from './Verification';
-import { useEffect } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ByHand } from './FixIt';
 import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
@@ -26,9 +27,19 @@ export function Location({folder,file,line,label,revision}:{folder?:string;revis
   return href ? <a href={href} target={href.startsWith('https:')?'_blank':undefined} rel="noreferrer">{text}</a> : text;
 }
 
-type Actions={folder?:string;revision?:string;review?:(id:string)=>void};
+type Actions={folder?:string;revision?:string;review?:(id:string)=>void;fix?:{use:(item:ExaminedProblem)=>ReactNode;recheck:()=>void;disabled?:boolean}};
+/** The suggestion of an examined folder, as something to use and not only to read. */
+function UseSuggestion({item,location,fix,review}:{item:ExaminedProblem;location?:ReactNode;fix:NonNullable<Actions['fix']>;review?:(id:string)=>void}) {
+  const [open,show]=useState(false),panel=useId(),ready=!!planFor(item);
+  return <div className="fix-panel">
+    <button type="button" className={(ready?'primary ':'')+'fix-open'} aria-expanded={open} aria-controls={panel} onClick={()=>show(!open)}>{open?'Close':ready?'Fix this':'How to fix it'}</button>
+    <div id={panel} hidden={!open}>{open&&(ready?fix.use(item):<ByHand item={item} location={location}
+      reason={item.preview?.status==='unavailable'&&item.preview.reason||'Mtool has no tested change for this finding. It needs a decision about how your project should work.'}
+      again={<><button type="button" disabled={fix.disabled} onClick={fix.recheck}>Check again</button>{review&&<button type="button" onClick={()=>review(item.id)}>More help</button>}</>}/>)}</div>
+  </div>;
+}
 function Finding({
-  folder,review,revision,
+  folder,review,revision,fix,
   item,
   first,
   all,
@@ -79,6 +90,7 @@ function Finding({
       {audit && <p>Review the affected packages below. The highlighted declaration shows where a dependency enters the project. It does not prove that the affected feature runs in your app. Preview dependency updates and test the build before merging.</p>}
       {large && <p>Whole file · The line total triggered this warning. Line 1 opens the file. Start with one independent section, extract it into a component and compare its behavior before and after.</p>}
       {item.verification?.verdict === 'false-alarm' ? null : license ? <LicensePlan/> :
+        fix && 'state' in item ? <UseSuggestion item={item as ExaminedProblem} fix={fix} review={review} location={place && <Location folder={folder} revision={revision} file={place.file} line={place.line}/>}/> :
         review && item.preview && !('state' in item) ? <RepositoryPreview item={item} location={place && <Location folder={folder} revision={revision} file={place.file} line={place.line}/>} checkout={()=>review(item.id)}/> :
         review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
         {planFor(item as ExaminedProblem) ? 'Review tested fix' : 'Prepare fix'}
@@ -137,7 +149,7 @@ function Finding({
         </>
       ) : (
         <details>
-          <summary>{title}</summary>
+          <summary><h3 className="finding-title">{title}</h3></summary>
           {content}
         </details>
       )}

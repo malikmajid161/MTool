@@ -78,7 +78,9 @@ export async function lint(root: string, all: Part[], files: SourceFile[]): Prom
   let checked = 0;
   for (const part of all) {
     const eslint = join(part.folder, "node_modules", "eslint", "bin", "eslint.js");
-    const oxlint = ["node_modules/.bin/oxlint", "node_modules/.bin/oxlint.cmd", "node_modules/oxlint/bin/oxlint"].map((p) => join(part.folder, p)).find(existsSync);
+    // The JavaScript launcher of the package works on every system. The files in .bin differ between Windows and the others.
+    const launcher = join(part.folder, "node_modules", "oxlint", "bin", "oxlint"), linked = ["oxlint.cmd", "oxlint"].map((n) => join(part.folder, "node_modules", ".bin", n)).find((p, k) => (k === 1 || process.platform === "win32") && existsSync(p));
+    const oxlint = existsSync(launcher) ? ["node", launcher] : linked ? [linked] : null;
     const eslintConfig = (await readdir(part.folder)).some((n) => /^(eslint\.config\.|\.eslintrc)/.test(n));
     const oxlintConfig = (await readdir(part.folder)).some((n) => /^\.?oxlintrc(\.|$)/.test(n));
     if (eslintConfig && existsSync(eslint)) {
@@ -92,22 +94,14 @@ export async function lint(root: string, all: Part[], files: SourceFile[]): Prom
       }
     } else if (oxlint) {
       checked++;
-      // Oxlint is an ESLint-compatible fast linter. With `--format json` it writes one JSON object per diagnostic to stdout.
-      const { output } = await execute([oxlint, "--format", "json", "."], part.folder, 180);
-      const diagnostics: { filename?: string; file?: string; message?: string; severity?: string; line_start?: number; line?: number; code?: string; rule?: string }[] = [];
-      for (const line of output.split(/\r?\n/)) {
-        const text = line.trim(); if (!text.startsWith("{") || !text.endsWith("}")) continue;
-        try { diagnostics.push(JSON.parse(text)); } catch { /* not a diagnostic line */ }
-      }
-      for (const d of diagnostics) {
-        const diagFile = d.filename ?? d.file ?? ""; const file = ownFile(root, part.folder, diagFile);
-        const lineNumber = d.line_start ?? d.line; const rule = d.rule ?? d.code ?? "Oxlint";
-        found.push(problem({ area: "lint", severity: d.severity === "error" ? "problem" : "warning", title: d.message ?? rule, why: "This breaks a rule that the project set for itself.", fix: `Follow the rule ${rule}, or change the rule if the team disagrees with it.`, place: file && lineNumber ? placeAt(files, file, lineNumber) : null, evidence: [`${rule} at ${diagFile}${lineNumber ? ":" + lineNumber : ""}`] }));
-      }
-      if (!diagnostics.length && output.trim() && !/0 warnings? and 0 errors?|found 0/.test(output)) {
-        // Older oxlint prints human text; if the exit was non-zero and we saw no JSON, note the failure rather than claim clean.
-        const sample = output.trim().slice(0, 500);
-        if (/error/i.test(sample)) found.push(problem({ area: "lint", severity: "warning", title: `Oxlint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run `npx oxlint` by hand and follow its message.", evidence: [sample] }));
+      const { output } = await execute([...oxlint, "--format", "json", "."], part.folder, 180);
+      const diagnostics = readOxlint(output);
+      // Without a readable answer nothing is known about the rules, so it must not look like a clean result.
+      if (!diagnostics) found.push(problem({ area: "lint", severity: "warning", title: `Oxlint could not finish in ${label(part)}`, why: "Its rules protect nothing while it fails.", fix: "Run `npx oxlint` by hand and follow its message.", evidence: [output.trim().slice(0, 500) || "It gave no answer"] }));
+      for (const d of diagnostics ?? []) {
+        const file = ownFile(root, part.folder, d.file);
+        if (/(^|\/)node_modules\//.test(d.file.replaceAll("\\", "/"))) continue;
+        found.push(problem({ area: "lint", severity: d.error ? "problem" : "warning", title: d.message, why: "This breaks a rule that the project set for itself.", fix: d.help || `Follow the rule ${d.rule}, or change the rule if the team disagrees with it.`, place: file && d.line ? placeAt(files, file, d.line) : null, evidence: [`${d.rule} at ${d.file}${d.line ? ":" + d.line : ""}`] }));
       }
     } else {
       const alternative = /\b(oxlint|biome|standard)\b/.exec(String(part.pkg.scripts?.lint ?? ""))?.[1];
@@ -121,6 +115,17 @@ export async function lint(root: string, all: Part[], files: SourceFile[]): Prom
     }
   }
   return area("lint", found, checked, "No broken rules", skipped.join(" · ") || "No package folders detected");
+}
+
+/** The answer of `oxlint --format json`: { "diagnostics": [ … ] }. null when it is anything else. */
+export function readOxlint(output: string): { message: string; rule: string; error: boolean; help: string; file: string; line: number | null }[] | null {
+  const start = output.indexOf("{"), end = output.lastIndexOf("}");
+  if (start < 0) return null;
+  try {
+    const { diagnostics } = JSON.parse(output.slice(start, end + 1)) as { diagnostics?: { message?: string; code?: string; severity?: string; help?: string; filename?: string; labels?: { span?: { line?: number } }[] }[] };
+    if (!Array.isArray(diagnostics)) return null;
+    return diagnostics.map((d) => ({ message: d.message ?? d.code ?? "A rule is broken", rule: d.code ?? "Oxlint", error: d.severity === "error", help: d.help ?? "", file: d.filename ?? "", line: d.labels?.[0]?.span?.line ?? null }));
+  } catch { return null; }
 }
 
 /** The names of failed tests, each with the first line of the project in its stack. Knows node:test, Vitest and Jest. */

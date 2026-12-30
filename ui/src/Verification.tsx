@@ -1,6 +1,6 @@
 import './verification.css';
 import { useId, useState, type ReactNode } from 'react';
-import { exampleFix } from './exampleFix';
+import { ByHand, Diff } from './FixIt';
 import type { HealthProblem, HealthReview } from '../../contracts/health';
 
 export function VerificationSummary({ result }: { result: HealthReview['verification'] }) {
@@ -22,44 +22,28 @@ export function SourceCheck({ check }: { check: HealthProblem['verification'] })
   </div>;
 }
 
-/** The next step for a finding of a read-only copy: the tested file, or how to change the code by hand. */
+/** The next step for a finding of a read-only copy: the change that passed in a copy, or why a person has to make it. */
 export function RepositoryPreview({ item, location, checkout }: { item: HealthProblem; location?: ReactNode; checkout: () => void }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState('');
   const panel = useId();
   const preview = item.preview!;
   const ready = preview.status === 'ready' && typeof preview.file === 'string' && preview.file.trim() &&
     typeof preview.content === 'string' && preview.content.trim() ? preview : undefined;
+  const change = ready && typeof ready.diff === 'string' && ready.diff.trim() ? ready.diff : undefined;
   const reason = preview.status === 'unavailable' && typeof preview.reason === 'string' && preview.reason.trim()
     ? preview.reason : 'This preview is incomplete. Run a fresh check.';
-  const example = ready ? undefined : exampleFix(item.place);
-  const again = <button type="button" onClick={checkout}>Choose the folder on my computer</button>;
-  return <>
+  return <div className="fix-panel">
     <button type="button" className="primary repair-jump" aria-controls={panel} aria-expanded={open}
       onClick={() => setOpen(!open)}>{open ? 'Hide the fix' : ready ? 'See the tested fix' : 'How to fix it'}</button>
-    <div id={panel} className="repository-preview" hidden={!open}>
+    <div id={panel} hidden={!open}>
       {open && (ready ? <>
-        <strong>Tested in a copy · Create <code>{ready.file}</code></strong>
-        <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>
-        <p>The delivery check no longer reported this finding after adding the file in a temporary copy. To use it, choose the project folder on your computer. Mtool prepares a fresh plan there and asks before it changes anything.</p>
-        {again}
-      </> : <>
-        <strong>Fix this by hand in three steps</strong>
-        <p>{reason}</p>
-        <ol className="hand-fix">
-          <li><b>Open the place.</b> {location ?? 'This finding has no single file. Use the evidence below.'}</li>
-          <li><b>Make the change.</b> {item.fix}
-            {example && <div className="hand-example">
-              <small>Now</small><pre>{example.now}</pre>
-              <small>Example · not tested</small><pre data-new>{example.then}</pre>
-              <button type="button" onClick={async () => {
-                try { await navigator.clipboard.writeText(example.then); setCopied('Copied'); } catch { setCopied('Select the text to copy'); }
-              }}>{copied || 'Copy example'}</button>
-            </div>}
-          </li>
-          <li><b>Check again.</b> Choose the changed folder. The finding should be gone.<div>{again}</div></li>
-        </ol>
-      </>)}
+        <strong>{change ? <>Tested in a copy · Change <code>{ready.file}</code></> : <>Tested in a copy · Create <code>{ready.file}</code></>}</strong>
+        {change ? <Diff text={change}/> : <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>}
+        <p>{ready.checked || 'The delivery check no longer reported this finding after adding the file in a temporary copy.'}</p>
+        <p>This report read a download of the repository, so nothing can change here. Choose the project folder on your computer. Mtool tests the change there and asks before it writes anything.</p>
+        <button type="button" onClick={checkout}>Choose the folder on my computer</button>
+      </> : <ByHand item={item} location={location} reason={reason}
+        again={<button type="button" onClick={checkout}>Choose the folder on my computer</button>}/>)}
     </div>
-  </>;
+  </div>;
 }

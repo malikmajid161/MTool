@@ -49,6 +49,7 @@
     "mcp": "node --disable-warning=ExperimentalWarning src/mcp.ts"
   },
   "dependencies": {
+    "@babel/parser": "8.1.9",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "axe-core": "4.14.1",

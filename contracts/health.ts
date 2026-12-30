@@ -15,7 +15,8 @@ export interface CodePlace {
 
 /** A read-only preview of a fix: full content when ready, or an explanation when none is available (e.g. GitHub review cannot authorize an apply). */
 export type FixPreview =
-  | { status: "ready"; file: string; content: string }
+  /** diff: the change of an existing file. Absent when the file is new. checked: what ran in the copy, and what did not. */
+  | { status: "ready"; file: string; content: string; diff?: string; checked?: string }
   | { status: "unavailable"; reason: string };
 
 export interface HealthProblem {

@@ -368,6 +368,8 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     }
     // Deterministic create-only fixes (README, changelog, CI) — no AI key needed, so the user can approve them anytime.
     if (!options.signal?.aborted) { const { deterministicRepairs } = await import("./repair.ts"); await deterministicRepairs(e, output).catch((err: Error) => e.limits.push(`Starter files skipped: ${err.message}`)); }
+    // Changes of existing code that follow from its syntax. Each one passed its check in a copy first.
+    if (!options.signal?.aborted) { say("Testing possible fixes in a copy"); const { codeRepairs } = await import("./repair.ts"); await codeRepairs(e, output, options.signal).catch((err: Error) => e.limits.push(`Code fixes skipped: ${err.message}`)); }
     if (options.ai && e.runs && !options.signal?.aborted) {
       const { aiState } = await import("../team/client.ts");
       if (aiState().status === "ready") { e.hadAi = true; const { generateRepairs } = await import("./repair.ts"); await generateRepairs(e, output, { calls: 0, max_calls: 18, tokens: 0, max_tokens: 300_000 }, options.signal ?? new AbortController().signal, say).catch((err: Error) => e.limits.push(`Fix suggestions stopped: ${err.message}`)); }

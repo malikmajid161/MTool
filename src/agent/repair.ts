@@ -10,9 +10,11 @@ import { realFolder } from "../project.ts";
 import { workingCopy } from "./run-parts.ts";
 import { runOneStep } from "./examine.ts";
 import { readSource } from "../health/source.ts";
+import { CODE_FIXES, codeFix } from "./code-repair.ts";
+import type { Found } from "../health/tools.ts";
 
 const sha = (t: string) => createHash("sha256").update(t).digest("hex").slice(0, 16);
-export interface StoredRepair { plan_id: string; problem_id: string; step_id: string; file: string; before: string; after: string; changed: string; sha_before: string }
+export interface StoredRepair { plan_id: string; problem_id: string; step_id: string; file: string; before: string; after: string; changed: string; sha_before: string; /** The finding can stand in several files. This change is about its own file only. */ own_file?: true }
 const repairPath = (output: string, e: Examination, id: string) => join(output, e.examination_id, `repair-${id}.json`);
 
 /** A problem Mtool could fix: it has a place and comes from a step that runs, so a fix can be proven. */
@@ -83,11 +85,66 @@ const STARTERS: { title: string; file: string; needs?: (root: string) => boolean
 ];
 
 
-/** Re-run only the static delivery check. A remote preview never stores an applicable plan. */
+/** Whether a finding is still there after a change: in the changed file, or anywhere. */
+export const stillThere = (problems: Found[], title: string, file?: string) => problems.some((p) => p.title === title && (!file || p.place?.file === file || p.more_places.some((x) => x.file === file)));
+
+interface Proven { file: string; original: string; changed: string; diff: string; checked: string; step_id: string }
+/** Changes the file of a finding in a copy and runs the check again there. Returns the reason when anything is in doubt. */
+export async function proveCodeFix(root: string, problem: HealthProblem, runTests = false): Promise<Proven | { reason: string }> {
+  if (!Object.hasOwn(CODE_FIXES, problem.title) || !problem.place) return codeFix(problem.title, problem.place?.file ?? "", []) as { reason: string };
+  const step_id = CODE_FIXES[problem.title]!, file = problem.place.file, copy = await workingCopy(root);
+  try {
+    const files = await readSource(copy.root), fix = codeFix(problem.title, file, files);
+    if ("reason" in fix) return fix;
+    const original = files.find((f) => f.file === file)!.text, name = (p: Found) => `${p.title}|${p.place?.file ?? ""}`;
+    if (await readFile(join(root, file), "utf8") !== original) return { reason: `${file} could not be copied exactly, so the change could not be tested.` };
+    const before = await runOneStep(copy.root, step_id, false, copy.root), tests = runTests ? await runOneStep(copy.root, "tests", true, copy.root) : null;
+    await writeFile(join(copy.root, file), fix.changed);
+    const after = await runOneStep(copy.root, step_id, false, copy.root);
+    if (before.blocked || after.blocked) return { reason: "The check could not run in a copy, so the change is not proven." };
+    if (stillThere(after.problems, problem.title, file)) return { reason: `Mtool tried a change in a copy, but the check still found the problem in ${file}. The change was thrown away.` };
+    if (after.problems.some((p) => !before.problems.some((b) => name(b) === name(p)))) return { reason: "Mtool tried a change in a copy, but it caused another finding. The change was thrown away." };
+    let ran = "Your project's tests did not run, so test the behaviour before you release.";
+    if (tests && !tests.blocked) {
+      const again = await runOneStep(copy.root, "tests", true, copy.root);
+      if (again.blocked || again.problems.some((p) => !tests.problems.some((b) => name(b) === name(p)))) return { reason: "Mtool tried a change in a copy, but the project's tests failed after it. The change was thrown away." };
+      ran = tests.problems.length ? "The project's tests failed before and after, with no new failure." : "The project's own tests pass before and after.";
+    }
+    return { file, original, changed: fix.changed, diff: fix.diff, step_id, checked: `In a copy, ${file} was changed, parsed, and checked again. The finding is gone from this file and no new one appeared. ${ran}` };
+  } finally { await copy.remove(); }
+}
+
+/** Repairs of existing code that follow from its syntax. Only a change that passed in a copy is attached. */
+export async function codeRepairs(e: Examination, output: string, signal?: AbortSignal): Promise<void> {
+  const root = realFolder(e.folder), runTests = e.runs && e.steps.some((s) => s.id === "tests" && s.status === "done");
+  for (const problem of e.problems) {
+    if (signal?.aborted) return;
+    if (problem.repair || !problem.place || !Object.hasOwn(CODE_FIXES, problem.title) || problem.verification?.verdict === "false-alarm") continue;
+    // One finding can name several files. The first file that Mtool can prove a change for is offered.
+    let proven: Awaited<ReturnType<typeof proveCodeFix>> | undefined, first = "";
+    for (const file of [...new Set([problem.place.file, ...problem.more_places.map((x) => x.file)])].slice(0, 6)) {
+      if (signal?.aborted) return;
+      proven = await proveCodeFix(root, { ...problem, place: { ...problem.place, file } }, runTests).catch(() => ({ reason: "The change could not be tested in a copy." }));
+      if (!("reason" in proven)) break;
+      first ||= `${file}: ${proven.reason}`;
+    }
+    if (!proven || "reason" in proven) { problem.preview = { status: "unavailable", reason: first }; continue; }
+    const { file, original, changed, diff, step_id, checked } = proven, plan_id = sha(`${file}|${original}|${changed}`);
+    const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id, file, before: original, after: changed, changed, sha_before: sha(original), own_file: true };
+    await mkdir(join(output, e.examination_id), { recursive: true });
+    await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
+    problem.repair = { verified: true, plan_id, diff, retest: `${file !== problem.place.file ? `This changes ${file}. ${problem.place.file} needs a person: ${first.slice(problem.place.file.length + 2)} ` : ""}${checked} After you approve, Mtool runs the same check on the real file and puts the original back if the finding is still there.` };
+  }
+}
+
+/** A change that passed its check in a copy. A remote preview never stores an applicable plan. */
 export async function starterPreview(root: string, problem: HealthProblem): Promise<FixPreview> {
   const starter = STARTERS.find(s => s.title === problem.title);
   if (problem.verification?.verdict === "false-alarm") return { status: "unavailable", reason: "The verifier found conflicting evidence. Review this finding first." };
-  if (!starter) return { status: "unavailable", reason: "No automatic change is available for this finding. Follow the suggested steps in your checkout." };
+  if (!starter) {
+    const proven = await proveCodeFix(root, problem);
+    return "reason" in proven ? { status: "unavailable", reason: proven.reason } : { status: "ready", file: proven.file, content: proven.changed, diff: proven.diff, checked: proven.checked };
+  }
   if (starter.needs && !starter.needs(root)) return { status: "unavailable", reason: "The workflow starter requires a root package.json. Choose the test command for this project's stack." };
   const { file } = starter;
   if (existsSync(join(root, file))) return { status: "unavailable", reason: "The proposed file already exists." };

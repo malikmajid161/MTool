@@ -96,3 +96,14 @@ test("local examination surfaces a tested-repair as a ready preview; GitHub clon
     assert.ok(r.problems.some((p) => p.preview && p.preview.status === "unavailable"), "a clone-review marks previews as unavailable");
   } finally { await rm(clone, { recursive: true, force: true }); }
 });
+
+test("the project can be reached through a link, as a short Windows name also is", async () => {
+  const { symlink } = await import("node:fs/promises");
+  const root = await mkdtemp(join(tmpdir(), "mtool-link-")), link = `${root}-link`;
+  try {
+    await writeFile(join(root, "a.js"), "try { a() } catch {}\n");
+    await symlink(root, link, "junction");
+    const r = await verifyFindings(link, [{ title: "An error is caught and thrown away", area: "reliability", place: { file: "a.js", line: 1 } } as never]);
+    assert.equal(r.confirmed, 1);
+  } finally { await rm(link, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
+});

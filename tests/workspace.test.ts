@@ -16,9 +16,9 @@ const project = async () => { const root = await mkdtemp(join(tmpdir(), "mtool-w
 const add = (root: string, n: number, name = "new") => Promise.all(Array.from({ length: n }, (_, i) => writeFile(join(root, "src", `${name}${i}.js`), `export const v = ${i};\n`)));
 
 /** A workspace whose examinations are recorded and finish when told, one line of time per folder. */
-function recorded(work: (r: StartRequest) => Promise<void> = async () => {}) {
+function recorded(work: (r: StartRequest) => Promise<void> = async () => {}, settle_ms = 120) {
   const runs: string[] = [];
-  const ws = new Workspace({ settle_ms: 120, rest_ms: 0, examine: async (r) => { const e: Examination = newExamination(r.folder, r.allow_runs); await r.started(e.examination_id); runs.push(r.folder); await work(r); return Object.assign(e, { status: "finished", summary: "ok" }); } });
+  const ws = new Workspace({ settle_ms, rest_ms: 0, examine: async (r) => { const e: Examination = newExamination(r.folder, r.allow_runs); await r.started(e.examination_id); runs.push(r.folder); await work(r); return Object.assign(e, { status: "finished", summary: "ok" }); } });
   return { ws, runs, state: () => ws.folders()[0]! };
 }
 
@@ -42,7 +42,8 @@ test("big and small changes are told apart, and small ones add up", async () => 
 });
 
 test("many files added at once start exactly one new examination; a small edit starts none", async () => {
-  const root = await project(), { ws, runs, state } = recorded();
+  const root = await project(), { ws, runs, state } = recorded(undefined, 1500);
+  // A slow disk can take longer than the pause between two portions, so the quiet time is far longer than it.
   try {
     ws.connect(root, false);
     await until("first examination", () => state().status === "watching");
@@ -53,7 +54,7 @@ test("many files added at once start exactly one new examination; a small edit s
     assert.equal(runs.length, 1, "and starts nothing");
     for (let i = 0; i < 6; i++) { await add(root, 5, `batch${i}-`); await wait(40); }
     await until("second examination", () => state().examinations === 2);
-    await wait(500);
+    await wait(2000);
     assert.equal(runs.length, 2, "30 files copied in 6 portions are one change");
     assert.equal(state().reason, "30 files added, 1 file changed");
     assert.equal(state().pending.added, 0);

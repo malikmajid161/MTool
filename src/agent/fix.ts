@@ -5,7 +5,7 @@ import type { Examination } from "../../contracts/examination.ts";
 import { applyChange } from "../investigate/code.ts";
 import { workingCopy } from "./run-parts.ts";
 import { runOneStep } from "./examine.ts";
-import { loadRepair } from "./repair.ts";
+import { loadRepair, stillThere } from "./repair.ts";
 import { realFolder } from "../project.ts";
 import { RequestError } from "../errors.ts";
 import { newId } from "../store.ts";
@@ -16,7 +16,11 @@ async function newFolderCopy(original: string): Promise<string> {
   const parent = dirname(original), base = `${basename(original)}-mtool-fixes`;
   let name = base; for (let i = 1; existsSync(join(parent, name)); i++) name = `${base}-${i}`;
   const to = join(parent, name);
-  await cp(original, to, { recursive: true });
+  try { await cp(original, to, { recursive: true }); }
+  catch (err) {
+    await rm(to, { recursive: true, force: true }).catch(() => {});
+    throw new RequestError(409, "no_copy", `Mtool could not make ${to}: ${(err as NodeJS.ErrnoException).code === "EACCES" || (err as NodeJS.ErrnoException).code === "EPERM" ? "it may not write in that folder" : (err as Error).message}. Nothing was changed.`);
+  }
   return to;
 }
 
@@ -155,7 +159,8 @@ export async function applyRepair(e: Examination, problemId: string, planId: str
   const after = await runOneStep(root, repair.step_id, true);
   const finished_at = new Date().toISOString();
   const where = intoNewFolder ? ` (in a new copy of the folder at ${root})` : "";
-  if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) return { status: "applied", file: repair.file, message: `${creating ? `Created ${repair.file}` : `The fix is in ${repair.file}`}${where}. The step ran again and the problem is gone.`, finished_at, ...(intoNewFolder && { folder: root }) };
+  const elsewhere = repair.own_file && problem ? new Set(after.problems.filter((p) => p.title === problem.title && p.place).map((p) => p.place!.file)).size : 0;
+  if (!after.blocked && problem && !stillThere(after.problems, problem.title, repair.own_file && repair.file)) return { status: "applied", file: repair.file, message: `${creating ? `Created ${repair.file}` : `The fix is in ${repair.file}`}${where}. The step ran again and the problem is gone${repair.own_file ? ` from this file${elsewhere ? `. ${elsewhere} more file${elsewhere === 1 ? " has" : "s have"} the same problem` : ""}` : ""}.`, finished_at, ...(intoNewFolder && { folder: root }) };
   const back = await readFile(join(root, repair.file), "utf8").catch(() => null);
   if (back === repair.changed) { if (intoNewFolder) { await rm(root, { recursive: true, force: true }); } else if (creating) await rm(join(root, repair.file), { force: true }); else await writeFile(join(root, repair.file), now!); return { status: "rolled_back", file: repair.file, message: after.blocked ? `The step could not run, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}: ${after.blocked}` : `The problem was still there, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}.`, finished_at }; }
   return { status: "failed", file: repair.file, message: `${repair.file} was edited by something else, so Mtool left it alone.`, finished_at };

@@ -36,8 +36,9 @@ type AnyProblem = ExaminedProblem | HealthProblem;
 async function readLines(root: string, place: AnyProblem["place"]): Promise<{ lines: string[]; all: string } | null> {
   if (!place) return null;
   try {
-    const path = await realpath(join(root, place.file));
-    const local = relative(root, path);
+    // The project itself can be reached through a link or a short Windows name, so both sides are resolved.
+    const base = await realpath(root), path = await realpath(join(base, place.file));
+    const local = relative(base, path);
     if (isAbsolute(local) || local === ".." || local.startsWith(".." + sep)) return null;
     const info = await stat(path);
     if (!info.isFile() || info.size > 2_000_000) return null;

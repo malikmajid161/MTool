@@ -101,21 +101,27 @@ test("a saved result is reused only while both the files and the rules are the s
 });
 
 test("lint() runs Oxlint when it is installed and ESLint is not, and still skips cleanly when neither is there", async () => {
-  const { mkdtemp, mkdir, writeFile, rm, chmod } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
   const { lint } = await import("../src/health/tools.ts");
   const root = await mkdtemp(join(tmpdir(), "mtool-oxlint-"));
   try {
     const pkg = { name: "a", scripts: { lint: "oxlint ." }, dependencies: {} };
     await writeFile(join(root, "package.json"), JSON.stringify(pkg));
     await writeFile(join(root, ".oxlintrc.json"), "{}");
-    await mkdir(join(root, "node_modules/.bin"), { recursive: true });
-    const fake = join(root, "node_modules/.bin/oxlint");
-    // Fake oxlint: print one JSON diagnostic as oxlint --format json does, line by line.
-    await writeFile(fake, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ filename: "a.js", line_start: 7, severity: "error", rule: "no-unused-vars", message: "`x` is defined but never used" }) + "\\n");\n');
-    await chmod(fake, 0o755);
-    const r1 = await lint(root, [{ folder: root, name: "", pkg } as never], []);
+    await mkdir(join(root, "node_modules/oxlint/bin"), { recursive: true });
+    const fake = join(root, "node_modules/oxlint/bin/oxlint"), say = (text: string) => writeFile(fake, `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(text)});\n`);
+    // The answer as Oxlint 1 writes it, copied from a real run.
+    const answer = (list: object[]) => JSON.stringify({ diagnostics: list, number_of_files: 1, number_of_rules: 90 }, null, 1);
+    const real = { message: "`debugger` statement is not allowed", code: "eslint(no-debugger)", severity: "error", help: "Remove the debugger statement", filename: "a.js", labels: [{ span: { offset: 24, length: 8, line: 2, column: 14 } }] };
+    const run = () => lint(root, [{ folder: root, name: "", pkg } as never], [{ file: "a.js", text: "a\nb", lines: ["a", "b"] }]);
+    await say(answer([real, { ...real, filename: "node_modules/x/a.js" }]));
+    const r1 = await run();
     assert.equal(r1.problems.length, 1); assert.equal(r1.problems[0]!.area, "lint"); assert.equal(r1.problems[0]!.severity, "problem");
-    assert.ok(/oxlint|no-unused-vars/i.test(r1.problems[0]!.evidence.join(" ")));
+    assert.equal(r1.problems[0]!.place?.line, 2); assert.match(r1.problems[0]!.evidence.join(" "), /no-debugger/); assert.equal(r1.result.status, "problems");
+    await say(answer([]));
+    assert.equal((await run()).result.status, "good");
+    // A crash or an unknown answer is not a clean result.
+    for (const broken of ["", "thread 'main' panicked", "{ \"other\": 1 }"]) { await say(broken); const r = await run(); assert.equal(r.result.status, "problems"); assert.match(r.problems[0]!.title, /could not finish/); }
     // Nothing installed: skip, no false "good".
     const bare = await mkdtemp(join(tmpdir(), "mtool-oxlint-bare-"));
     await writeFile(join(bare, "package.json"), JSON.stringify({ name: "b", scripts: {}, dependencies: {} }));

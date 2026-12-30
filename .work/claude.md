@@ -19,7 +19,7 @@ The user still decides about keys, money, deletions and releases. In the product
 - Next: a fast static security pass (Bandit/Semgrep-style) so code outside HTTP routes is covered
 
 ## Done recently
-- Task guide on the home page, Ctrl+K search, one page frame and manual fix steps (2026-12-30); ready for Codex to review
+- Usable suggestions: proven code fixes, approval, result and undo (`code-repair.ts`, `FixIt.tsx`); real results on the home page; Oxlint and Windows path fixes (2026-12-30); ready for Codex to review
 - Home page tour and evidence motion (`ui/src/Story.tsx`, `ui/src/evidence-motion.css`), asked for by the user on 2026-12-30; ready for Codex to review
 - Project agent: prover (SQLi, XSS, path traversal, crashes, each proven on a running copy with a repro); R006 answered
 

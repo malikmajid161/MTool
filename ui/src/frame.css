@@ -28,24 +28,17 @@
 .connected-folder .report-numbers > div {position:relative}
 .connected-folder .report-numbers strong {font-size:30px;font-weight:600;letter-spacing:-.045em;line-height:1.2}
 
-/* Report: findings on the left, what the check covered on the right. */
+/* Report: one column. Findings first, then how to run it again and what the check covered. */
 .workbench .project-hub .analysis-report {max-width:none;padding:0;border:0;background:none;box-shadow:none}
 .workbench .analysis-report .report-lead {padding:clamp(18px,2.4vw,32px);border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .workbench .analysis-report .report-lead h1 {margin:12px 0 6px;font-size:clamp(28px,2.8vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.15}
 .workbench .project-hub .report-lead > p[role=status] {max-width:78ch;margin:16px 0;color:var(--ink);font-size:16px}
-.report-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:20px;align-items:start;margin-top:20px}
+.report-columns {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:20px}
 .report-main,.report-side {min-width:0}
-.report-main > :first-child,.report-side > :first-child {margin-top:0}
-.report-side {display:grid;gap:14px}
-.workbench .project-hub .report-side {padding:0;border:0;background:none;box-shadow:none}
-.report-side > * {box-sizing:border-box;margin:0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:14px}
-.workbench .report-side .report-controls {display:grid;gap:12px}
-.workbench .report-side .report-controls > div {display:grid;gap:8px}
-.workbench .report-side .report-controls :is(button,a) {width:100%;justify-content:center;text-align:center;white-space:normal}
-.workbench .report-side .report-controls p {margin:0;color:var(--muted)}
-.report-side .verification-summary {display:grid;gap:4px}
-@media(max-width:1000px) {.report-columns {grid-template-columns:minmax(0,1fr)}}
-
+.report-main > :first-child {margin-top:0}
+.workbench .project-hub .report-side {display:flex;flex-wrap:wrap;gap:14px;padding:0;border:0;background:none;box-shadow:none}
+.report-side > * {box-sizing:border-box;flex:1 1 320px;margin:0;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:14px}
+.workbench .report-side .report-controls {flex-basis:100%;scroll-margin-top:16px}
 /* Investigation: the statement, then the plan at full width, then the suspects side by side. */
 .workbench.lab .finding {padding:clamp(20px,2.6vw,34px);border-radius:16px;background:var(--surface);color:var(--ink)}
 .workbench.lab .finding .kicker {color:var(--accent);font-size:13px;letter-spacing:0}
@@ -93,3 +86,4 @@
 .workbench main :is(.case-row,.compact-report):hover {border-color:var(--accent)}
 .workbench .report-main .scope-warning:not(:has(strong,.hub-content)) {margin:0 0 14px;padding:0;border:0;background:none}
 .workbench.lab .app-bar :is(fieldset,label,legend) {margin:0}
+.workbench .finding-title {display:contents;font:inherit}

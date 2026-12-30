@@ -200,7 +200,7 @@ it('opens a fix checklist and rechecks the original folder without executing com
     .mockImplementation(async (_, init) =>
       Response.json(
         init?.method === 'POST'
-          ? { examination_id: 'scan2' }
+          ? { examination_id: 'scan2', applied: { status: 'applied', message: 'Done' } }
           : {
               ...report,
               problems: [
@@ -242,7 +242,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
     .mockImplementation(async (_, init) =>
       Response.json(
         init?.method === 'POST'
-          ? { examination_id: 'scan2' }
+          ? { examination_id: 'scan2', applied: { status: 'applied', message: 'Done' } }
           : {
               ...report,
               problems: [{ ...problems[0], repair }, ...problems.slice(1)],
@@ -251,7 +251,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
     );
   const open = vi.fn();
   render(<ExaminationReport id="scan1" open={open} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review tested fix' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
   expect(screen.getByText('Tested in a copy')).toBeVisible();
   expect(screen.getByText('+ # one')).toBeVisible();
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
@@ -259,12 +259,14 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   );
   expect(screen.getByText(/package-lock.json/)).toBeVisible();
   expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('radio', { name: /In my project/ }));
   fireEvent.click(screen.getByText('Approve and fix'));
-  await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the new report' }));
+  expect(open).toHaveBeenCalledWith('scan2', 'Done');
   expect(api.mock.calls[1][0]).toBe(
     '/api/examinations/scan1/problems/p0/apply',
   );
-  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ plan_id: 'plan1', into_new_folder: true });
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ plan_id: 'plan1', into_new_folder: false });
 });
 it('blocks another approval after a stale plan and offers a fresh scan', async () => {
   const repair = {
@@ -316,7 +318,7 @@ it('reports a real rollback response without navigating to a success report', as
   fireEvent.click(await screen.findByRole('button', { name: 'Review fixes' }));
   fireEvent.click(screen.getByText('Approve and fix'));
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Fix rolled back. Original restored',
+    'Not fixed. Your original file is unchanged.Original restored',
   );
   expect(open).not.toHaveBeenCalled();
 });
@@ -504,10 +506,25 @@ it('does not open an original-folder report as proof for a sibling copy', async 
     : {...report,problems:[{...report.problems[0],repair:{plan_id:'plan1',verified:true,diff:'+ # one',retest:'Check'}}]}));
   const open=vi.fn();
   render(<ExaminationReport id="scan1" open={open}/>);
-  fireEvent.click(await screen.findByRole('button',{name:'Review tested fix'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Fix this'}));
   fireEvent.click(screen.getByText('Approve and fix'));
   expect(await screen.findByRole('button',{name:'Check fixed copy'})).toBeVisible();
   expect(open).not.toHaveBeenCalled();
+});
+it('undoes a fixed copy and says why a finding has no fix',async()=>{
+  const api=vi.spyOn(globalThis,'fetch').mockImplementation(async (url,init)=>Response.json(init?.method==='POST'
+    ? String(url).endsWith('/undo') ? {status:'undone',message:'Removed the copy at /apps/copy.'} : {examination_id:'scan2',applied:{status:'applied',folder:'/apps/copy',message:'Applied'}}
+    : {...report,problems:[{...report.problems[0],repair:{plan_id:'plan1',verified:true,diff:'+ # one',retest:'Check'}},{...report.problems[0],id:'p9',title:'Second',preview:{status:'unavailable',reason:'A person has to decide this.'}}]}));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Fix this'}));
+  fireEvent.click(screen.getByText('Approve and fix'));
+  expect(await screen.findByText('Fixed. The check ran again and no longer finds it.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Undo and remove the copy'}));
+  expect(await screen.findByText('Removed the copy at /apps/copy.')).toBeVisible();
+  expect(JSON.parse(String(api.mock.calls.at(-1)?.[1]?.body))).toEqual({folder:'/apps/copy'});
+  fireEvent.click(screen.getByText('Second'));
+  fireEvent.click(screen.getByRole('button',{name:'How to fix it'}));
+  expect(screen.getByText('A person has to decide this.')).toBeVisible();
 });
 it('disables approval when a ready preview names a different target from the tested change', async () => {
   vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({

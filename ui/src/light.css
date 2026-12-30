@@ -1,40 +1,26 @@
-/* Light theme. Deeper tokens separate page, card and control; the home page opens on the brand blue. */
+/* Light theme. White cards on a plain light page, no tint, dark ink for structure. Blue marks the logo, links and the main action only. */
 :root:not([data-theme=dark]),:root:not([data-theme=dark]):has(.desk) {
-  --bg:#edf1f9;--surface:#fff;--line:#c8d3e6;--control:#71809a;--ink:#0c1a33;--muted:#44546e;
-  --accent:#1f49c6;--on-accent:#fff;--chip:#e4ebfa;--pass:#1c4a9c;--pass-tint:#dfeaff;
+  --bg:#fafafa;--surface:#fff;--line:#e0e0e3;--control:#7a7a82;--ink:#18181b;--muted:#565660;
+  --accent:#2350c4;--on-accent:#fff;--chip:#f3f3f5;--pass:#17714a;--pass-tint:#e6f4ec;
 }
-:root:not([data-theme=dark]) .workbench {
-  --wash:#e4ebfc;--lift:0 1px 2px #0c1a3312,0 8px 24px #0c1a3312;
-}
-:root:not([data-theme=dark]) .app-bar {background:#fff;border-bottom-color:var(--line);box-shadow:0 1px 6px #0c1a3310}
-:root:not([data-theme=dark]) .workbench .app-bar .destinations a[aria-current] {background:var(--accent);color:#fff}
-:root:not([data-theme=dark]) .workbench .app-bar .destinations a:not([aria-current]):hover {background:var(--wash)}
-
-:root:not([data-theme=dark]) .welcome-hero {
-  --grid-line:#ffffff12;color:#fff;border:0;
-  background:linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/38px 38px,linear-gradient(#ffffff12 1px,transparent 1px) 0 0/38px 38px,linear-gradient(118deg,#0d2566,#173a9c 52%,#2457d6);
-}
-:root:not([data-theme=dark]) .welcome-hero :is(h1,.journey) {color:#fff}
-:root:not([data-theme=dark]) .welcome-hero > div > p {color:#dbe6ff}
-:root:not([data-theme=dark]) .welcome-hero .start-actions a {background:#ffffff1c;color:#fff;box-shadow:inset 0 0 0 1px #ffffff73}
-:root:not([data-theme=dark]) .welcome-hero .start-actions a:hover {background:#ffffff30}
-:root:not([data-theme=dark]) .welcome-hero .start-actions a:first-child {background:#fff;color:#143691;box-shadow:0 6px 20px #06123a52}
-:root:not([data-theme=dark]) .welcome-hero .guide-jump {color:#fff}
-:root:not([data-theme=dark]) .welcome-hero > div a:focus-visible {outline:3px solid #fff;outline-offset:3px}
-:root:not([data-theme=dark]) .welcome-hero .trace-core {background:#fff;color:#143691;box-shadow:0 0 0 9px #ffffff2b,0 14px 40px #06123a66}
-:root:not([data-theme=dark]) .welcome-hero .trace-core img {filter:none}
-:root:not([data-theme=dark]) .welcome-hero .trace-wires path {stroke:#ffffff80}
-:root:not([data-theme=dark]) .welcome-hero .trace-wires :is(.route-line,.route-dot) {stroke:#fff}
-:root:not([data-theme=dark]) .workbench .welcome-hero .trace-choices button {border-color:transparent;box-shadow:0 8px 24px #06123a40}
-:root:not([data-theme=dark]) .workbench .welcome-hero .trace-choices button[aria-pressed=true] {box-shadow:0 0 0 4px #ffffff59,0 10px 28px #06123a59}
-:root:not([data-theme=dark]) .workbench .welcome-hero .trace-choices button:focus-visible {outline:3px solid #fff;outline-offset:5px}
-:root:not([data-theme=dark]) .welcome-hero #stage-answer div {border-color:transparent;box-shadow:0 12px 32px #06123a4d}
-
-:root:not([data-theme=dark]) .story-layout {border-color:var(--line);box-shadow:0 2px 4px #0c1a3310,0 18px 50px #0c1a331a}
-:root:not([data-theme=dark]) .story-tabs {background:#dfe7f8}
-:root:not([data-theme=dark]) .workbench .story-tabs button:not([aria-selected=true]):hover {background:#fff}
-:root:not([data-theme=dark]) .story-stage:not([data-dark]) {background:#edf2fc}
-:root:not([data-theme=dark]) .story-steps li::before {background:var(--accent);color:#fff}
+:root:not([data-theme=dark]) .workbench {--wash:#f3f3f5;--lift:0 1px 2px #18181b0d,0 6px 20px #18181b0a}
+:root:not([data-theme=dark]) .app-bar {background:#fff;border-bottom-color:var(--line);box-shadow:none}
+:root:not([data-theme=dark]) .workbench .app-bar .destinations a[aria-current] {background:var(--ink);color:#fff}
+:root:not([data-theme=dark]) .workbench .app-bar .destinations a:not([aria-current]):hover {background:var(--wash);color:var(--ink)}
+:root:not([data-theme=dark]) .workbench .app-bar .chat-launch {color:var(--ink)}
+:root:not([data-theme=dark]) .welcome-hero {--grid-line:#18181b0d;background-image:linear-gradient(90deg,var(--grid-line) 1px,transparent 1px),linear-gradient(var(--grid-line) 1px,transparent 1px);background-size:38px 38px}
+:root:not([data-theme=dark]) .welcome-hero .start-actions a:not(:first-child) {box-shadow:inset 0 0 0 1px var(--control)}
+:root:not([data-theme=dark]) .welcome-hero .start-actions a:first-child {background:var(--accent)}
+:root:not([data-theme=dark]) .welcome-hero .guide-jump {color:var(--ink)}
+:root:not([data-theme=dark]) .trace-core {box-shadow:0 0 0 8px #18181b0d}
+:root:not([data-theme=dark]) .workbench .trace-choices button:is([aria-pressed=true],:hover) {border-color:var(--ink);color:var(--ink)}
+:root:not([data-theme=dark]) .trace-choices svg {color:var(--ink)}
+:root:not([data-theme=dark]) .trace-choices [aria-pressed=true] svg {background:var(--ink);color:#fff}
+:root:not([data-theme=dark]) .trace-wires :is(.route-line,.route-dot) {stroke:var(--ink)}
+:root:not([data-theme=dark]) .workbench .quick-actions a {background:var(--surface)}
+:root:not([data-theme=dark]) .workbench .hub-layout .robot-companion {background:var(--surface);border:1px solid var(--line)}
+:root:not([data-theme=dark]) .welcome .project-guide .inline-chat {box-shadow:var(--lift)}
+:root:not([data-theme=dark]) .workbench .analysis-report .findings > article {background:var(--surface);box-shadow:var(--lift)}
 
 /* The assistant stands beside the steps it explains, level with them. Both themes. */
 @media(min-width:851px) {
@@ -42,4 +28,3 @@
   .welcome .project-guide .inline-chat {width:100%;justify-self:stretch}
   .welcome .inline-chat .chat-panes {height:min(400px,70dvh)}
 }
-:root:not([data-theme=dark]) .workbench .analysis-report .findings > article {background:var(--surface);box-shadow:var(--lift)}

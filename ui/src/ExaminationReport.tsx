@@ -8,6 +8,7 @@ import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
 import { FolderFixes } from './FolderFixes';
+import { FixIt } from './FixIt';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination } from '../../contracts/examination';
 import { Findings, ReportExport, CoverageNotes } from './ReportDetails';
@@ -386,6 +387,7 @@ export function ExaminationReport({
         <a href="#steps">Analysis steps</a>
         {data.risks.length > 0 && <a href="#risks">Risk files</a>}
         <a href="#limits">Coverage</a>
+        {!running && <a href="#run-again">Run again</a>}
       </div>
       {alert}
       {data.error && <p role="alert">{data.error}</p>}
@@ -403,6 +405,10 @@ export function ExaminationReport({
         <div id="findings">
           {data.problems.length ? (
             <Findings problems={data.problems} folder={data.folder}
+              fix={data.status==='finished' ? {disabled:pending, recheck:()=>void action(async()=>open(await examine(data.folder,false,true))),
+                use:item=><FixIt id={id} folder={data.folder} item={item} disabled={pending} open={open}
+                  checkCopy={folder=>void action(async()=>open(await examine(folder,false,true)))}
+                  recheck={()=>void action(async()=>open(await examine(data.folder,false,true)))}/>} : undefined}
               review={data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>
@@ -495,7 +501,7 @@ export function ExaminationReport({
       <CoverageNotes limits={data.limits} />
       </div>
       <aside className="report-side" aria-label="About this check">
-      <div className="report-controls">
+      <div className="report-controls" id="run-again">
         {running ? (
           <button
             disabled={pending || stopping}
