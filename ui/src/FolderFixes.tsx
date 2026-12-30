@@ -1,3 +1,4 @@
+import {ReportFlow} from './ReportStatus';
 import { RequestHelp, failedRequest, manualReason } from './RequestHelp';
 import { useEffect, useState } from 'react';
 import type { Examination } from '../../contracts/examination';
@@ -64,7 +65,7 @@ export function FolderFixes({
   const destination = intoNewFolder ? data.folder + '-mtool-fixes' : data.folder;
   return (
     <div className="fix-guide" aria-busy={pending}>
-      <button
+      <ReportFlow data={data} count={ready.length} control={<button
         className="primary"
         disabled={pending}
         aria-expanded={guide}
@@ -72,10 +73,7 @@ export function FolderFixes({
         onClick={() => showGuide(!guide)}
       >
         Review fixes
-      </button>
-      {!guide && <span className="fix-hint">{ready.length
-        ? ready.length + (ready.length === 1 ? ' proposed change' : ' proposed changes') + ' · Review before applying'
-        : 'No tested edits yet · See why and what to do next'}</span>}
+      </button>}/>
       <section id="fix-checklist" aria-label="Fix checklist" hidden={!guide}>
         <div className="change-meta" role="status">
           <strong>{copy ? 'Applied in a copy' : attempt ? pending ? 'Applying and rechecking…' : 'Check the result below' :

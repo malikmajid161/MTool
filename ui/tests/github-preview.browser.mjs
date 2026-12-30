@@ -38,10 +38,10 @@ try {
         const card=page.locator('#finding-'+p.id);
         const summary=card.locator(':scope > details:not([open]) > summary');
         if(await summary.count()) await summary.first().click();
-        assert.equal(await card.locator('.source-check span').innerText(),p.verification.reason);
+        assert.equal(await card.locator('.source-check span').innerText(),p.verification.reason==='No verifier rule for this title.'?'Mtool cannot confirm this from source alone. Check the evidence below.':p.verification.reason);
         if(p.verification.verdict==='false-alarm')continue;
         if(p.title==='The project has no license'){assert.ok(await card.getByText('Add LICENSE with Mtool').isVisible());continue;}
-        const button=card.getByRole('button',{name:'Prepare fix'});
+        const button=card.getByRole('button',{name:p.preview.status==='ready'?'Prepare fix':'Manual fix guide'});
         await button.focus();
         await button.press('Enter');
         if(p.preview.status==='ready') {

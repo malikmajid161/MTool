@@ -212,7 +212,7 @@ export function ExaminationReport({
     <section className="analysis-report">
       <div className="report-lead">
         <ReportStatus data={data}/>
-        <ReportIdentity key={data.examination_id} data={data}/>
+        <ReportIdentity key={'identity-'+data.examination_id} data={data}/>
         {data.last_repair && <ChangeReceipt data={data} result={data.last_repair}/>}
         {data.repair_result && <ChangeReceipt data={data} result={data.repair_result}/>}
         {receipt && !data.repair_result && (
@@ -223,7 +223,7 @@ export function ExaminationReport({
 
         {!data.last_repair && !running && data.problems.length > 0 && (
           <FolderFixes
-            key={id}
+            key={'fix-'+id}
             target={repairTarget}
             data={data}
             pending={pending}
@@ -260,7 +260,7 @@ export function ExaminationReport({
         )}
         {data.status==='finished' && <VerificationSummary result={data.verification}/>}
         <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
-        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
+        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={'files-'+id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
         {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
@@ -385,7 +385,7 @@ export function ExaminationReport({
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
         {(!running || data.survey) && <a href="#companion">Companion</a>}
-        <a href="#steps">Analysis steps</a>
+        <a href="#steps" onClick={()=>document.getElementById('steps')?.setAttribute('open','')}>Analysis steps</a>
         {data.risks.length > 0 && <a href="#risks">Risk files</a>}
         <a href="#limits">Coverage</a>
       </div>

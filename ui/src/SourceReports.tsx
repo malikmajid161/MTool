@@ -23,12 +23,13 @@ export function useReports(revision = 0) {
     setRows(undefined);
     setError('');
     async function load(local: boolean): Promise<SavedReport[]> {
-      const list = await request<(ExaminationListItem & HealthListItem)[]>(
+      const list = await request<(ExaminationListItem | HealthListItem)[]>(
         local ? '/api/examinations' : '/api/health-reviews', { signal: stop.signal });
       if (!Array.isArray(list)) throw Error();
       return list.flatMap(item => {
-        const id = local ? item?.examination_id : item?.review_id;
-        const target = local ? item?.folder : item?.project;
+        if (!item || typeof item !== 'object') return [];
+        const id = local && 'examination_id' in item ? item.examination_id : !local && 'review_id' in item ? item.review_id : undefined;
+        const target = local && 'folder' in item ? item.folder : item.project;
         if (typeof id !== 'string' || !/^[\w-]+$/.test(id) || !target || typeof target !== 'string' ||
             typeof item.project !== 'string' || !Number.isFinite(Date.parse(item.started_at)) ||
             typeof item.status !== 'string' || (!local && !/^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/.test(target))) return [];

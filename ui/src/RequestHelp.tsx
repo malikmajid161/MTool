@@ -26,7 +26,10 @@ export function RequestHelp({item, steps}: {item: RequestItem; steps?: StepInfo[
 }
 
 export function manualReason(item: HealthProblem) {
-  if (item.preview?.status === 'unavailable' && item.preview.reason) return item.preview.reason;
+  if (item.title === 'No tests run when code is pushed')
+    return 'Choose the test command that works locally and the build environment it needs. Check that the same tests run on a test branch.';
+  if (item.area === 'structure' && /more than .*lines/i.test(item.title))
+    return 'A line count cannot identify which functions belong together. Extract one section and rerun its tests before moving more.';
   if (item.title === 'An error is caught and thrown away')
     return 'An empty catch can be intentional. Decide whether this action should show a warning, retry or continue silently. Test that choice with the action blocked.';
   if (!item.place) return 'This check did not identify a specific line to edit. Review the evidence before changing a file.';

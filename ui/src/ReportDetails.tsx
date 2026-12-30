@@ -81,7 +81,7 @@ function Finding({
       {audit && <p>Review the affected packages below. The highlighted declaration shows where a dependency enters the project. It does not prove that the affected feature runs in your app. Preview dependency updates and test the build before merging.</p>}
       {large && <p>Whole file · The line total triggered this warning. Line 1 opens the file. Start with one independent section, extract it into a component and compare its behavior before and after.</p>}
       {item.verification?.verdict === 'false-alarm' ? null : license ? <LicensePlan/> :
-        review && item.preview && !('state' in item) ? <RepositoryPreview preview={item.preview} checkout={()=>review(item.id)}/> :
+        review && item.preview && !('state' in item) ? <RepositoryPreview item={item} preview={item.preview} checkout={()=>review(item.id)}/> :
         review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
         {planFor(item as ExaminedProblem) ? 'Review tested fix' : p.state ? 'View fix options' : 'Prepare fix'}
       </button>}

@@ -2,7 +2,8 @@ import { HistoryControls, useHiddenHistory } from './HistoryControls';
 import { DisclosureIcon } from './DisclosureIcon';
 import { rememberRun } from './RunReturn';
 import { running } from './investigationRunning';
-import { InvestigationDesk } from './InvestigationDesk';
+import { lazy, Suspense } from 'react';
+const InvestigationDesk = lazy(()=>import('./InvestigationDesk').then(m=>({default:m.InvestigationDesk})));
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   Investigation,
@@ -115,7 +116,7 @@ export function InvestigationList() {
         </div>
         <div className="source-bar"><a href="?activity">View history</a><a href="?projects">New check →</a></div>
       </div>
-      <InvestigationDesk/>
+      <Suspense fallback={<p role="status">Opening findings…</p>}><InvestigationDesk/></Suspense>
       <div className="lab-intro"><h2>Local traces</h2><a href="?trace">View local checks →</a></div>
       {items && <HistoryControls ids={items.filter(i=>i.status!=='running').map(i=>'?investigation='+i.investigation_id)} label="investigation"/>}
       {error ? (

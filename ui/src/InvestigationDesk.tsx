@@ -49,7 +49,9 @@ function Evidence({report}: {report: SavedReport}) {
         if ((folder ? d.examination_id : d.review_id) !== report.id || !Array.isArray(d.problems) ||
           !d.problems.every(p => p && typeof p.id === 'string' && /^[\w-]+$/.test(p.id) &&
             [p.title,p.why,p.fix,p.severity].every(s=>typeof s==='string') &&
-            (!p.place || (typeof p.place.file==='string' && Array.isArray(p.place.lines) && p.place.lines.every(s=>typeof s==='string'))))) throw Error();
+            (!p.evidence || (Array.isArray(p.evidence) && p.evidence.every(s=>typeof s==='string'))) &&
+            (!p.more_places || (Array.isArray(p.more_places) && p.more_places.every(l=>typeof l?.file==='string' && Number.isSafeInteger(l.line)))) &&
+            (!p.place || (typeof p.place.file==='string' && Number.isSafeInteger(p.place.line) && Number.isSafeInteger(p.place.first_line) && Array.isArray(p.place.lines) && p.place.lines.every(s=>typeof s==='string'))))) throw Error();
         if (!stop.signal.aborted) set(d);
       }).catch(() => { if (!stop.signal.aborted) fail(true); });
     return () => stop.abort();

@@ -1,3 +1,4 @@
+import { manualReason } from './RequestHelp';
 import './verification.css';
 import { useId, useState } from 'react';
 import type { FixPreview, HealthProblem, HealthReview } from '../../contracts/health';
@@ -21,14 +22,14 @@ export function SourceCheck({ check }: { check: HealthProblem['verification'] })
   </div>;
 }
 
-export function RepositoryPreview({ preview, checkout }: { preview: FixPreview; checkout: () => void }) {
+export function RepositoryPreview({ item, preview, checkout }: { item:HealthProblem; preview: FixPreview; checkout: () => void }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
   const ready = preview.status === 'ready' && typeof preview.file === 'string' && preview.file.trim() &&
     typeof preview.content === 'string' && preview.content.trim() ? preview : undefined;
   return <>
     <button type="button" className="primary repair-jump" aria-controls={panel} aria-expanded={open}
-      onClick={() => setOpen(!open)}>{open ? 'Hide fix details' : 'Prepare fix'}</button>
+      onClick={() => setOpen(!open)}>{open ? 'Hide fix details' : ready ? 'Prepare fix' : 'Manual fix guide'}</button>
     <div id={panel} className="repository-preview" hidden={!open}>
       {open && <>
         {ready ? <>
@@ -36,7 +37,8 @@ export function RepositoryPreview({ preview, checkout }: { preview: FixPreview; 
           <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>
           <p>The delivery check no longer reported this finding after adding the file in a temporary copy. Check your local files for a fresh plan before approval.</p>
         </> : <>
-          <strong>No tested fix available</strong>
+          <strong>Why there’s no automatic fix</strong>
+          <div>{manualReason(item)}</div>
           <p>{preview.status === 'unavailable' && typeof preview.reason === 'string' && preview.reason.trim()
             ? preview.reason : 'This preview is incomplete. Run a fresh check.'}</p>
         </>}

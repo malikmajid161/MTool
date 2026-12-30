@@ -32,7 +32,7 @@ it('opens the reviewed change before asking for a folder and never applies a pre
 it('explains unavailable changes without opening a folder picker',async()=>{
   stub({...problem,preview:{status:'unavailable',reason:'Choose the right test command.'}});
   render(<SavedReview id="run1"/>);
-  fireEvent.click(await screen.findByRole('button',{name:'Prepare fix'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Manual fix guide'}));
   expect(screen.getByText('Choose the right test command.')).toBeVisible();
   expect(document.querySelector('#checkout-repair')).not.toHaveAttribute('open');
 });
@@ -63,4 +63,11 @@ it('shows manual work and the observed lines on the finding card',async()=>{
   fireEvent.click(screen.getByText('View source evidence'));
   expect(screen.getByText(/try \{ save/)).toBeVisible();
   expect(screen.getByText('public/app.js:434').closest('a')).toHaveAttribute('href','https://github.com/org/service/blob/'+revision+'/public/app.js#L434');
+});
+it('shows why an empty catch needs a decision before any automatic action',async()=>{
+ stub({...problem,title:'An error is caught and thrown away',preview:{status:'unavailable',reason:'No automatic change.'}});
+ render(<SavedReview id="run1"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Manual fix guide'}));
+ expect(screen.getByText(/An empty catch can be intentional/)).toBeVisible();
+ expect(screen.queryByRole('button',{name:'Prepare fix'})).toBeNull();
 });

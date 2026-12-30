@@ -1,4 +1,4 @@
-import { ReportStatus } from './ReportStatus';
+import { ReportFlow, ReportStatus } from './ReportStatus';
 import { VerificationSummary } from './Verification';
 import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
@@ -50,6 +50,7 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
+          {!unsupported && <ReportFlow data={data}/>}
           {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
             <p className="result-status" role="status">{data.summary}</p>}
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')

@@ -562,3 +562,13 @@ it('lets the user inspect completion, scope and verdict from the report header',
  expect(screen.getByRole('link',{name:'Go to findings'})).toHaveAttribute('href','#findings');
  expect(done).toHaveAttribute('aria-expanded','false');
 })
+it('offers one stable fix control through refreshes and points to the correct investigation',async()=>{
+ const full={...report,sourceReceipt:{read:['file.js'],seen:1,excluded:0,limited:false}};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json(full));
+ const view=render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ await screen.findByText('Read source');
+ view.rerender(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ view.rerender(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ expect(screen.getAllByRole('button',{name:'Review fixes'})).toHaveLength(1);
+ expect(screen.getByRole('link',{name:'Investigate findings'})).toHaveAttribute('href','?investigation&source=%3Fexamination%3Dscan1');
+})
