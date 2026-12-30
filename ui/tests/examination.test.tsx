@@ -258,7 +258,14 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
     '# Changelog\n\n## Unreleased\n',
   );
+  const picker=screen.getByRole('combobox',{name:'Choose a manual finding'});
+  const draft=screen.getByLabelText('CHANGELOG.md');
+  fireEvent.change(draft,{target:{value:'My draft'}});
+  fireEvent.change(picker,{target:{value:'p2'}});
+  expect(draft).not.toBeVisible();
   expect(screen.getByText(/package-lock.json/)).toBeVisible();
+  fireEvent.change(picker,{target:{value:'p1'}});
+  expect(draft).toHaveValue('My draft');
   expect(api).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText('Approve and fix'));
   await waitFor(() => expect(open).toHaveBeenCalledWith('scan2'));
@@ -572,3 +579,29 @@ it('offers one stable fix control through refreshes and points to the correct in
  expect(screen.getAllByRole('button',{name:'Review fixes'})).toHaveLength(1);
  expect(screen.getByRole('link',{name:'Investigate findings'})).toHaveAttribute('href','?investigation&source=%3Fexamination%3Dscan1');
 })
+it('shows one manual finding with a focused theme fix and a way to test it',async()=>{
+ const problem={...report.problems[0],id:'p2',title:'An error is caught and thrown away',area:'reliability',severity:'warning',
+   why:'The failure leaves no trace.',fix:'Handle the error, log it, or write in a comment why it may be ignored.',
+   place:{file:'public/app.js',line:23,first_line:22,lines:['applyTheme(next);','try { localStorage.setItem("mode", next); } catch {}']},
+   more_places:[{file:'public/app.js',line:434}]};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,problems:[{...report.problems[0],fix:'First fix'},problem]}));
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ const target=await screen.findByText(problem.title,{selector:'summary strong'});
+ const article=target.closest('article')!;
+ fireEvent.click(article.querySelector('summary')!);
+ fireEvent.click(article.querySelector('button.repair-jump')!);
+ const picker=await screen.findByRole('combobox',{name:'Choose a manual finding'});
+ expect(picker).toHaveValue('p2');
+ const row=document.getElementById('repair-p2')!;
+ expect(row).toBeVisible();
+ expect(document.getElementById('repair-p1')).not.toBeVisible();
+ expect(row).toHaveTextContent('Tell users if their theme could not be saved');
+ expect(row).not.toHaveTextContent('The failure leaves no trace');
+ expect(row.querySelector('a')?.href).toContain('app.js:23');
+ fireEvent.click(screen.getByText('Show code example'));
+ expect(screen.getByText(/notify\("Theme changed/)).toBeVisible();
+ expect(row).toHaveTextContent('Block site storage');
+ fireEvent.change(picker,{target:{value:'p1'}});
+ expect(document.getElementById('repair-p1')).toBeVisible();
+ expect(row).not.toBeVisible();
+});

@@ -599,3 +599,22 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
   .report-flow span { grid-column:1; margin:0; font-size:13px; }
   .workbench .report-flow :is(a,button) { grid-area:1/2/3/3; margin:auto 0 auto auto; white-space:normal; text-align:center; }
 }
+#manual-panel { scroll-margin-top:85px; min-width:0; outline:none; margin-bottom:12px; }
+.manual-picker label { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; color:var(--muted); font-weight:600; font-size:14px; }
+.workbench .manual-picker select { font:inherit; padding:11px 40px 11px 12px; cursor:pointer; text-overflow:ellipsis; border-radius:10px; min-width:0; width:100%; background-color:var(--surface); color:var(--ink); border:1px solid var(--control); }
+.manual-card { margin:14px 0; padding:clamp(14px,2vw,22px); background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow-wrap:anywhere; }
+.workbench .manual-card h2 { font-size:20px; margin:0 0 10px; }
+.workbench .manual-advice p { line-height:1.6; margin:10px 0; max-width:72ch; }
+.workbench .manual-advice code { display:inline; }
+.manual-advice .source-bar { display:flex; flex-wrap:wrap; align-items:center; margin:14px 0; gap:8px 18px; }
+.manual-advice .source-bar span { font-size:13px; color:var(--muted); }
+.manual-advice details { border-block:1px solid var(--line); padding-block:10px; }
+.manual-advice details summary { color:var(--accent); cursor:pointer; font-weight:600; }
+.workbench .manual-advice pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; background:var(--bg); border-radius:10px; font-size:14px; }
+.workbench .manual-card .request-help { margin:0; padding:0; border:none; background:none; }
+.optional-ai { margin-block:14px; }
+.recheck-note {color:var(--muted);font-size:14px;margin-left:6px}
+@media (max-width:600px) {
+  .recheck-note {display:block; margin:8px 0 0;}
+  .workbench .manual-card h2 {font-size:18px;}
+}

@@ -1,3 +1,4 @@
+import {ThemeGuide, themeStorageFailure} from './ThemeGuide';
 import { manualReason } from './RequestHelp';
 import './verification.css';
 import { useId, useState } from 'react';
@@ -36,7 +37,7 @@ export function RepositoryPreview({ item, preview, checkout }: { item:HealthProb
           <strong>Tested in a copy · Create <code>{ready.file}</code></strong>
           <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>
           <p>The delivery check no longer reported this finding after adding the file in a temporary copy. Check your local files for a fresh plan before approval.</p>
-        </> : <>
+        </> : themeStorageFailure(item) ? <ThemeGuide item={item}/> : <>
           <strong>Why there’s no automatic fix</strong>
           <div>{manualReason(item)}</div>
           <p>{preview.status === 'unavailable' && typeof preview.reason === 'string' && preview.reason.trim()

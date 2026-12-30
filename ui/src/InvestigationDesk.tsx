@@ -1,3 +1,4 @@
+import {ThemeGuide, themeStorageFailure} from './ThemeGuide';
 import {useHiddenHistory} from './HistoryControls';
 import { RequestHelp, failedRequest, manualReason, type StepInfo } from './RequestHelp';
 import { useEffect, useState } from 'react';
@@ -89,7 +90,8 @@ function Evidence({report}: {report: SavedReport}) {
       {!!item.evidence?.length && <details><summary>Supporting evidence</summary><pre>{item.evidence.join('\n')}</pre></details>}
       {!place && !item.evidence?.length && !item.verification && <p>No source location recorded.</p>}
       <div className="source-step">3 · Next step</div>
-      {failedRequest(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <RequestHelp examination={data.runs?data.examination_id:undefined} item={item} steps={data.steps}/> : item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
+      {item.preview?.status!=='ready' && themeStorageFailure(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <ThemeGuide item={item}/> :
+        failedRequest(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <RequestHelp examination={data.runs?data.examination_id:undefined} item={item} steps={data.steps}/> : item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
         <strong>{item.preview?.status==='ready' || planFor(item as ExaminedProblem) ? 'Review the tested fix' : 'Manual change'}</strong>
         <p>{item.fix}</p>
         {item.preview?.status!=='ready' && !planFor(item as ExaminedProblem) && <p>{manualReason(item)}</p>}

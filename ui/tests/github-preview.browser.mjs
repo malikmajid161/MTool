@@ -50,6 +50,9 @@ try {
           assert.ok(await diff.isVisible());
           await diff.evaluate(el=>el.scrollIntoView({block:'center'}));
           if(process.env.MTOOL_SHOTS) await page.screenshot({path:process.env.MTOOL_SHOTS+'/preview-'+width+'-'+colorScheme+'.png'});
+        } else if(await card.locator('.repository-preview .manual-advice').count()){
+          await card.getByText('Show code example').click();
+          assert.ok(await card.getByLabel('Example catch block').isVisible());
         } else assert.equal(await card.locator('.repository-preview p').innerText(),p.preview.reason);
         assert.equal(await page.locator('#checkout-repair[open]').count(),0);
       }

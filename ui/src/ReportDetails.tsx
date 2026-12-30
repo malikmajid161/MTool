@@ -1,4 +1,4 @@
-import { RequestHelp, failedRequest, manualReason, type StepInfo } from './RequestHelp';
+import { RequestHelp, failedRequest, type StepInfo } from './RequestHelp';
 import { SourceCheck, RepositoryPreview } from './Verification';
 import { useEffect } from 'react';
 import { LastChange } from './GitHistory';
@@ -83,10 +83,8 @@ function Finding({
       {item.verification?.verdict === 'false-alarm' ? null : license ? <LicensePlan/> :
         review && item.preview && !('state' in item) ? <RepositoryPreview item={item} preview={item.preview} checkout={()=>review(item.id)}/> :
         review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
-        {planFor(item as ExaminedProblem) ? 'Review tested fix' : p.state ? 'View fix options' : 'Prepare fix'}
+        {planFor(item as ExaminedProblem) ? 'Review tested fix' : p.state ? 'View manual fix' : 'Prepare fix'}
       </button>}
-      {review && p.state && !planFor(item as ExaminedProblem) && !license && item.verification?.verdict !== 'false-alarm' &&
-        <p><strong>Why manual?</strong> {manualReason(item)}</p>}
       {place ? (
         <div className="reference">
           <Location folder={folder} revision={revision} file={place.file} line={place.line}/>{' '}

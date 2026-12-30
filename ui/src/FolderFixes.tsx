@@ -1,4 +1,6 @@
 import {ReportFlow} from './ReportStatus';
+import { ThemeGuide, themeStorageFailure } from './ThemeGuide';
+import { Location } from './ReportDetails';
 import { RequestHelp, failedRequest, manualReason } from './RequestHelp';
 import { useEffect, useState } from 'react';
 import type { Examination } from '../../contracts/examination';
@@ -42,6 +44,7 @@ export function FolderFixes({
     if (data.status === 'finished' && location.hash === '#fix-checklist')
       document.getElementById('fix-checklist')?.scrollIntoView?.({block:'start'});
   }, [data.status]);
+  const [choice, choose] = useState('');
   const [manual, showManual] = useState(false);
   const [copy,setCopy]=useState('');
   const [attempt, setAttempt] = useState('');
@@ -50,11 +53,13 @@ export function FolderFixes({
   useEffect(()=>{
     if(target?.report!==id)return;
     showGuide(true);
+    choose(target.problem);
     showManual(!data.problems.some(item => item.id === target.problem && planFor(item)));
     const frame=requestAnimationFrame(()=>{
       const row=document.getElementById('repair-'+target.problem);
-      row?.focus();
-      row?.scrollIntoView?.({block:'center'});
+      const panel = document.getElementById('manual-panel') ?? row;
+      panel?.focus({preventScroll:true});
+      panel?.scrollIntoView?.({block:'start'});
     });
     return ()=>cancelAnimationFrame(frame);
   },[target,id,data.problems]);
@@ -62,6 +67,7 @@ export function FolderFixes({
   const other = data.problems.filter((item) => item.verification?.verdict !== 'false-alarm' && !ready.includes(item));
   const selected = ready.find(item => item.id === attempt);
   const hideManual = ready.length > 0 && !manual;
+  const current = other.find(item=>item.id===choice) ?? other[0];
   const destination = intoNewFolder ? data.folder + '-mtool-fixes' : data.folder;
   return (
     <div className="fix-guide" aria-busy={pending}>
@@ -78,33 +84,23 @@ export function FolderFixes({
         <div className="change-meta" role="status">
           <strong>{copy ? 'Applied in a copy' : attempt ? pending ? 'Applying and rechecking…' : 'Check the result below' :
             ready.length ? 'Awaiting approval' : 'Manual review'}</strong>
-          <span>{data.project} · {ready.length} tested {ready.length === 1 ? 'change' : 'changes'}</span>
+          <span>{data.project}{ready.length ? ' · '+ready.length+(ready.length===1?' tested change':' tested changes') : ''}</span>
         </div>
         <ol className="repair-list">
-          {(selected ? [selected] : hideManual ? ready : [...ready, ...other]).map((item) => (
+          {(selected ? [selected] : ready).map((item) => (
             <li key={id + item.id} tabIndex={-1} id={'repair-'+item.id}>
-              {ready.includes(item) ? <>
-                <h2>{item.preview?.status === 'ready' ? 'Create '+item.preview.file : item.title}</h2>
+              <h2>{item.preview?.status === 'ready' ? 'Create '+item.preview.file : item.title}</h2>
                 {item.preview?.status === 'ready' && <p>{item.preview.file === 'CHANGELOG.md'
                   ? 'Add a starter file for release notes. This will leave application code and the other findings unchanged.'
                   : item.title}</p>}
-              </> : <strong>{item.title}</strong>}
               {item.place && (
                 <code>
                   {item.place.file}:{item.place.line} · {item.place.certainty}
                 </code>
               )}
-              {!ready.includes(item) && <p>{item.why}</p>}
               {(() => {
                 const plan = planFor(item);
-                if (!plan && failedRequest(item)) return <RequestHelp examination={data.runs?id:undefined} item={item} steps={data.steps}/>;
-                if (!plan || data.status !== 'finished')
-                  return (
-                    <>
-                      <b>Manual review needed</b><p>{manualReason(item)}</p>
-                      <FileHelp project={data.project} item={item} />
-                    </>
-                  );
+                if (!plan || data.status !== 'finished') return null;
                 if (item.preview?.status === 'ready') {
                   const {file, content} = item.preview;
                   const header = /^\+ create (.+) \(\d+ lines\)\n\n/.exec(plan.diff);
@@ -233,7 +229,24 @@ export function FolderFixes({
           </button>
         )}
         {!attempt && !hideManual && other.length > 0 && data.status === 'finished' && (
-          <div>
+          <div id="manual-panel" tabIndex={-1}>
+            {other.length>1 && <div className="manual-picker">
+              <label>Finding {other.indexOf(current!)+1} of {other.length}
+                <select aria-label="Choose a manual finding" value={current?.id} onChange={e=>choose(e.target.value)}>
+                  {other.map((p,i)=><option key={p.id} value={p.id}>{i+1} · {p.title}</option>)}
+                </select>
+              </label>
+            </div>}
+            {other.map(item=><div key={item.id} id={'repair-'+item.id} hidden={current!==item} className="manual-card">
+              {themeStorageFailure(item) ? <ThemeGuide item={item} link={<Location folder={data.folder} file={item.place!.file} line={item.place!.line} label={'Open '+item.place!.file+':'+item.place!.line+' in VS Code ↗'}/>}/> :
+                failedRequest(item) ? <RequestHelp examination={data.runs?id:undefined} item={item} steps={data.steps}/> : <>
+                <h2>{item.title}</h2>
+                {item.place && <Location folder={data.folder} file={item.place.file} line={item.place.line}/>}
+                <FileHelp project={data.project} item={item} />
+                <details><summary>Why a manual fix?</summary><p>{manualReason(item)}</p>{item.why && <p>{item.why}</p>}</details>
+              </>}
+            </div>)}
+            <details className="optional-ai"><summary>Find fixes with AI · Optional</summary>
             {data.hadAi && !ready.length && <p>No change passed verification in this run.</p>}
             <p>
               Run tests in a copy and send relevant code and findings to the
@@ -247,11 +260,13 @@ export function FolderFixes({
             >
               Run tests and find fixes with AI
             </button>
+            </details>
           </div>
         )}
         <button disabled={pending} onClick={() => action(recheck)}>
           Recheck folder
         </button>
+        <span className="recheck-note"> Reads saved files only. No tests run.</span>
       </section>
     </div>
   );
