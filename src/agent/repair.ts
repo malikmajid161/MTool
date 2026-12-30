@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import type { FixPreview, HealthProblem } from "../../contracts/health.ts";
 import type { Examination, ExaminedProblem } from "../../contracts/examination.ts";
 import { askJson, type Budget } from "../team/client.ts";
 import { applyChange, lineDiff } from "../investigate/code.ts";
@@ -81,27 +82,43 @@ const STARTERS: { title: string; file: string; needs?: (root: string) => boolean
   { title: "No tests run when code is pushed", file: ".github/workflows/ci.yml", needs: (root) => existsSync(join(root, "package.json")), content: () => `name: CI\non:\n  push:\n  pull_request:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n      - run: npm ci\n      - run: npm test --if-present\n      - run: npm run build --if-present\n` },
 ];
 
+
+/** Re-run only the static delivery check. A remote preview never stores an applicable plan. */
+export async function starterPreview(root: string, problem: HealthProblem): Promise<FixPreview> {
+  const starter = STARTERS.find(s => s.title === problem.title);
+  if (problem.verification?.verdict === "false-alarm") return { status: "unavailable", reason: "The verifier found conflicting evidence. Review this finding first." };
+  if (!starter) return { status: "unavailable", reason: "No automatic change is available for this finding. Follow the suggested steps in your checkout." };
+  if (starter.needs && !starter.needs(root)) return { status: "unavailable", reason: "The workflow starter requires a root package.json. Choose the test command for this project's stack." };
+  const { file } = starter;
+  if (existsSync(join(root, file))) return { status: "unavailable", reason: "The proposed file already exists." };
+  const content = starter.content(basename(root));
+  const copy = await workingCopy(root);
+  try {
+    const target = join(copy.root, file);
+    await mkdir(join(target, ".."), { recursive: true });
+    await writeFile(target, content, { flag: "wx" });
+    const after = await runOneStep(copy.root, "delivery", false, copy.root);
+    if (after.blocked || after.problems.some(p => p.title === problem.title))
+      return { status: "unavailable", reason: "The delivery check could not confirm the change in a copy." };
+    return { status: "ready", file, content };
+  } finally { await copy.remove(); }
+}
+
 export async function deterministicRepairs(e: Examination, output: string): Promise<void> {
-  const root = realFolder(e.folder), name = basename(root);
+  const root = realFolder(e.folder);
+  const stepId = e.steps.find(s => s.id === "delivery" && s.status !== "skipped" && s.status !== "blocked")?.id;
+  if (!stepId) return;
   for (const problem of e.problems) {
-    const starter = STARTERS.find((s) => s.title === problem.title && problem.repair === undefined);
-    if (!starter || (starter.needs && !starter.needs(root)) || existsSync(join(root, starter.file))) continue;
-    const stepId = e.steps.find((s) => s.id === "delivery" && s.status !== "skipped" && s.status !== "blocked")?.id;
-    if (!stepId) continue;
-    const content = starter.content(name);
-    const copy = await workingCopy(root);
-    try {
-      const target = join(copy.root, starter.file);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, content);
-      const after = await runOneStep(copy.root, stepId, false, copy.root);
-      if (after.blocked || after.problems.some((p) => p.title === problem.title)) continue; // only attach if it really removes the finding
-      const plan_id = sha(`create|${starter.file}|${content}`);
-      const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id: stepId, file: starter.file, before: "", after: content, changed: content, sha_before: sha("") };
-      await mkdir(join(output, e.examination_id), { recursive: true });
-      await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
-      problem.repair = { verified: true, plan_id, diff: `+ create ${starter.file} (${content.split("\n").length} lines)\n\n${content}`, retest: `Mtool will create ${starter.file}, run the delivery check again and confirm the problem is gone.` };
-    } finally { await copy.remove(); }
+    if (problem.repair || !STARTERS.some(s => s.title === problem.title)) continue;
+    const preview = await starterPreview(root, problem);
+    if (preview.status !== "ready") continue;
+    const { file, content } = preview;
+    const plan_id = sha(`create|${file}|${content}`);
+    const stored: StoredRepair = { plan_id, problem_id: problem.id, step_id: stepId, file, before: "", after: content, changed: content, sha_before: sha("") };
+    await mkdir(join(output, e.examination_id), { recursive: true });
+    await writeFile(repairPath(output, e, problem.id), JSON.stringify(stored));
+    problem.repair = { verified: true, plan_id, diff: `+ create ${file} (${content.split("\n").length} lines)\n\n${content}`, retest: `Mtool will create ${file}, run the delivery check again and confirm the problem is gone.` };
+    problem.preview = preview;
   }
 }
 

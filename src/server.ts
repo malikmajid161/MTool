@@ -307,7 +307,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
       background(reviews, review.review_id, review, jobs.run<HealthEvent, void>("health", review.review_id, async (send) => {
         let copy: Awaited<ReturnType<typeof cloneRepository>> | undefined, flows: ReviewOptions["flows"] = [];
         try {
-          if (repo) { send({ type: "progress", step: `Copying ${review.project}`, at: new Date().toISOString() }); copy = await cloneRepository(repo); }
+          if (repo) { send({ type: "progress", step: `Copying ${review.project}`, at: new Date().toISOString() }); copy = await cloneRepository(repo); review.revision = copy.revision; }
           const self = !repo && resolve(PROJECT) === resolve(HOME);
           const serve = async () => { const app = await serveSelf(join(healthFolder, "app")); flows = selfFlows(app.url); return app; };
           await runReview(review, copy?.root ?? PROJECT, healthFolder, send, { sitesFolder, ...(self && { serve }), get flows() { return flows; }, ai: ai === true, runs: !repo || allow_runs === true, install: !!repo && allow_runs === true });

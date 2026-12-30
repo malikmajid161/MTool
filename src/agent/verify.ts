@@ -2,9 +2,9 @@
 // and decides whether the claim still holds. Deterministic (no AI), so it can also run as a check
 // on Mtool itself. A verdict comes with the exact line that supports it, and the lines it read.
 // This is the "second pair of eyes" the user asked for.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
 import type { ExaminedProblem } from "../../contracts/examination.ts";
 import type { HealthProblem } from "../../contracts/health.ts";
 
@@ -35,9 +35,12 @@ type AnyProblem = ExaminedProblem | HealthProblem;
 
 async function readLines(root: string, place: AnyProblem["place"]): Promise<{ lines: string[]; all: string } | null> {
   if (!place) return null;
-  const path = join(root, place.file);
-  if (!existsSync(path)) return null;
   try {
+    const path = await realpath(join(root, place.file));
+    const local = relative(root, path);
+    if (isAbsolute(local) || local === ".." || local.startsWith(".." + sep)) return null;
+    const info = await stat(path);
+    if (!info.isFile() || info.size > 2_000_000) return null;
     const all = await readFile(path, "utf8");
     return { lines: all.split(/\r?\n/), all };
   } catch {
@@ -128,13 +131,6 @@ function checkLinksToMissingFile(_line: string, root: string, problem: AnyProble
   return "needs-human";
 }
 
-function checkLargeFile(root: string, problem: AnyProblem, text: string): Verdict {
-  if (!problem.place) return "needs-human";
-  // "N files have more than 500 lines" — confirm that the cited one really has.
-  const linesNow = text.split(/\r?\n/).length;
-  return linesNow > 400 ? "confirmed" : "false-alarm";
-}
-
 function checkNoLicence(root: string): Verdict {
   // The engine already checks file names + README + package files. For verification, do the same check again.
   const listed = readdirSync(root);
@@ -170,7 +166,9 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
     let reason = "No verifier rule for this title.";
 
     const t = p.title;
-    if (t.startsWith("A value is written into the text of a query")) {
+    if (place && (!loaded || !line || line < 1 || line > loaded.lines.length)) {
+      reason = "The cited file or line could not be read.";
+    } else if (t.startsWith("A value is written into the text of a query")) {
       verdict = checkSqlInjection(target); reason = verdict === "confirmed" ? "The stated line still interpolates a value into an SQL fragment." : "No interpolation found on the stated line; a human should read the function.";
     } else if (t === "An error is caught and thrown away") {
       verdict = checkEmptyCatch(target, next); reason = verdict === "confirmed" ? "The catch block is still empty." : "The catch block may handle the error on a nearby line.";
@@ -182,8 +180,11 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
       verdict = checkMissingPicture(target, root, p); reason = verdict === "false-alarm" ? "The file exists under a common asset folder." : "The file was not found at any usual place.";
     } else if (/links to a missing file:/.test(t)) {
       verdict = checkLinksToMissingFile(target, root, p); reason = verdict === "false-alarm" ? "A candidate resolution (same path or with .md/.html) exists." : "A human should check whether the published site rewrites this link.";
-    } else if (/have more than \d+ lines|has \d+ lines/.test(t)) {
-      verdict = loaded ? checkLargeFile(root, p, loaded.all) : "needs-human"; reason = loaded ? (verdict === "confirmed" ? "The cited file is still long." : "The cited file is no longer long.") : "Could not read the cited file.";
+    } else if (loaded && p.area === "structure" && /(?:have more than|has) \d+ lines$/.test(t)) {
+      const [, kind, count] = /(have more than|has) (\d+) lines$/.exec(t)!;
+      const matches = kind === "has" ? loaded.lines.length === Number(count) : loaded.lines.length > Number(count);
+      verdict = matches ? "confirmed" : "needs-human";
+      reason = "The cited file has " + loaded.lines.length + " lines." + (matches ? "" : " This differs from the finding.");
     } else if (t === "The project has no license") {
       verdict = checkNoLicence(root); reason = verdict === "false-alarm" ? "A LICENSE/COPYING file or a license field was found on a second reading." : "No license file or field found on a second reading.";
     } else if (t === "The project has no README") {
@@ -196,4 +197,10 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
   const suspect = findings.filter((f) => f.verdict === "false-alarm").length;
   const needs_human = findings.filter((f) => f.verdict === "needs-human").length;
   return { total: findings.length, confirmed, suspect, needs_human, findings };
+}
+/** Only persist the decision and reason. Raw verifier excerpts may contain credentials. */
+export async function recordVerification(root: string, problems: HealthProblem[]) {
+  const { findings, ...summary } = await verifyFindings(root, problems);
+  findings.forEach(({ verdict, reason }, i) => { problems[i]!.verification = { verdict, reason }; });
+  return summary;
 }

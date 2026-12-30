@@ -1,4 +1,4 @@
-import { verifyFindings } from "./verify.ts";
+import { recordVerification } from "./verify.ts";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -361,23 +361,17 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     // Tie each placed finding to the commit that last changed its line (top findings only; no-op outside a git repo).
     for (const a of e.problems.slice(0, 40)) if (a.place) { const who = blameLine(root, a.place.file, a.place.line); if (who) a.introduced = who; }
     e.risks = findRisks(e.problems, files, await changes(root));
+    if (!options.signal?.aborted) {
+      say("Verifying findings against the project");
+      try { e.verification = await recordVerification(root, e.problems); }
+      catch { e.limits.push("Finding verification could not finish."); }
+    }
     // Deterministic create-only fixes (README, changelog, CI) — no AI key needed, so the user can approve them anytime.
     if (!options.signal?.aborted) { const { deterministicRepairs } = await import("./repair.ts"); await deterministicRepairs(e, output).catch((err: Error) => e.limits.push(`Starter files skipped: ${err.message}`)); }
     if (options.ai && e.runs && !options.signal?.aborted) {
       const { aiState } = await import("../team/client.ts");
       if (aiState().status === "ready") { e.hadAi = true; const { generateRepairs } = await import("./repair.ts"); await generateRepairs(e, output, { calls: 0, max_calls: 18, tokens: 0, max_tokens: 300_000 }, options.signal ?? new AbortController().signal, say).catch((err: Error) => e.limits.push(`Fix suggestions stopped: ${err.message}`)); }
     }
-    // Second-reading verdicts (deterministic, no AI) for every finding before we save the report.
-    try {
-      const { findings, total, confirmed, suspect, needs_human } = await verifyFindings(path, e.problems);
-      e.problems = e.problems.map((p, i) => {
-        const v = findings[i] ? { verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : {};
-        // When a tested repair is attached, surface the full new file content as a ready preview.
-        const preview = p.repair?.verified && /^\+ create .+\n\n[\s\S]+/.test(p.repair.diff) ? { preview: { status: "ready" as const, file: p.repair.diff.match(/^\+ create (.+?) \(/)![1]!, content: p.repair.diff.split("\n\n").slice(1).join("\n\n") } } : {};
-        return { ...p, ...v, ...preview };
-      });
-      (e as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
-    } catch { /* verifier is best-effort */ }
     await remember(path, memory);
 
     const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;

@@ -230,6 +230,7 @@ async function health(options: string[]): Promise<number> {
     const serve = async () => { const app = await serveSelf(join(folder, "app")); flows = selfFlows(app.url); return app; };
     const review = newReview(repo ? `${repo.owner}/${repo.name}` : PROJECT);
     if (repo) review.project = `${repo.owner}/${repo.name}`;
+    if (copy) review.revision = copy.revision;
     await runReview(review, copy?.root ?? PROJECT, folder, (e) => { if (e.type === "progress") console.error(`  ${e.step}`); },
       { ...(url && { url }), ...(self && !url && { serve }), get flows() { return flows; }, ai: options.includes("--ai"), runs: !repo || allowed, install: !!repo && allowed });
     console.log(`\n${healthReport(review)}\nSaved in ${join(folder, review.review_id)}`);

@@ -1,12 +1,12 @@
 // verifier runs after the review so every finding gets a second-reading verdict
-import { verifyFindings } from "../agent/verify.ts";
+import { recordVerification } from "../agent/verify.ts";
 import { ANY_CODE, readWithReceipt } from "./source.ts";
 import { withPictures } from "./assets.ts";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import type { HealthEvent, HealthProblem, HealthReview } from "../../contracts/health.ts";
+import type { HealthEvent, HealthReview } from "../../contracts/health.ts";
 import type { SiteCheck, SiteFlow } from "../../contracts/site.ts";
 import { loadManifest } from "../check.ts";
 import { startEnvironment } from "../environment.ts";
@@ -147,21 +147,20 @@ export async function runReview(review: HealthReview, root: string, output: stri
       ],
     } satisfies Partial<HealthReview>);
   } catch (e) { Object.assign(result, { status: "error", summary: "The review could not finish", error: (e as Error).message }); }
-  // Second-reading verdicts: deterministic, no AI, reads only files already in the folder. Never changes the engine's claim, only annotates it.
-  try {
-    if (Array.isArray((result as { problems?: unknown }).problems)) {
-      const { confirmed, suspect, needs_human, total, findings } = await verifyFindings(root, (result as { problems: HealthProblem[] }).problems);
-      const isClone = options.install === true || options.runs === false && /mtool-agent-/.test(root);
-      const annotated = (result as { problems: HealthProblem[] }).problems.map((p, i) => {
-        const v = findings[i] ? { verification: { verdict: findings[i]!.verdict, reason: findings[i]!.reason } } : {};
-        // A GitHub review runs in a disposable clone, so there is nothing a user can "apply" from here.
-        const preview = isClone ? { preview: { status: "unavailable" as const, reason: "This review ran on a downloaded copy. Apply fixes on a local checkout." } } : {};
-        return { ...p, ...v, ...preview };
-      });
-      (result as { problems: HealthProblem[]; verification?: unknown }).problems = annotated;
-      (result as { verification?: unknown }).verification = { total, confirmed, suspect, needs_human };
+  if (result.problems) {
+    say("Verifying findings against the project");
+    try { result.verification = await recordVerification(root, result.problems); }
+    catch { result.limits?.push("Finding verification could not finish."); }
+    if (review.revision && result.problems.length) {
+      say("Checking available fixes in a temporary copy");
+      const { starterPreview } = await import("../agent/repair.ts");
+      for (const problem of result.problems) {
+        if (signal.aborted) break;
+        try { problem.preview = await starterPreview(root, problem); }
+        catch { problem.preview = { status: "unavailable", reason: "The temporary copy check could not finish. Check a local folder to retry." }; }
+      }
     }
-  } catch (e) { say(`verifier skipped: ${(e as Error).message}`); }
+  }
   const final: HealthReview = { ...review, ...result, finished_at: new Date().toISOString() };
   const folder = join(output, review.review_id);
   await mkdir(folder, { recursive: true });

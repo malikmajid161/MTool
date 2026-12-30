@@ -6,8 +6,11 @@ const mark = { problem: "PROBLEM", warning: "WARNING", note: "NOTE" };
 export function healthReport(r: HealthReview): string {
   if (r.status === "error") return `# Health review of ${r.project}\n\nThe review could not finish. ${r.error}\n`;
   const out = [`# Health review of ${r.project}`, "", `**${VERDICT[r.verdict!]}.** ${r.summary}`, "", "| Area | Result |", "| --- | --- |", ...r.areas.map((a) => `| ${a.area} | ${a.status === "not_checked" ? "Not checked. " : ""}${a.message.replace(/\|/g, "\\|")} |`), "", "## What to fix, most important first"];
+  if (r.revision) out.push("", "Reviewed commit " + r.revision);
   for (const p of r.problems) {
     out.push("", `### ${p.id}. ${p.title}`, "", `${mark[p.severity]}, ${p.area}${p.place ? `, **${p.place.file}:${p.place.line}**${p.place.certainty === "likely" && p.area !== "opinion" ? " (most likely place)" : ""}` : ""}`);
+    if (p.verification) out.push("", "Source verification · " + p.verification.verdict + " · " + p.verification.reason);
+    if (p.preview) out.push("", p.preview.status === "ready" ? "Tested starter · " + p.preview.file : p.preview.reason);
     if (p.place) out.push("", "```", ...p.place.lines.map((l, i) => `${p.place!.first_line + i === p.place!.line ? ">" : " "} ${String(p.place!.first_line + i).padStart(4)}  ${l.length > 180 ? `${l.slice(0, 179)}…` : l}`.replace(/```/g, "'''")), "```");
     out.push("", `Why it matters: ${p.why}`, "", `Fix: ${p.fix}`);
     if (p.more_places.length) out.push("", `Also at: ${p.more_places.slice(0, 8).map((x) => `${x.file}:${x.line}`).join(", ")}${p.more_places.length > 8 ? ` and ${p.more_places.length - 8} more` : ""}`);

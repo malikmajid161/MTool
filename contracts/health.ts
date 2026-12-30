@@ -55,6 +55,8 @@ export interface AreaResult { area: HealthArea; status: "good" | "problems" | "n
 
 export interface SourceReceipt { seen: number; read: string[]; excluded: number; limited: boolean; unity: boolean }
 export interface HealthReview {
+  /** Exact GitHub checkout used before the temporary copy was removed. */
+  revision?: string;
   siteCheckId?: string;
   sourceReceipt?: SourceReceipt;
   schema_version: 1;
