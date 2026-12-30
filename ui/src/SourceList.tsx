@@ -11,7 +11,7 @@ export function PathFilter({label,value,count,total,change}:{label:string;value:
   </div>;
 }
 
-export function SourceList({receipt,folder}:{receipt?:SourceReceipt;folder:string}) {
+export function SourceList({receipt,folder,revision}:{revision?:string;receipt?:SourceReceipt;folder:string}) {
   const [q,search]=useState('');
   const [limit,more]=useState(40);
   if(!receipt || !Array.isArray(receipt.read))return null;
@@ -21,7 +21,7 @@ export function SourceList({receipt,folder}:{receipt?:SourceReceipt;folder:strin
     <p>{receipt.excluded} {receipt.excluded===1?'entry':'entries'} excluded before traversal. {receipt.limited?'Partial inventory · 5,000 file limit reached. ':''}The source reader opens supported files under 500 KB. Reading a file does not mean its tests ran.</p>
     <PathFilter label="Filter files read" value={q} count={matches.length} total={receipt.read.length} change={value=>{search(value);more(40)}}/>
     {!matches.length && <p>{q?'No matching files.':'No source files were read.'}</p>}
-    {matches.slice(0,limit).map(file=><div key={file}><Location folder={folder} file={file} label={file} line={1}/></div>)}
+    {matches.slice(0,limit).map(file=><div key={file}><Location folder={folder} revision={revision} file={file} label={file} line={1}/></div>)}
     {matches.length>limit && <button onClick={()=>more(limit+40)}>Show more files</button>}
   </details>
 }

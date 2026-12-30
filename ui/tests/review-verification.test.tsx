@@ -1,0 +1,53 @@
+import {fireEvent, render, screen} from '@testing-library/react';
+import {expect, it, vi} from 'vitest';
+import {SavedReview} from '../src/SavedReview';
+import {RemoteCard} from '../src/RemoteCards';
+
+const revision='a'.repeat(40);
+const problem={id:'h1',title:'There is no list of changes',severity:'note',area:'delivery',
+  why:'Missing history',fix:'Start a changelog',place:null,evidence:[],more_places:[],
+  verification:{verdict:'needs-human',reason:'Read the release history.'},
+  preview:{status:'ready',file:'CHANGELOG.md',content:'# Changelog\n\n## [Unreleased]'}};
+function stub(item:object){
+  return vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({
+    review_id:'run1',project:'org/service',status:'finished',summary:'Done',areas:[{area:'delivery',status:'problems'}],limits:[],experts:[],
+    revision,sourceReceipt:{read:['run.py'],seen:1,excluded:0,limited:false},problems:[item],
+    verification:{total:1,confirmed:0,needs_human:1,suspect:0}
+  }));
+}
+it('opens the reviewed change before asking for a folder and never applies a preview',async()=>{
+  const api=stub(problem);
+  render(<SavedReview id="run1"/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Prepare fix'}));
+  expect(screen.getByText(/## \[Unreleased\]/)).toBeVisible();
+  expect(screen.getByText('Read the release history.')).toBeVisible();
+  expect(screen.getByText('1 needs review')).toBeVisible();
+  expect(screen.getByText('run.py').closest('a')).toHaveAttribute('href','https://github.com/org/service/blob/'+revision+'/run.py#L1');
+  expect(document.querySelector('#checkout-repair')).not.toHaveAttribute('open');
+  expect(screen.queryByText(/Approve and fix/)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Check local checkout'}));
+  expect(screen.getByPlaceholderText('Paste a folder path')).toHaveFocus();
+  expect(api.mock.calls.every(([,init])=>!init?.method || init.method==='GET')).toBe(true);
+});
+it('explains unavailable changes without opening a folder picker',async()=>{
+  stub({...problem,preview:{status:'unavailable',reason:'Choose the right test command.'}});
+  render(<SavedReview id="run1"/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Prepare fix'}));
+  expect(screen.getByText('Choose the right test command.')).toBeVisible();
+  expect(document.querySelector('#checkout-repair')).not.toHaveAttribute('open');
+});
+it('does not offer a fix for a false alarm',async()=>{
+  stub({...problem,verification:{verdict:'false-alarm',reason:'Already present.'}});
+  render(<SavedReview id="run1"/>);
+  expect(await screen.findByText('False alarm')).toBeVisible();
+  expect(screen.getByText('Already present.')).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Prepare fix'})).toBeNull();
+});
+it('shows the verification and tested preview in Projects',async()=>{
+  stub(problem);
+  render(<RemoteCard item={{kind:'github',id:'run1',target:'org/service',at:'2026-12-29'}} unfold again={vi.fn()}/>);
+  expect(await screen.findByText('1 needs review')).toBeVisible();
+  fireEvent.click(screen.getByText('Delivery'));
+  expect(screen.getByText('Read the release history.')).toBeVisible();
+  expect(screen.getByText('Tested preview ready')).toBeVisible();
+});

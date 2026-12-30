@@ -1,0 +1,18 @@
+
+.verification-summary, .source-check {
+  display:flex; flex-wrap:wrap; gap:6px 16px; align-items:baseline;
+  font-size:14px; line-height:1.55; overflow-wrap:anywhere;
+}
+.verification-summary {
+  margin:12px 0; padding:12px 0; border-block:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+.verification-summary span, .source-check span { color:var(--muted); }
+.source-check { margin:10px 0; gap:4px 10px; }
+.source-check strong { color:var(--ink); }
+.source-check[data-verdict="confirmed"] strong { color:var(--accent); }
+.repository-preview {
+  margin:12px 0; padding:16px; border:1px solid var(--line);
+  border-radius:10px; background:var(--bg); overflow-wrap:anywhere;
+}
+.repository-preview pre { max-height:24rem; overflow:auto; }

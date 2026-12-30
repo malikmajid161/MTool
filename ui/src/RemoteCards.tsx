@@ -98,11 +98,12 @@ function GitHubCard({ item, unfold, again }: { item: Remote; unfold: boolean; ag
   const report = '?review=' + encodeURIComponent(item.id);
   const checks = (data?.areas ?? []).map((a): CardCheck => ({
     id: a.area, name: AREA[a.area] ?? a.area, state: a.status === 'not_checked' ? 'skipped' : 'clear', message: a.message,
-    findings: data!.problems.filter((p) => p.area === a.area).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, place: p.place })),
+    findings: data!.problems.filter((p) => p.area === a.area).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, place: p.place, verification: p.verification, preview: p.preview })),
   }));
   return <ResultCard kind="github" title={item.target.split('/')[1] ?? item.target} address={'github.com/' + item.target} status={error ? 'Needs attention' : status(data?.status)} tone={error ? 'error' : tone(data?.status)}
     reason={`${time(data?.started_at ?? item.at)} · Repository review`} message={error || data?.error}
     live={live} now={running ? { step: step || data.summary || 'Starting' } : undefined}
+    verification={data?.status === 'finished' ? data.verification : undefined}
     numbers={data?.status === 'finished' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: data.sourceReceipt?.read.length, label: 'Files read' } : undefined}
     checks={checks} unfold={unfold} open={(id) => location.assign(report + '#finding-' + encodeURIComponent(id))}
     actions={<><a className="connected-open" href={report}>{running ? 'Open live report' : 'Open full report'}</a><Again item={item} again={again} active={running} /></>} />;

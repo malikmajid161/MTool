@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ExaminedProblem } from '../../contracts/examination';
 
 export function planFor(item: ExaminedProblem) {
+  if (item.verification?.verdict === 'false-alarm') return null;
   const plan = item.repair;
   return plan?.verified === true &&
     typeof plan.plan_id === 'string' &&

@@ -55,7 +55,7 @@ export function FolderFixes({
     return ()=>cancelAnimationFrame(frame);
   },[target,id]);
   const ready = data.status === 'finished' ? data.problems.filter(planFor) : [];
-  const other = data.problems.filter((item) => !ready.includes(item));
+  const other = data.problems.filter((item) => item.verification?.verdict !== 'false-alarm' && !ready.includes(item));
   return (
     <div className="fix-guide" aria-busy={pending}>
       <button
@@ -125,6 +125,13 @@ export function FolderFixes({
                       <FileHelp project={data.project} item={item} />
                     </>
                   );
+                if (item.preview?.status === 'ready') {
+                  const {file, content} = item.preview;
+                  const header = /^\+ create (.+) \(\d+ lines\)\n\n/.exec(plan.diff);
+                  if (!header || header[1] !== file || typeof content !== 'string' || !content.trim() ||
+                    plan.diff.slice(header[0].length) !== content)
+                    return <p role="alert">The preview differs from the tested change. Recheck this folder before approval.</p>;
+                }
                 const full=/^\+ create .* \(\d+ lines\)$/.test(plan.diff)
                   ? texts[JSON.stringify([data.folder,plan.plan_id,plan.diff])] : plan.diff;
                 if(!full) return <p role="status">{full===null ? 'Full preview unavailable. Approval disabled. Recheck this folder.' : 'Checking the proposed file…'}</p>;

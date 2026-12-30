@@ -1,10 +1,12 @@
+import type { HealthProblem, HealthReview } from '../../contracts/health';
+import { SourceCheck, VerificationSummary } from './Verification';
 import type { ReactNode } from 'react';
 import { DisclosureIcon } from './DisclosureIcon';
 import { Location } from './ReportDetails';
 import './connected-folders.css';
 
 /** One look for the result of a folder, a repository and a website. */
-export interface CardFinding { id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: { file: string; line: number } | null; link?: string }
+export interface CardFinding { verification?: HealthProblem['verification']; preview?: HealthProblem['preview']; id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: { file: string; line: number } | null; link?: string }
 export interface CardCheck {
   id: string;
   name: string;
@@ -20,12 +22,13 @@ export interface CardCheck {
 }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, checks, folder, open, children, actions, unfold = true, watching = false }: {
+export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, verification, checks, folder, open, children, actions, unfold = true, watching = false }: {
   /** Connected and waiting for the next change. */ watching?: boolean;
   kind: 'folder' | 'github' | 'website';
   title: string; address: string; status: string; tone: 'idle' | 'running' | 'error';
   reason: string; message?: string | null;
   now?: { step: string; done?: number; total?: number };
+  verification?: HealthReview['verification'];
   numbers?: { problems: number; warnings: number; notes: number; covered?: number; label: string };
   live?: LiveStep[]; checks: CardCheck[]; folder?: string; open: (finding: string) => void;
   children?: ReactNode; actions: ReactNode; unfold?: boolean;
@@ -52,6 +55,7 @@ export function ResultCard({ kind, title, address, status, tone, reason, message
           ))}
         </div>
       )}
+      {!now && <VerificationSummary result={verification}/>}
       {checks.length > 0 && (
         <details className="connected-list" open={unfold}>
           <summary>{plural(checks.length, 'check')}{found > 0 && `, ${found} with findings`}</summary>
@@ -102,7 +106,8 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
               {f.place && (folder ? <Location folder={folder} file={f.place.file} line={f.place.line} /> : <code>{f.place.file}:{f.place.line}</code>)}
               {f.link && <code>{f.link}</code>}
               <p>{f.why}</p>
-              {f.fix && <p className="connected-fix"><b>{f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
+              <SourceCheck check={f.verification}/>
+              {f.fix && f.verification?.verdict !== 'false-alarm' && <p className="connected-fix"><b>{f.preview?.status === 'ready' ? 'Tested preview ready' : f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
               {f.proof && <small>{f.proof}</small>}
             </div>
           </div>

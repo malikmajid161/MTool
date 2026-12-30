@@ -5,14 +5,14 @@ import {PathFilter} from './SourceList';
 
 type Audit=Awaited<ReturnType<typeof auditFiles>>;
 export type LocalPlan={id:string;href:string;matched:string[]};
-export function EvidenceReview({id,receipt,problems,onPlan}:{onPlan?:(plan?:LocalPlan)=>void;id:string;receipt:SourceReceipt;problems:HealthProblem[]}) {
+export function EvidenceReview({id,receipt,problems,onPlan,revision}:{revision?:string;onPlan?:(plan?:LocalPlan)=>void;id:string;receipt:SourceReceipt;problems:HealthProblem[]}) {
   const [audit,show]=useState<Audit & {local?:string;matched?:string[]}>();
   const [source,label]=useState('');
   const [busy,checking]=useState(false);
   const [limit,more]=useState(50);
   const [filter,search]=useState('');
   useEffect(()=>{
-    if(!/^\d{14}-[a-f0-9]{6}$/.test(id))return;
+    if(revision || !/^\d{14}-[a-f0-9]{6}$/.test(id))return;
     const stop=new AbortController();
     fetch('/comparisons/index.json',{cache:'no-store',signal:stop.signal})
       .then(r=>r.ok?r.json():[])
@@ -24,7 +24,7 @@ export function EvidenceReview({id,receipt,problems,onPlan}:{onPlan?:(plan?:Loca
         label(old=>old||'Tracked files at '+value.commit.slice(0,10));
       }).catch(()=>{});
     return ()=>stop.abort();
-  },[id]);
+  },[id,revision]);
   const href=audit?.local && /^\d{14}-[a-f0-9]{6}$/.test(audit.local) && Array.isArray(audit.matched) &&
     problems.some(p=>audit.matched?.includes(p.id)) ? '?examination='+audit.local+'#fix-checklist' : '';
   useEffect(()=>{onPlan?.(href?{id,href,matched:audit?.matched??[]}:undefined)},[id,href,audit,onPlan]);
@@ -35,7 +35,7 @@ export function EvidenceReview({id,receipt,problems,onPlan}:{onPlan?:(plan?:Loca
     {receipt.limited && <p>Inventory stopped at the source limit. More files may exist.</p>}
     {!audit && <p>The report stores source names only. Compare a checkout to see which files are missing from that list and why.</p>}
     {audit && <>
-      <p>{source} · This comparison uses a separate copy. The scan did not record its commit.</p>
+      <p>{source} · This comparison uses a separate copy. {revision?'The selected files may differ from the reviewed commit.':'The scan did not record its commit.'}</p>
       {href && <p><a className="download" href={href}>Review local fix</a> · Saved plan for the compared checkout. Check the folder and changes before approval.</p>}
       {audit.missing.length>0 && <details><summary>{audit.missing.length} recorded files missing from this copy</summary>{audit.missing.map(x=><p key={x}><code>{x}</code></p>)}</details>}
       <details open>

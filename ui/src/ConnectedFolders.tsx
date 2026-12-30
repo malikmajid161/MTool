@@ -88,7 +88,7 @@ function toCheck(s: ExaminationStep, report: Examination): CardCheck {
     id: s.id, name: s.name, state: CLEAR[s.status] ?? (s.status as CardCheck['state']), message: s.message || s.why,
     found: had ? s.found : undefined,
     covered: had && s.checked ? plural(s.checked.files, 'file') : undefined,
-    findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, place: p.place, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
+    findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, verification: p.verification, place: p.place, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
     files: s.checked?.names && { names: s.checked.names, total: s.checked.files },
     footer: [s.tools.join(', '), s.status === 'reused' ? 'its files did not change, so the last result counts' : had ? `${s.duration_ms} ms` : ''].filter(Boolean).join(', '),
   };
@@ -135,7 +135,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
   const current = !unavailable && report?.examination_id === reportId && (active || report.status !== 'running') ? report : undefined;
   const complete = !active && current?.status === 'finished';
   const count = (severity: string) => current!.problems.filter((p) => p.severity === severity).length;
-  const fixes = complete ? current.problems.filter((p) => p.repair?.verified).length : 0;
+  const fixes = complete ? current.problems.filter((p) => p.repair?.verified && p.verification?.verdict !== 'false-alarm').length : 0;
   const small = f.pending.added + f.pending.changed + f.pending.deleted;
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
@@ -143,7 +143,8 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
     <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} watching={f.status === 'watching'} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
       reason={f.reason + (f.allow_runs ? ' · Tests and browser checks allowed' : ' · Source only')} message={f.message} live={f.status === 'queued' ? [] : live}
       now={active ? { step: f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting'), done: finished, total: current?.steps.length } : undefined}
-      numbers={complete ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length, label: 'Files read' } : undefined}
+      verification={complete ? current.verification : undefined}
+    numbers={complete ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length, label: 'Files read' } : undefined}
       checks={current ? current.steps.map((s) => toCheck(s, current)) : []} open={(problem) => open(f.examination_id!, problem)}
       actions={<>
         {f.examination_id && <button type="button" className="primary" onClick={() => open(f.examination_id!)}>{f.status === 'queued' ? 'Open previous report' : f.status === 'running' ? 'Open live report' : 'Open full report'}</button>}
@@ -171,7 +172,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
       )}
 
       {fixes > 0 && <div className="connected-fixes">
-        <span><strong>{fixes} tested {fixes === 1 ? 'fix' : 'fixes'} ready.</strong> You see each change before you approve it, and you can undo it.</span>
+        <span><strong>{fixes} tested {fixes === 1 ? 'fix' : 'fixes'} ready.</strong> Review each change and choose its destination before approval.</span>
         <button type="button" onClick={() => open(current!.examination_id)}>Review fixes</button>
       </div>}
 

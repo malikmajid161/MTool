@@ -509,3 +509,15 @@ it('does not open an original-folder report as proof for a sibling copy', async 
   expect(await screen.findByRole('button',{name:'Check fixed copy'})).toBeVisible();
   expect(open).not.toHaveBeenCalled();
 });
+it('disables approval when a ready preview names a different target from the tested change', async () => {
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({
+    ...report,problems:[{...report.problems[0],
+      preview:{status:'ready',file:'README.md',content:'# Log'},
+      repair:{plan_id:'one',verified:true,diff:'+ create CHANGELOG.md (1 lines)\n\n# Log',retest:'Check'}
+    }]
+  }));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Review fixes'}));
+  expect(screen.queryByText('Approve and fix')).toBeNull();
+  expect(screen.getByText(/preview differs/)).toBeVisible();
+});

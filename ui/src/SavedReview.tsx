@@ -1,3 +1,4 @@
+import { VerificationSummary } from './Verification';
 import { DisclosureIcon } from './DisclosureIcon';
 import { ReviewStream, useReview } from './ReviewStream';
 import { ToolchainSetup } from './ToolchainSetup';
@@ -47,6 +48,7 @@ export function SavedReview({ id }: { id: string }) {
               </div>
               <h1>{data.project.split(/[\\/]/).pop()}</h1>
               <code>{data.project}</code>
+              {data.revision && /^[a-f0-9]{40}$/.test(data.revision) && <span> · Commit <code>{data.revision.slice(0,10)}</code></span>}
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
@@ -55,7 +57,9 @@ export function SavedReview({ id }: { id: string }) {
           {data.error && <p role="alert">{data.error.startsWith('No source files were found')
             ? 'No supported source files were found in this saved review. Start a fresh review to check current coverage.'
             : data.error}</p>}
-          {data.sourceReceipt && data.status==='finished' && <EvidenceReview onPlan={setPlan} key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
+          {data.status==='finished' && <VerificationSummary result={data.verification}/>}
+          {data.status==='finished' && data.verification && <p>Source verification checks the primary location of each finding. Additional locations and runtime behavior need separate checks.</p>}
+          {data.sourceReceipt && data.status==='finished' && <EvidenceReview revision={data.revision} onPlan={setPlan} key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
           {!unsupported && <div className="review-layout">
             <section>
 
@@ -76,9 +80,9 @@ export function SavedReview({ id }: { id: string }) {
                 </details>
               )}
               {data.siteCheckId && <p><a href={'?site='+encodeURIComponent(data.siteCheckId)}>View pages and screenshots from this run</a></p>}
-              <SourceList receipt={data.sourceReceipt} folder={data.project}/>
-              <Findings problems={data.problems} folder={data.project} review={data.status==='finished' ? problem => {
-                if(plan?.id===id && plan.matched.includes(problem))return location.assign(plan.href);
+              <SourceList revision={data.revision} receipt={data.sourceReceipt} folder={data.project}/>
+              <Findings revision={data.revision} key={id} problems={data.problems} folder={data.project} review={data.status==='finished' ? problem => {
+                if(!data.revision && plan?.id===id && plan.matched.includes(problem))return location.assign(plan.href);
                 const panel=document.getElementById('checkout-repair') as HTMLDetailsElement;
                 panel.open=true;
                 panel.querySelector<HTMLInputElement>('input[placeholder="Paste a folder path"]')?.focus();

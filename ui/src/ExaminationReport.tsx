@@ -1,3 +1,4 @@
+import { VerificationSummary } from './Verification';
 import {SourceList,StepInfo} from './SourceList';
 import {EvidenceReview} from './EvidenceReview';
 import {rememberRun} from './RunReturn';
@@ -241,6 +242,7 @@ export function ExaminationReport({
             {!running && !data.parts.length && <a href="?projects">Choose source folder</a>}
           </section>
         )}
+        {data.status==='finished' && <VerificationSummary result={data.verification}/>}
         <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
         {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
         {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}

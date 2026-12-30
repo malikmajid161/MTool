@@ -1,3 +1,4 @@
+import { SourceCheck, RepositoryPreview } from './Verification';
 import { useEffect } from 'react';
 import { LastChange } from './GitHistory';
 import type { Examination, ExaminedProblem } from '../../contracts/examination';
@@ -5,7 +6,7 @@ import type { HealthProblem } from '../../contracts/health';
 import {planFor} from './FileHelp';
 import {LicensePlan} from './LicensePlan';
 
-function editorLink(folder:string|undefined,file:string,line:number){
+function editorLink(folder:string|undefined,file:string,line:number,revision?:string){
   if(!folder || !Number.isSafeInteger(line) || line<1)return;
   const base=folder.replaceAll('\\','/').replace(/\/$/,'');
   const path=file.replaceAll('\\','/');
@@ -13,21 +14,21 @@ function editorLink(folder:string|undefined,file:string,line:number){
     path.includes(':') || /[\x00-\x1f]/.test(base+path) ||
     path.split('/').some(part=>!part || part==='.' || part==='..'))return;
   if (/^[\w-]+\/[\w.-]+$/.test(base) && !base.endsWith('/..') && !base.endsWith('/.'))
-    return 'https://github.com/'+base+'/blob/HEAD/'+path.split('/').map(encodeURIComponent).join('/')+'#L'+line;
+    return 'https://github.com/'+base+'/blob/'+(revision && /^[a-f0-9]{40}$/.test(revision) ? revision : 'HEAD')+'/'+path.split('/').map(encodeURIComponent).join('/')+'#L'+line;
   if(!/^(?:[A-Za-z]:\/|\/(?!\/))/.test(base)) return;
   const full=(base+'/'+path).split('/').map((part,i)=>i===0 ? part : encodeURIComponent(part)).join('/');
   return 'vscode://file/'+full.replace(/^\//,'')+':'+line;
 }
 
-export function Location({folder,file,line,label}:{folder?:string;file:string;line:number;label?:string}){
-  const href=editorLink(folder,file,line);
+export function Location({folder,file,line,label,revision}:{folder?:string;revision?:string;file:string;line:number;label?:string}){
+  const href=editorLink(folder,file,line,revision);
   const text=<code>{label ?? file+':'+line}</code>;
   return href ? <a href={href} target={href.startsWith('https:')?'_blank':undefined} rel="noreferrer">{text}</a> : text;
 }
 
-type Actions={folder?:string;review?:(id:string)=>void};
+type Actions={folder?:string;revision?:string;review?:(id:string)=>void};
 function Finding({
-  folder,review,
+  folder,review,revision,
   item,
   first,
   all,
@@ -41,7 +42,7 @@ function Finding({
   const large = item.area==='structure' && /more than .*lines/i.test(item.title);
   const audit = item.area==='packages' && /known weaknesses/i.test(item.title);
   const license = item.area==='documents' && /has no license/i.test(item.title);
-  const link=place && editorLink(folder,place.file,place.line);
+  const link=place && editorLink(folder,place.file,place.line,revision);
   const content = (
     <>
       <div className="proof-strip">
@@ -63,25 +64,28 @@ function Finding({
           </small>
         )}
       </div>
+      <SourceCheck check={item.verification}/>
       {p.introduced && <LastChange change={p.introduced} />}
       <div className="reason-pair">
         <div>
           <h4>Why it matters</h4>
           <p>{item.why}</p>
         </div>
-        <div>
+        {item.verification?.verdict !== 'false-alarm' && <div>
           <h4>Suggested change</h4>
           <p>{item.fix}</p>
-        </div>
+        </div>}
       </div>
       {audit && <p>Review the affected packages below. The highlighted declaration shows where a dependency enters the project. It does not prove that the affected feature runs in your app. Preview dependency updates and test the build before merging.</p>}
       {large && <p>Whole file · The line total triggered this warning. Line 1 opens the file. Start with one independent section, extract it into a component and compare its behavior before and after.</p>}
-      {license ? <LicensePlan/> : review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
+      {item.verification?.verdict === 'false-alarm' ? null : license ? <LicensePlan/> :
+        review && item.preview && !('state' in item) ? <RepositoryPreview preview={item.preview} checkout={()=>review(item.id)}/> :
+        review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
         {planFor(item as ExaminedProblem) ? 'Review tested fix' : 'Prepare fix'}
       </button>}
       {place ? (
         <div className="reference">
-          <Location folder={folder} file={place.file} line={place.line}/>{' '}
+          <Location folder={folder} revision={revision} file={place.file} line={place.line}/>{' '}
           · {large ? 'File start' : audit ? 'Dependency declaration' : place.certainty === 'exact' ? 'Exact location' : 'Likely location'}
           {link && <a className="editor-jump" href={link}>{link.startsWith('https:')?'Open on GitHub ↗':'Open in VS Code ↗'}</a>}
           {!large && place.lines?.length>0 && <pre>{place.lines.map((line,i)=><span key={i} style={{display:'block',fontWeight:place.first_line+i===place.line?700:400}}>{place.first_line+i===place.line?'› ':'  '}{place.first_line+i}  {line}</span>)}</pre>}
@@ -92,7 +96,7 @@ function Finding({
           <summary>Supporting evidence</summary>
           {item.evidence.map((line, i) => {
             const m=/^([^:\n]+\.[\w-]+):\s*(\d+)(\s+lines?\b)?/.exec(line);
-            return <pre key={i}>{m ? <Location folder={folder} file={m[1]} line={m[3]?1:Number(m[2])} label={line}/> : line}</pre>
+            return <pre key={i}>{m ? <Location folder={folder} revision={revision} file={m[1]} line={m[3]?1:Number(m[2])} label={line}/> : line}</pre>
           })}
         </details>
       )}
@@ -101,7 +105,7 @@ function Finding({
           <summary>Other locations</summary>
           {item.more_places.map((loc, i) => (
             <p key={i}>
-              <Location folder={folder} file={loc.file} line={loc.line}/>
+              <Location folder={folder} revision={revision} file={loc.file} line={loc.line}/>
             </p>
           ))}
         </details>
