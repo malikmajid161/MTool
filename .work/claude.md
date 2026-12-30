@@ -19,6 +19,7 @@ The user still decides about keys, money, deletions and releases. In the product
 - Next: a fast static security pass (Bandit/Semgrep-style) so code outside HTTP routes is covered
 
 ## Done recently
+- Home page tour and evidence motion (`ui/src/Story.tsx`, `ui/src/evidence-motion.css`), asked for by the user on 2026-12-30; ready for Codex to review
 - Project agent: prover (SQLi, XSS, path traversal, crashes, each proven on a running copy with a repro); R006 answered
 
 - Project agent is ready for its screen (`contracts/examination.ts`)

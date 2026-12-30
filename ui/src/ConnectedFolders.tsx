@@ -140,7 +140,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
   const finished = current?.steps.filter((s) => s.status !== 'waiting' && s.status !== 'running').length ?? 0;
 
   return (
-    <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
+    <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} watching={f.status === 'watching'} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
       reason={f.reason + (f.allow_runs ? ' · Tests and browser checks allowed' : ' · Source only')} message={f.message} live={f.status === 'queued' ? [] : live}
       now={active ? { step: f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting'), done: finished, total: current?.steps.length } : undefined}
       numbers={complete ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length, label: 'Files read' } : undefined}

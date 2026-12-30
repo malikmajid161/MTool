@@ -20,7 +20,8 @@ export interface CardCheck {
 }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, checks, folder, open, children, actions, unfold = true }: {
+export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, checks, folder, open, children, actions, unfold = true, watching = false }: {
+  /** Connected and waiting for the next change. */ watching?: boolean;
   kind: 'folder' | 'github' | 'website';
   title: string; address: string; status: string; tone: 'idle' | 'running' | 'error';
   reason: string; message?: string | null;
@@ -31,7 +32,7 @@ export function ResultCard({ kind, title, address, status, tone, reason, message
 }) {
   const found = checks.filter((c) => c.found || c.findings.length).length;
   return (
-    <article className="connected-folder" data-status={tone} aria-label={title}>
+    <article className="connected-folder" data-status={tone} data-watching={watching || undefined} aria-label={title}>
       <header>
         <span className="connected-icon"><DisclosureIcon name={kind === 'folder' ? 'folder' : kind === 'github' ? 'branch' : 'globe'} /></span>
         <div><h3>{title}</h3><code>{address}</code></div>

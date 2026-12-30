@@ -497,7 +497,7 @@ export function InvestigationView({ id, traceId }: { id: string; traceId?: strin
         ))}
       </nav>
       <div className={'lab-grid' + (proposal || code ? ' review-mode' : '')}>
-        <aside className="pane ledger">
+        <aside className="pane ledger" aria-label="Suspects">
           <h2>Suspects</h2>
           {d.suspects.map((s) => (
             <article key={s.id}>

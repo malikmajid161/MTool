@@ -2,6 +2,7 @@ import {hosted,destination} from './hosted';
 import {useState} from 'react';
 import {Header} from './Header';
 import {ProjectGuide} from './ProjectGuide';
+import {Story} from './Story';
 
 const stages = [
   ['Browser','M3 4h18v16H3zM3 9h18M7 6.5h1','What did the user see?', 'Compare the displayed result with the response from the API.'],
@@ -52,6 +53,7 @@ export function Welcome(){
         </div>
         <TraceMap/>
       </section>
+      <Story/>
       <div className="welcome-content">
         <h2>What would you like to check?</h2>
         <nav className="quick-actions" aria-label="Start a check">
