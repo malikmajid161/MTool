@@ -22,57 +22,55 @@ it('uses the cases of the recorded fix verification',()=>{
   const labels=new Set(plan.proposals.flatMap(p=>p.verification?.phases.flatMap(phase=>phase.cases.map(c=>c.label))??[]));
   for(const item of CASES)expect(labels).toContain(item.name+' '+item.coupon);
 });
-it('moves between chapters by keyboard and links to the matching screen',()=>{
+it('answers what to do for every task: steps, one start link and a labelled example',()=>{
   render(<Story/>);
-  const first=screen.getByRole('tab',{name:'Connect'});
+  expect(screen.getByRole('heading',{name:'What do you want to do?'})).toBeVisible();
+  for(const tab of screen.getAllByRole('tab')){
+    fireEvent.click(tab);
+    const panel=within(screen.getByRole('tabpanel',{name:tab.textContent!}));
+    expect(within(panel.getAllByRole('list')[0]).getAllByRole('listitem')).toHaveLength(3);
+    expect(panel.getAllByRole('link')).toHaveLength(1);
+    expect(panel.getByText('Example')).toBeVisible();
+    expect(panel.getByText(/This is not your project/)).toBeVisible();
+  }
+});
+it('moves between tasks by keyboard and links to the matching screen',()=>{
+  render(<Story/>);
+  const first=screen.getByRole('tab',{name:'Keep my project checked'});
   first.focus();
-  fireEvent.keyDown(first,{key:'ArrowRight'});
-  expect(screen.getByRole('tab',{name:'Website'})).toHaveFocus();
+  fireEvent.keyDown(first,{key:'ArrowDown'});
+  expect(screen.getByRole('tab',{name:'Check my website'})).toHaveFocus();
   fireEvent.keyDown(document.activeElement!,{key:'End'});
-  expect(screen.getByRole('tab',{name:'Toolbox'})).toHaveAttribute('aria-selected','true');
-  expect(screen.getByRole('link',{name:/Browse the toolbox/})).toHaveAttribute('href','?tools');
-  fireEvent.keyDown(document.activeElement!,{key:'ArrowRight'});
+  expect(screen.getByRole('tab',{name:'Run one tool'})).toHaveAttribute('aria-selected','true');
+  expect(screen.getByRole('link',{name:/Open the toolbox/})).toHaveAttribute('href','?tools');
+  fireEvent.keyDown(document.activeElement!,{key:'ArrowDown'});
   expect(first).toHaveFocus();
 });
-it('lets a visitor add files and see the second check',()=>{
+it('lets a visitor add files, see the second check and start over',()=>{
   render(<Story/>);
   expect(screen.queryByText(/checked again by itself/)).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Add 5 files'}));
+  fireEvent.click(screen.getByRole('button',{name:'Try it: add 5 files'}));
   expect(screen.getByText(/checked again by itself/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Start over'}));
+  expect(screen.queryByText(/checked again by itself/)).toBeNull();
 });
 it('breaks the rule only for the orders that broke it',()=>{
-  render(<Story/>);open('Trace');
+  render(<Story/>);open('Find where data goes wrong');
   expect(screen.getByRole('img',{name:'API 900 does not equal Database 950.00'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Fewer'}));
   expect(screen.getByRole('img',{name:'API 450 equals Database 450.00'})).toBeVisible();
   expect(screen.getByRole('button',{name:'Fewer'})).toBeDisabled();
 });
 it('catches the shortcut and verifies the real fix',()=>{
-  render(<Story/>);open('Fix');
+  render(<Story/>);open('Test a fix before I use it');
   const panel=within(screen.getByRole('tabpanel'));
   expect(panel.getByText(/breaks 2 other orders/)).toBeVisible();
   fireEvent.click(panel.getByRole('button',{name:'Correct the formula'}));
   expect(panel.getByText(/5 of 5 pass/)).toBeVisible();
-  expect(panel.queryByText(/other orders/)).toBeNull();
 });
-it('plays only while visible, and stops when the visitor takes over',()=>{
+it('never changes the task by itself',()=>{
   vi.useFakeTimers();
-  let seen:(entries:{isIntersecting:boolean}[])=>void=()=>{};
-  vi.stubGlobal('IntersectionObserver',class{constructor(run:typeof seen){seen=run}observe(){}disconnect(){}});
-  const media=vi.spyOn(window,'matchMedia').mockImplementation(query=>({matches:query.includes('no-preference'),addEventListener(){},removeEventListener(){}}) as unknown as MediaQueryList);
   render(<Story/>);
-  act(()=>{vi.advanceTimersByTime(20000)});
-  expect(screen.getByRole('tab',{name:'Connect'})).toHaveAttribute('aria-selected','true');
-  act(()=>seen([{isIntersecting:true}]));
-  act(()=>{vi.advanceTimersByTime(8000)});
-  expect(screen.getByRole('tab',{name:'Website'})).toHaveAttribute('aria-selected','true');
-  open('Review');
-  act(()=>{vi.advanceTimersByTime(20000)});
-  expect(screen.getByRole('tab',{name:'Review'})).toHaveAttribute('aria-selected','true');
-  expect(screen.getByRole('button',{name:'Play the tour'})).toBeVisible();
-  media.mockRestore();
-});
-it('does not start by itself when reduced motion is requested',()=>{
-  render(<Story/>);
-  expect(screen.getByRole('button',{name:'Play the tour'})).toBeVisible();
+  act(()=>{vi.advanceTimersByTime(60000)});
+  expect(screen.getByRole('tab',{name:'Keep my project checked'})).toHaveAttribute('aria-selected','true');
 });

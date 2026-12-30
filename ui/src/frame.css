@@ -1,0 +1,95 @@
+/* One frame for every work screen: the same edges, the same title, the answer first.
+   Loaded last. Pages keep their own content styles. */
+.workbench {--frame:min(100% - clamp(28px,5vw,96px),1360px)}
+.workbench:not(.welcome) > main {box-sizing:border-box;width:var(--frame);max-width:none;margin:clamp(18px,2.2vw,32px) auto 72px;padding:0}
+.workbench.browser-desk:not(.hosted-projects) > main {width:min(100% - 32px,860px)}
+.workbench > main .project-hub,.workbench > main .site-report {max-width:none;width:auto;margin:0}
+.workbench > footer {box-sizing:border-box;width:var(--frame);max-width:none;margin-inline:auto;padding-inline:0}
+.workbench:not(.welcome) > main :is(.project-title,.section-heading,.lab-intro,.intro-line,.project-hub > header) h1,
+.workbench.trace .project-bar h2 {margin:0;font-size:clamp(26px,2.3vw,32px);font-weight:600;letter-spacing:-.035em;line-height:1.2}
+.workbench .project-bar .eyebrow,.workbench .recipes .eyebrow,.workbench .lab-intro .kicker {margin:0 0 4px;font:500 13px/20px 'Inter Variable','Segoe UI',sans-serif;letter-spacing:0;text-transform:none;color:var(--muted)}
+.workbench.trace .result-heading .eyebrow {letter-spacing:0;text-transform:none}
+
+/* Projects: checks first, the companion and recent reports beside them. */
+@media screen and (min-width:1101px) {
+  .workbench .hub-layout:not(:has(.review-stream,.setup-steps)):has(.previous-reviews) {grid-template-columns:minmax(0,1fr) 316px;grid-template-rows:auto 1fr auto;align-items:start}
+  .workbench .hub-layout:not(:has(.review-stream,.setup-steps)):has(.previous-reviews) > .hub-main {grid-column:1;grid-row:1/3}
+  .workbench .hub-layout:not(:has(.review-stream,.setup-steps)):has(.previous-reviews) > .robot-companion {grid-column:2;grid-row:1;height:auto;min-height:0}
+  .workbench .hub-layout:not(:has(.review-stream,.setup-steps)):has(.previous-reviews) > .previous-reviews {grid-column:2;grid-row:2}
+  .workbench .hub-layout:not(:has(.review-stream,.setup-steps)) > .previous-reviews .recent-grid {grid-template-columns:minmax(0,1fr)}
+}
+.workbench .project-hub .hub-main {padding:clamp(14px,1.7vw,24px)}
+.workbench .hub-content .folder-action input {font-size:15px}
+@media(min-width:801px) {
+  .workbench .project-hub .hub-content .folder-action :is(input,button) {min-height:44px}
+}
+.workbench .connected-head {margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
+.workbench .connected-head h2 {font-size:19px;letter-spacing:-.02em}
+.connected-folder .report-numbers > div {position:relative}
+.connected-folder .report-numbers strong {font-size:30px;font-weight:600;letter-spacing:-.045em;line-height:1.2}
+
+/* Report: findings on the left, what the check covered on the right. */
+.workbench .project-hub .analysis-report {max-width:none;padding:0;border:0;background:none;box-shadow:none}
+.workbench .analysis-report .report-lead {padding:clamp(18px,2.4vw,32px);border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.workbench .analysis-report .report-lead h1 {margin:12px 0 6px;font-size:clamp(28px,2.8vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.15}
+.workbench .project-hub .report-lead > p[role=status] {max-width:78ch;margin:16px 0;color:var(--ink);font-size:16px}
+.report-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:20px;align-items:start;margin-top:20px}
+.report-main,.report-side {min-width:0}
+.report-main > :first-child,.report-side > :first-child {margin-top:0}
+.report-side {display:grid;gap:14px}
+.workbench .project-hub .report-side {padding:0;border:0;background:none;box-shadow:none}
+.report-side > * {box-sizing:border-box;margin:0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:14px}
+.workbench .report-side .report-controls {display:grid;gap:12px}
+.workbench .report-side .report-controls > div {display:grid;gap:8px}
+.workbench .report-side .report-controls :is(button,a) {width:100%;justify-content:center;text-align:center;white-space:normal}
+.workbench .report-side .report-controls p {margin:0;color:var(--muted)}
+.report-side .verification-summary {display:grid;gap:4px}
+@media(max-width:1000px) {.report-columns {grid-template-columns:minmax(0,1fr)}}
+
+/* Investigation: the statement, then the plan at full width, then the suspects side by side. */
+.workbench.lab .finding {padding:clamp(20px,2.6vw,34px);border-radius:16px;background:var(--surface);color:var(--ink)}
+.workbench.lab .finding .kicker {color:var(--accent);font-size:13px;letter-spacing:0}
+.workbench.lab .finding h1 {max-width:44em;margin:10px 0 0;font-size:clamp(20px,1.75vw,25px);font-weight:550;letter-spacing:-.025em;line-height:1.42}
+.workbench .lab .next-action,.workbench.lab .next-action,.workbench .investigate-link button {margin-top:18px;border-radius:10px;background:var(--accent);color:var(--on-accent)}
+.workbench .investigate-link {background:var(--wash);color:var(--ink);border-radius:14px}
+.workbench .investigate-link button {margin-top:0}
+@media(min-width:761px) {
+  .workbench.lab .lab-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px)}
+  .workbench.lab .lab-grid .lab-focus {grid-column:1;grid-row:1}
+  .workbench.lab .lab-grid .facts {grid-column:2;grid-row:1;align-self:start}
+  .workbench.lab .lab-grid .ledger {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .workbench.lab .ledger > h2 {grid-column:1/-1;margin:0}
+  .workbench.lab .ledger article {margin:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+}
+@media(min-width:761px) and (max-width:960px) {
+  .workbench.lab .lab-grid {grid-template-columns:minmax(0,1fr)}
+  .workbench.lab .lab-grid :is(.lab-focus,.facts,.ledger) {grid-column:1;grid-row:auto}
+}
+
+/* Recipes: every saved case in one table. */
+.workbench > main.recipes {overflow-wrap:anywhere}
+.workbench .recipes .recipe {margin-top:16px;padding:clamp(16px,2vw,28px);border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.recipe-head {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:16px 32px}
+.recipe-head > div {flex:1 1 320px;min-width:0}
+.recipe-head h2 {display:inline;margin:0 10px 0 0;font-size:21px;letter-spacing:-.025em}
+.recipe-head p {margin:8px 0 0;color:var(--muted)}
+.recipe-state {display:inline-block;padding:2px 10px;border-radius:24px;background:var(--chip);color:var(--muted);font-size:13px}
+.recipe-state[data-state=verified] {background:var(--pass-tint);color:var(--pass)}
+.workbench .recipe-head form {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.recipe-table {margin-top:20px;overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.recipe-table table {width:100%;min-width:620px;border-collapse:collapse;font-size:14px;text-align:left}
+.recipe-table :is(th,td) {padding:12px 16px;border-top:1px solid var(--line);vertical-align:top;font-weight:400}
+.recipe-table thead th {padding-block:9px;border:0;background:var(--bg);color:var(--muted);font-size:13px}
+.recipe-table tbody th {font-weight:550}
+.recipe-table td > span {display:inline-block;margin-right:16px}
+.recipe-table td small {color:var(--muted);font-size:13px}
+.recipe-table code {font-variant-numeric:tabular-nums}
+.recipe-table [data-role=failing] td:nth-child(2) {color:var(--violation)}
+.recipe-foot {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:14px 32px;margin-top:18px}
+.recipe-result {margin-top:20px;padding:16px 20px;border-radius:12px;background:var(--bg)}
+.recipe-result h3 {margin-top:0}
+
+/* A touch of depth when a row or card can be opened. */
+.workbench main :is(.case-row,.compact-report):hover {border-color:var(--accent)}
+.workbench .report-main .scope-warning:not(:has(strong,.hub-content)) {margin:0 0 14px;padding:0;border:0;background:none}
+.workbench.lab .app-bar :is(fieldset,label,legend) {margin:0}

@@ -16,3 +16,11 @@
   border-radius:10px; background:var(--bg); overflow-wrap:anywhere;
 }
 .repository-preview pre { max-height:24rem; overflow:auto; }
+.hand-fix {display:grid;gap:16px;margin:16px 0 0;padding:0;list-style:none;counter-reset:hand}
+.hand-fix > li {position:relative;min-width:0;padding-left:42px;line-height:1.6;counter-increment:hand}
+.hand-fix > li::before {content:counter(hand);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600}
+.hand-example {margin-top:10px}
+.hand-example small {display:block;margin:8px 0 4px;color:var(--muted)}
+.repository-preview .hand-example pre {margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere}
+.repository-preview .hand-example pre[data-new] {border-color:var(--accent)}
+.hand-fix button {margin-top:10px}

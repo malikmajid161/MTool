@@ -1,5 +1,6 @@
 import {destination, hosted} from './hosted';
 import {RunReturn} from './RunReturn';
+import {Jump, type Entry} from './Jump';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 const ReportChat = lazy(() => import('./ReportChat').then(m=>({default:m.ReportChat})));
 type Theme = 'system' | 'light' | 'dark';
@@ -72,6 +73,14 @@ export function Header() {
     ['Recipes', '?recipes', 'M7 18h12V3H7a3 3 0 0 0-3 3v13a2 2 0 0 0 2 2h13M9 8h6M9 12h4M18 18v3'],
     ['Toolbox', '?tools', 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 13h20M7 12v3m10-3v3'],
   ];
+  const openChat = () => {setChat(true);dialog.current?.showModal()};
+  const shown = pages.filter(([, url]) => hosted || url !== '?site');
+  const places: Entry[] = [
+    ...shown.map(([title, url, icon]) => ({id:'page:'+url, group:'Go to', title, icon, href:destination(url)})),
+    ...(hosted ? [] : [{id:'site', group:'Actions', title:'Test steps on a website', icon:pages[3][2], href:'?site'}]),
+    {id:'chat', group:'Actions', title:'Ask the Mtool assistant', icon:'M5 4h14q3 0 3 3v8q0 3-3 3H9l-6 4V7q0-3 2-3ZM7 9h11M7 13h7', run:openChat},
+    ...(['light','dark','system'] as const).filter(value => value !== theme).map(value => ({id:'theme:'+value, group:'Actions', title:{light:'Use the light theme',dark:'Use the dark theme',system:'Follow the system theme'}[value], icon:'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18', run:()=>setTheme(value)})),
+  ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
         <img src="/mtool.svg" width="32" height="32" alt="" />
@@ -81,7 +90,7 @@ export function Header() {
   const navigation = (
     <nav id="destinations" popover={wide ? undefined : 'auto'} className="destinations" aria-label="Workbench">
       {/* On this computer a website is checked from Projects, like a folder or a repository. */}
-      {pages.filter(([, url]) => hosted || url !== '?site').map(([name, url, icon]) => (
+      {shown.map(([name, url, icon]) => (
         <a
           key={url}
           href={destination(url)}
@@ -119,8 +128,9 @@ export function Header() {
         </button>}
         {navigation}
         {!wide && brand}
+        <Jump places={places}/>
         <button className="chat-launch" type="button" aria-label="Mtool assistant" title="Mtool assistant"
-          onClick={()=>{setChat(true);dialog.current?.showModal()}}>
+          onClick={openChat}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round">
             <path d="M5 4h14q3 0 3 3v8q0 3-3 3H9l-6 4V7q0-3 2-3ZM7 9h11M7 13h7"/>
           </svg>

@@ -54,16 +54,24 @@ function RecipeDetails({recipe,project,locked,onRunning}:{recipe:Recipe;project?
     catch(e){setError(e instanceof Error?e.message:'Recipe run failed.');}
     finally{setBusy(false);onRunning(false);}
   }
+  const shown=(value:unknown)=>typeof value==='string'?value:JSON.stringify(value);
+  const pairs=(value:object)=>Object.entries(value??{}).map(([key,item])=><span key={key}><small>{key}</small> <code>{item===null?'none':shown(item)}</code></span>);
   return <section className="recipe" aria-label={recipe.name}>
-    <div className="section-heading"><h2>{recipe.name}</h2><span>{recipe.status==='draft'?'Seen failing only':recipe.status}</span></div>
-    <p>{recipe.rule_statement}</p>
-    {recipe.proof&&<dl className="recipe-proof"><div><dt>Failed on</dt><dd>{recipe.proof.failed_on}</dd></div><div><dt>Passed on</dt><dd>{recipe.proof.passed_on}</dd></div></dl>}
-    <a href={`?investigation=${encodeURIComponent(recipe.investigation_id)}`}>Open source investigation</a>
-    <h3>Saved cases</h3>
-    <ul>{recipe.cases.map((item,index)=><li key={index}><strong>{item.label}</strong> · {item.role}<details><summary>Inputs and expected values</summary><p>Inputs</p><pre>{JSON.stringify(item.inputs,null,2)}</pre><p>Expected</p><pre>{JSON.stringify(item.expected,null,2)}</pre></details></li>)}</ul>
-    <form onSubmit={event=>{event.preventDefault();void run()}}><label>Build<select value={build} disabled={locked} onChange={event=>setBuild(event.target.value)}><option value="">Choose a build</option>{project?.builds.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><button className="primary" disabled={locked||!project?.builds.some(item=>item.id===build)}>{busy?'Running recipe…':'Run recipe'}</button></form>
+    <div className="recipe-head">
+      <div><h2>{recipe.name}</h2><span className="recipe-state" data-state={recipe.status}>{recipe.status==='draft'?'Seen failing only':recipe.status}</span>
+      <p>{recipe.rule_statement}</p></div>
+      <form onSubmit={event=>{event.preventDefault();void run()}}><label>Build<select value={build} disabled={locked} onChange={event=>setBuild(event.target.value)}><option value="">Choose a build</option>{project?.builds.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><button className="primary" disabled={locked||!project?.builds.some(item=>item.id===build)}>{busy?'Running recipe…':'Run recipe'}</button></form>
+    </div>
     {busy&&<p role="status">Running saved cases. This may take several minutes. Keep this page open for the result.</p>}
     {error&&<p role="alert">{error}</p>}
-    {result&&<section aria-label="Recipe run result" aria-live="polite"><h3>Run result · {result.status}</h3><p>Build · {result.build}</p><p>{result.message}</p><ul>{result.cases.map((item,index)=><li key={index}><strong>{item.label}</strong> · {item.outcome}<p>{item.message}</p><details><summary>Captured case evidence</summary><pre>{JSON.stringify({inputs:item.inputs,results:item.results},null,2)}</pre></details></li>)}</ul></section>}
+    {result&&<section className="recipe-result" data-state={result.status} aria-label="Recipe run result" aria-live="polite"><h3>Run result · {result.status}</h3><p>Build · {result.build}</p><p>{result.message}</p><ul>{result.cases.map((item,index)=><li key={index} data-outcome={item.outcome}><strong>{item.label}</strong> · {item.outcome}<p>{item.message}</p><details><summary>Captured case evidence</summary><pre>{JSON.stringify({inputs:item.inputs,results:item.results},null,2)}</pre></details></li>)}</ul></section>}
+    <div className="recipe-table" role="region" aria-label={'Saved cases of '+recipe.name} tabIndex={0}><table>
+      <thead><tr><th scope="col">Saved case</th><th scope="col">Role</th><th scope="col">Inputs</th><th scope="col">Expected</th></tr></thead>
+      <tbody>{recipe.cases.map((item,index)=><tr key={index} data-role={item.role}><th scope="row">{item.label}</th><td>{item.role}</td><td>{pairs(item.inputs)}</td><td>{pairs(item.expected)}</td></tr>)}</tbody>
+    </table></div>
+    <div className="recipe-foot">
+      {recipe.proof&&<dl className="recipe-proof"><div><dt>Failed on</dt><dd>{recipe.proof.failed_on}</dd></div><div><dt>Passed on</dt><dd>{recipe.proof.passed_on}</dd></div></dl>}
+      <a href={`?investigation=${encodeURIComponent(recipe.investigation_id)}`}>Open source investigation</a>
+    </div>
   </section>;
 }

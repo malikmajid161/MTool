@@ -55,21 +55,6 @@ export function Welcome(){
       </section>
       <Story/>
       <div className="welcome-content">
-        <h2>What would you like to check?</h2>
-        <nav className="quick-actions" aria-label="Start a check">
-          <a href={destination('?projects')}>
-            <svg aria-hidden="true" viewBox="0 0 84 72"><path d="M9 57V14h25l8 9h32v34zM9 30h65"/><g><path d="M35 37l-7 7 7 7m15-14 7 7-7 7m-6-14-4 14"/></g></svg>
-            <span><strong>Review source code</strong>{hosted?'Choose files, a public GitHub repository or a website.':'Analyze a folder or public GitHub repository.'}</span>
-          </a>
-          <a href={destination('?site#live-watch')}>
-            <svg aria-hidden="true" viewBox="0 0 84 72"><rect x="8" y="10" width="68" height="48" rx="10"/><path d="M32 64h20m-10-6v6"/><path className="pulse-line" d="M15 36h12l7-14 9 25 7-17 5 6h14"/></svg>
-            <span><strong>{hosted?'Review a page':'Watch a local page'}</strong>{hosted?'Check page markup for accessibility issues.':'Follow browser events as they happen.'}</span>
-          </a>
-          <a href={destination('?tools')}>
-            <svg aria-hidden="true" viewBox="0 0 84 72"><rect x="10" y="16" width="64" height="44" rx="8"/><path d="M30 16v-6h24v6M10 34h64"/><g><rect x="35" y="29" width="14" height="12" rx="3"/></g></svg>
-            <span><strong>Run a specific tool</strong>{hosted?'Validate and format JSON.':'Explore tests, API checks and database tools.'}</span>
-          </a>
-        </nav>
         {hosted && <section id="setup" className="host-setup">
           <div><h2>Where checks run</h2><p>Your browser checks files and public GitHub repositories. Website scans send the URL to Mtool’s hosted scanner. This tab keeps report summaries.</p></div>
           <div><h3>Need full project access?</h3><p>Run npm start in the Mtool folder on your computer. Open the local workbench there for live scans, tests and fixes. Phone pairing is unavailable.</p></div>

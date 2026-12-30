@@ -206,22 +206,8 @@ export function ExaminationReport({
   if (!data || data.examination_id !== id)
     return alert || <p role="status">Opening project report…</p>;
   const running = data.status === 'running';
-  return (
-    <section className="analysis-report">
-      <div className="report-lead">
-        <div className="proof-strip">
-          <b>{data.status}</b>
-          <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
-          {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
-        </div>
-        <ReportIdentity key={data.examination_id} data={data}/>
-        {receipt && (
-          <p role="status">
-            <strong>{receipt}</strong>
-          </p>
-        )}
-
-        {(!running || data.survey) && (
+  // A review that found no application parts says so before its summary. Otherwise the scope stands beside the findings.
+  const scope = (!running || data.survey) && (
           <section className="review-scope" aria-label="Review scope">
             <strong>{data.runs ? 'Check execution details' : 'Source only · App and tests were not run'}</strong>
             {data.sourceReceipt?.unity && <p>Unity project · Generated cache excluded. Gameplay requires separate Unity tests.</p>}
@@ -241,11 +227,23 @@ export function ExaminationReport({
             <a href="#steps" onClick={() => document.querySelector<HTMLDetailsElement>('#steps')?.setAttribute('open','')}>See checks and skipped steps</a>
             {!running && !data.parts.length && <a href="?projects">Choose source folder</a>}
           </section>
+        );
+  return (
+    <section className="analysis-report">
+      <div className="report-lead">
+        <div className="proof-strip">
+          <b>{data.status}</b>
+          <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
+          {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
+        </div>
+        <ReportIdentity key={data.examination_id} data={data}/>
+        {receipt && (
+          <p role="status">
+            <strong>{receipt}</strong>
+          </p>
         )}
-        {data.status==='finished' && <VerificationSummary result={data.verification}/>}
-        <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
-        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
-        {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}
+
+        {!data.parts.length && scope}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">
           {[
@@ -270,6 +268,8 @@ export function ExaminationReport({
           ))}
         </div>
       </div>
+      <div className="report-columns">
+      <div className="report-main">
       {(running ||
         broadFolder(data.folder) ||
         choosing ||
@@ -367,7 +367,7 @@ export function ExaminationReport({
       )}
       {!running && data.problems.length > 0 && (
         <FolderFixes
-          key={id}
+          key={'fixes-' + id}
           target={repairTarget}
           data={data}
           pending={pending}
@@ -389,68 +389,6 @@ export function ExaminationReport({
       </div>
       {alert}
       {data.error && <p role="alert">{data.error}</p>}
-      <div className="report-controls">
-        {running ? (
-          <button
-            disabled={pending || stopping}
-            onClick={() =>
-              action(async () => {
-                await request(path + '/stop', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: '{}',
-                });
-                setStopping(true);
-                setRetry((n) => n + 1);
-              })
-            }
-          >
-            {stopping ? 'Stopping after this step…' : 'Stop after current step'}
-          </button>
-        ) : (
-          <>
-            <p>
-              {!data.runs && (
-                <b>Source only. The application and tests did not run. </b>
-              )}
-              Only run trusted code. Mtool uses a copy without .env files, keys
-              or databases.
-            </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={fresh}
-                onChange={(e) => setFresh(e.target.checked)}
-              />{' '}
-              Ignore saved results
-            </label>
-            <div>
-              <button
-                disabled={pending}
-                className="primary"
-                onClick={() =>
-                  action(async () =>
-                    open(await examine(data.folder, true, fresh)),
-                  )
-                }
-              >
-                Run the project's tests and page as well
-              </button>
-              <button
-                disabled={pending}
-                onClick={() =>
-                  action(async () =>
-                    open(await examine(data.folder, false, fresh)),
-                  )
-                }
-              >
-                Review source again
-              </button>
-              <ReportExport data={data} />
-            </div>
-          </>
-        )}
-      </div>
       {data.fixed.length > 0 && (
         <div className="resolved">
           <h2>No longer found on recheck</h2>
@@ -472,6 +410,8 @@ export function ExaminationReport({
         </div>
       )}
       {!running && <SecuritySummary problems={data.problems} />}
+        <SourceList receipt={data.sourceReceipt} folder={data.folder}/>
+        {data.status==='finished' && data.sourceReceipt && <EvidenceReview key={'evidence-' + id} id={id} receipt={data.sourceReceipt} problems={data.problems}/>}
       {data.parts.length > 0 && (
         <>
           <details className="report-group"><summary><DisclosureIcon name="folder"/>Project structure</summary>
@@ -553,6 +493,75 @@ export function ExaminationReport({
         </div>
       ))}
       <CoverageNotes limits={data.limits} />
+      </div>
+      <aside className="report-side" aria-label="About this check">
+      <div className="report-controls">
+        {running ? (
+          <button
+            disabled={pending || stopping}
+            onClick={() =>
+              action(async () => {
+                await request(path + '/stop', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: '{}',
+                });
+                setStopping(true);
+                setRetry((n) => n + 1);
+              })
+            }
+          >
+            {stopping ? 'Stopping after this step…' : 'Stop after current step'}
+          </button>
+        ) : (
+          <>
+            <p>
+              {!data.runs && (
+                <b>Source only. The application and tests did not run. </b>
+              )}
+              Only run trusted code. Mtool uses a copy without .env files, keys
+              or databases.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={fresh}
+                onChange={(e) => setFresh(e.target.checked)}
+              />{' '}
+              Ignore saved results
+            </label>
+            <div>
+              <button
+                disabled={pending}
+                className="primary"
+                onClick={() =>
+                  action(async () =>
+                    open(await examine(data.folder, true, fresh)),
+                  )
+                }
+              >
+                Run the project's tests and page as well
+              </button>
+              <button
+                disabled={pending}
+                onClick={() =>
+                  action(async () =>
+                    open(await examine(data.folder, false, fresh)),
+                  )
+                }
+              >
+                Review source again
+              </button>
+              <ReportExport data={data} />
+            </div>
+          </>
+        )}
+      </div>
+        {data.status==='finished' && <VerificationSummary result={data.verification}/>}
+        {data.siteCheckIds?.map((id,i)=><p key={id}><a href={'?site='+encodeURIComponent(id)}>Browser check {i+1} · View pages and screenshots from this run</a></p>)}
+        {data.parts.length > 0 && scope}
+      </aside>
+      </div>
     </section>
   );
 }

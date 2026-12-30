@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from 'react';
+import {useId,useRef,useState,type KeyboardEvent,type ReactNode} from 'react';
 import {Joint} from './CheckResult';
 import {destination,hosted} from './hosted';
 import './story.css';
@@ -28,16 +28,16 @@ const Core=({busy}:{busy?:boolean})=><span className="story-core" data-busy={bus
 function Connect(){
   const [added,add]=useState(false);
   return <div className="story-connect" data-added={added||undefined}>
-    <div className="story-card story-folder">
+    <div className="story-card story-folder"><small>Your folder</small>
       <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2.500 3H21v11H3z"/></svg>my-shop</strong>
       <ul><li>server.js</li><li>routes/orders.js</li><li>db/schema.sql</li></ul>
-      {added?<ul className="story-new" aria-label="Files added">{[1,2,3,4,5].map(n=><li key={n}>new{n}.js</li>)}</ul>
-        :<button type="button" onClick={()=>add(true)}>Add 5 files</button>}
+      {added&&<ul className="story-new" aria-label="Files added">{[1,2,3,4,5].map(n=><li key={n}>new{n}.js</li>)}</ul>}
+      <button type="button" onClick={()=>add(!added)}>{added?'Start over':'Try it: add 5 files'}</button>
     </div>
     <span className="story-cable" aria-hidden="true"/><Core busy={added}/><span className="story-cable" aria-hidden="true"/>
     <ol className="story-feed" aria-live="polite">
-      <li className="story-card"><small>First check</small>0 problems, 5 warnings</li>
-      {added&&<><li className="story-card"><small>5 files added</small>Mtool checked again by itself</li>
+      <li className="story-card"><small>First check of your folder</small>0 problems, 5 warnings</li>
+      {added&&<><li className="story-card"><small>You added 5 files</small>Mtool checked again by itself</li>
         <li className="story-card" data-tone="bad"><small>1 new problem</small>A value is written into the text of a query</li></>}
     </ol>
   </div>;
@@ -115,68 +115,53 @@ const Recipes=()=><ul className="story-recipes">
 
 const Toolbox=()=><ul className="story-tools">{TOOLS.map((name,i)=><li key={name} style={{'--i':i} as React.CSSProperties}>{name}</li>)}</ul>;
 
-type Chapter={id:string;tab:string;icon:string;title:string;text:string;link:[string,string];source:string;web?:boolean;dark?:boolean;view:()=>ReactNode};
-const chapters:Chapter[]=[
-  {id:'connect',tab:'Connect',icon:'M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3',title:'Connect your project. It keeps watching.',text:'Choose a folder once. Mtool checks it, then checks again by itself after a big change. Try it: add some files.',link:['Connect a folder','?projects'],source:'sample shop',view:Connect},
-  {id:'website',tab:'Website',icon:'M3 5h18v14H3zM3 9h18',title:'Check a running website.',text:'Find broken links, accessibility gaps and pages that do not work on phones.',link:['Start a website check',hosted?'?site':'?projects'],source:'demo shop page',web:true,view:Website},
-  {id:'security',tab:'Security',icon:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',title:'See proof, not suspicion.',text:'Mtool runs a copy of your service, tries the attack and keeps what it saw.',link:['Examine a project','?projects'],source:'deliberately unsafe test service',dark:true,view:Security},
-  {id:'review',tab:'Review',icon:'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14',title:'32 roles. One review.',text:'The same evidence, read with the questions a product manager, a QA engineer or a CTO would ask.',link:['Review a project','?projects'],source:'Mtool reviewing itself',view:Review},
-  {id:'trace',tab:'Trace',icon:'M3 12h4l3-8 4 16 3-8h4',title:'Follow the data to where it breaks.',text:'The order looked fine on screen. Change the quantity and see which stage disagrees.',link:['Trace a failure','?trace'],source:'demo shop',view:Trace},
-  {id:'fix',tab:'Fix',icon:'M4 12l5 5L20 6',title:'Try to fool it.',text:'A fix has to pass on other cases, not only the one you saw. Pick a fix and watch.',link:['See investigations','?investigation'],source:'demo shop, code shortened',dark:true,view:Fix},
-  {id:'recipes',tab:'Recipes',icon:'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',title:'Every bug becomes a test.',text:'Save a solved failure as a recipe. It runs again without AI and catches the bug if it returns.',link:['See your recipes','?recipes'],source:'demo shop',view:Recipes},
-  {id:'toolbox',tab:'Toolbox',icon:'M3 8h18v12H3zM8 8V4h8v4M3 13h18',title:'30 tools. One place.',text:'Run the tools developers already trust and keep the results together. Some need their own setup or account.',link:['Browse the toolbox','?tools'],source:'Mtool toolbox',dark:true,view:Toolbox},
+type Task={id:string;name:string;icon:string;title:string;steps:string[];start:[string,string];result:string;source:string;web?:string[];dark?:boolean;view:()=>ReactNode};
+/* The steps use the words on the buttons of the screens they lead to. */
+const tasks:Task[]=[
+  {id:'connect',name:'Keep my project checked',icon:'M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3',title:'Keep my project checked',steps:['Open Projects and paste the path of your project folder.','Select Check folder. Mtool reads the files and does not run your code.','Leave Mtool running. It checks again by itself after a big change.'],start:['Choose my folder','?projects'],result:'Each check lists the problems it found, with the file and line.',source:'a sample shop',view:Connect},
+  {id:'website',name:'Check my website',icon:'M3 5h18v14H3zM3 9h18',title:'Check my website',steps:['Open Projects and paste the address of your site.','Confirm that you may test it, then select Check website.','Read what to fix: broken links, errors, access and phone problems.'],web:['Open Website check and paste the address of your site.','Confirm that you may test it, then start the scan.','Read what to fix on each page.'],start:['Check a website',hosted?'?site':'?projects'],result:'Mtool opens the page and sorts what it finds by importance.',source:'the demo shop page',view:Website},
+  {id:'security',name:'Find security holes',icon:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',title:'Find security holes',steps:['Open Projects and check your project folder.','On its card, select Run tests too, then Allow and check now.','Open the full report. Each security problem shows how it was proved.'],start:['Check my project','?projects'],result:'Mtool attacks a copy of the service and reports only what worked.',source:'a deliberately unsafe test service',dark:true,view:Security},
+  {id:'review',name:'Review my code',icon:'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14',title:'Review my code',steps:['Open Projects and paste a folder path or a GitHub link.','Select the check button and wait for the report.','Start with the first problem. The report shows the file, the line and a suggested change.'],web:['Open Projects and choose files, or paste a public GitHub link.','Start the check and wait for the report.','Start with the first problem in the list.'],start:['Review a project','?projects'],result:'A review reads the same evidence from 32 roles and says which have a concern.',source:'Mtool reviewing itself',view:Review},
+  {id:'trace',name:'Find where data goes wrong',icon:'M3 12h4l3-8 4 16 3-8h4',title:'Find where data goes wrong',steps:['Open Local trace and set up your project once.','Choose a build and select Run check.','See the first stage where the value changes: browser, API or database.'],start:['Trace a failure','?trace'],result:'Change the quantity below. With 2 or more, the database saves a different total.',source:'the demo shop',view:Trace},
+  {id:'fix',name:'Test a fix before I use it',icon:'M4 12l5 5L20 6',title:'Test a fix before I use it',steps:['Open a failed trace and select Find the cause.','Propose a change. Mtool tests it in a copy of your project.','Read the plan. Your files change only after you select Approve and fix.'],start:['Open investigations','?investigation'],result:'Choose a fix below. A shortcut works for one order and breaks others.',source:'the demo shop, code shortened',dark:true,view:Fix},
+  {id:'recipes',name:'Stop a bug from coming back',icon:'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',title:'Stop a bug from coming back',steps:['Open a verified investigation, name it and select Save as recipe.','Open Recipes and choose the build to test.','Select Run recipe. It repeats every saved case without AI.'],start:['Open my recipes','?recipes'],result:'The same five cases pass on the fixed build and catch the bug on the old one.',source:'the demo shop',view:Recipes},
+  {id:'toolbox',name:'Run one tool',icon:'M3 8h18v12H3zM8 8V4h8v4M3 13h18',title:'Run one tool',steps:['Open the toolbox and choose a tool.','Check its status. Some tools need an install or an account first.','Run it and read the result on the same page.'],web:['Open the toolbox.','Paste your JSON.','Read the result on the same page.'],start:['Open the toolbox','?tools'],result:'30 tools that developers already use, in one list.',source:'the Mtool toolbox',dark:true,view:Toolbox},
 ];
-const PAUSE=8000;
 
+/** Answers "what can I do here, and how?". The visitor chooses a task; nothing moves by itself. */
 export function Story(){
   const base=useId();
-  const [active,show]=useState(0);
-  // On a narrow screen the chapters differ in height, so changing them unasked would move the page.
-  const [playing,play]=useState(()=>matchMedia('(min-width: 1081px) and (prefers-reduced-motion: no-preference)').matches);
-  const [visible,see]=useState(false);
-  const root=useRef<HTMLElement>(null),tabs=useRef<(HTMLButtonElement|null)[]>([]);
-  const running=playing&&visible;
-  useEffect(()=>{
-    if(typeof IntersectionObserver==='undefined'||!root.current)return;
-    const watch=new IntersectionObserver(([entry])=>see(entry.isIntersecting),{threshold:.45});
-    watch.observe(root.current);
-    return ()=>watch.disconnect();
-  },[]);
-  useEffect(()=>{
-    if(!running)return;
-    const timer=setTimeout(()=>show(index=>(index+1)%chapters.length),PAUSE);
-    return ()=>clearTimeout(timer);
-  },[running,active]);
-  // Keep the active tab in view on a phone without moving the page.
-  useEffect(()=>{
-    const tab=tabs.current[active],list=tab?.parentElement;
-    if(tab&&list&&list.scrollWidth>list.clientWidth)list.scrollTo?.({left:tab.offsetLeft-list.clientWidth/2+tab.offsetWidth/2,behavior:'smooth'});
-  },[active]);
-  function choose(index:number){play(false);show(index)}
+  const [active,choose]=useState(0);
+  const tabs=useRef<(HTMLButtonElement|null)[]>([]);
   function keys(event:KeyboardEvent){
-    const next={ArrowRight:active+1,ArrowLeft:active-1,Home:0,End:chapters.length-1}[event.key];
+    const next={ArrowDown:active+1,ArrowRight:active+1,ArrowUp:active-1,ArrowLeft:active-1,Home:0,End:tasks.length-1}[event.key];
     if(next===undefined)return;
     event.preventDefault();
-    const index=(next+chapters.length)%chapters.length;
+    const index=(next+tasks.length)%tasks.length;
     choose(index);tabs.current[index]?.focus();
   }
-  const chapter=chapters[active],View=chapter.view;
-  return <section className="story" aria-labelledby={base+'title'} ref={root}>
-    <div className="story-head"><h2 id={base+'title'}>One tool. Every check.</h2>
-      <button type="button" className="story-play" aria-label={playing?'Pause the tour':'Play the tour'} onClick={()=>play(!playing)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing?'M8 5v14M16 5v14':'M8 5l11 7-11 7z'}/></svg></button></div>
-    <div className="story-tabs" role="tablist" aria-label="What Mtool does" onKeyDown={keys}>
-      {chapters.map((item,i)=><button type="button" role="tab" key={item.id} id={base+item.id} ref={node=>{tabs.current[i]=node}}
-        aria-selected={i===active} aria-controls={base+'panel'} tabIndex={i===active?0:-1} onClick={()=>choose(i)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon}/></svg>{item.tab}
-        {i===active&&running&&<i key={active} aria-hidden="true" style={{animationDuration:PAUSE+'ms'}}/>}</button>)}
-    </div>
-    <div className="story-stage" role="tabpanel" id={base+'panel'} aria-labelledby={base+chapter.id} data-dark={chapter.dark||undefined}
-      onPointerDown={()=>play(false)} onFocus={()=>play(false)}>
-      <div className="story-copy" key={chapter.id+'copy'}><h3>{chapter.title}</h3><p>{chapter.text}</p>
-        <a href={destination(chapter.link[1])}>{chapter.link[0]} <span aria-hidden="true">→</span></a>
-        <small>Recorded example: {chapter.source}.{hosted&&!chapter.web&&' Runs in the desktop version.'}</small></div>
-      <div className="story-view" key={chapter.id}><View/></div>
+  const task=tasks[active],View=task.view,desktop=hosted&&!task.web,steps=hosted&&task.web||task.steps;
+  return <section className="story" aria-labelledby={base+'title'}>
+    <div className="story-head"><h2 id={base+'title'}>What do you want to do?</h2><p>Choose a task. You get the steps, a button to start, and an example of the result.</p></div>
+    <div className="story-layout">
+      <div className="story-tabs" role="tablist" aria-label="Tasks" aria-orientation="vertical" onKeyDown={keys}>
+        {tasks.map((item,i)=><button type="button" role="tab" key={item.id} id={base+item.id} ref={node=>{tabs.current[i]=node}}
+          aria-selected={i===active} aria-controls={base+'panel'} tabIndex={i===active?0:-1} onClick={()=>choose(i)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon}/></svg>{item.name}</button>)}
+      </div>
+      <div className="story-panel" role="tabpanel" id={base+'panel'} aria-labelledby={base+task.id}>
+        <div className="story-guide" key={task.id+'guide'}>
+          <h3>{task.title}</h3>
+          <ol className="story-steps">{steps.map(step=><li key={step}>{step}</li>)}</ol>
+          <a className="story-start" href={destination(desktop?'?projects':task.start[1])}>{desktop?'See what works in the browser':task.start[0]} <span aria-hidden="true">→</span></a>
+          {desktop&&<p className="story-desktop">This task needs Mtool on your computer. Run <code>npm start</code> in the Mtool folder.</p>}
+        </div>
+        <figure className="story-stage" data-dark={task.dark||undefined}>
+          <figcaption><b>Example</b> {task.result}</figcaption>
+          <div className="story-view" key={task.id}><View/></div>
+          <small>Recorded with {task.source}. This is not your project.</small>
+        </figure>
+      </div>
     </div>
   </section>;
 }

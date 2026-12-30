@@ -41,7 +41,7 @@ try {
         assert.equal(await card.locator('.source-check span').innerText(),p.verification.reason);
         if(p.verification.verdict==='false-alarm')continue;
         if(p.title==='The project has no license'){assert.ok(await card.getByText('Add LICENSE with Mtool').isVisible());continue;}
-        const button=card.getByRole('button',{name:'Prepare fix'});
+        const button=card.getByRole('button',{name:'See the tested fix'});
         await button.focus();
         await button.press('Enter');
         if(p.preview.status==='ready') {

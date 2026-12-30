@@ -73,6 +73,11 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
         </div>
         {violation && <p className="limit"><b>At the time of this trace</b><br/>{violation.limit}</p>}
       </div>
+      {violation && <div className="compared-values" data-testid="compared-values">
+        <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
+        <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
+        <div><span>{violation.right_label}</span><strong>{display(violation.right)}</strong></div>
+      </div>}
       {(!check.verdict || violation || check.summary.replace(/\.$/, '') !== headlines[check.verdict]) && <div className="result-story">
         <div><h2>{check.verdict === 'PASS' ? 'Result' : 'What happened'}</h2><p>{violation ? describeViolation(violation) : check.summary}</p></div>
         {violation && <div><h2>Where it appeared</h2><p>{stageNames[violation.observed_at]} · {runs.find(run => run.run_id === violation.run_id)?.label ?? violation.run_id}</p></div>}
@@ -101,11 +106,6 @@ export function CheckResult({ check, buildLabel, onEvidence, investigation }: { 
           })}
         </div>
       </>}
-      {violation && <div className="compared-values" data-testid="compared-values">
-        <div><span>{violation.left_label}</span><strong>{display(violation.left)}</strong></div>
-        <Joint outcome="violated" left={violation.left} right={violation.right} leftName={violation.left_label} rightName={violation.right_label} />
-        <div><span>{violation.right_label}</span><strong>{display(violation.right)}</strong></div>
-      </div>}
       {failedRun && <div className="failure-capture">
         <div><h2>What the user saw</h2>
           <p>{failedRun.label}</p>
