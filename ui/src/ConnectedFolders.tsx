@@ -88,7 +88,7 @@ function toCheck(s: ExaminationStep, report: Examination): CardCheck {
     id: s.id, name: s.name, state: CLEAR[s.status] ?? (s.status as CardCheck['state']), message: s.message || s.why,
     found: had ? s.found : undefined,
     covered: had && s.checked ? plural(s.checked.files, 'file') : undefined,
-    findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, verification: p.verification, place: p.place, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
+    findings: report.problems.filter((p) => p.step === s.id).map((p) => ({ id: p.id, severity: p.severity, title: p.title, why: p.why, fix: p.fix, tested: p.repair?.verified, verification: p.verification, place: p.place, more:p.more_places, proof: (p.proof === 'ran' ? 'Observed while running' : 'Found in the source') + (p.more_places.length ? `, and in ${plural(p.more_places.length, 'more place')}` : '') })),
     files: s.checked?.names && { names: s.checked.names, total: s.checked.files },
     footer: [s.tools.join(', '), s.status === 'reused' ? 'its files did not change, so the last result counts' : had ? `${s.duration_ms} ms` : ''].filter(Boolean).join(', '),
   };

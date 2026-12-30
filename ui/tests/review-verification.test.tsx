@@ -51,3 +51,16 @@ it('shows the verification and tested preview in Projects',async()=>{
   expect(screen.getByText('Read the release history.')).toBeVisible();
   expect(screen.getByText('Tested preview ready')).toBeVisible();
 });
+it('shows manual work and the observed lines on the finding card',async()=>{
+  stub({...problem,title:'An error is caught and thrown away',
+    place:{file:'public/app.js',line:23,first_line:23,lines:['try { save() } catch {}']},
+    more_places:[{file:'public/app.js',line:434}],
+    verification:{verdict:'confirmed',reason:'The catch block is still empty.'},
+    preview:{status:'unavailable',reason:'No automatic change.'}});
+  render(<RemoteCard item={{kind:'github',id:'run1',target:'org/service',at:'2026-12-29'}} unfold again={vi.fn()}/>);
+  fireEvent.click(await screen.findByText('Delivery'));
+  expect(screen.getByText('Manual change needed')).toBeVisible();
+  fireEvent.click(screen.getByText('View source evidence'));
+  expect(screen.getByText(/try \{ save/)).toBeVisible();
+  expect(screen.getByText('public/app.js:434').closest('a')).toHaveAttribute('href','https://github.com/org/service/blob/'+revision+'/public/app.js#L434');
+});

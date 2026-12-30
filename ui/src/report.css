@@ -497,13 +497,40 @@
 .scope-warning p { margin: .4rem 0 .8rem; }
 .scope-warning .hub-content { padding: 0; min-width: 0; }
 .scope-warning .folder-action { flex-wrap: wrap; }
-.fix-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px 16px 16px 36px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.fix-steps li {padding-left:4px;overflow-wrap:anywhere}
-.fix-steps strong,.fix-steps span,.fix-target span,.fix-target code {display:block}
-.fix-steps span,.fix-target span {color:var(--muted);margin-top:4px}
-.fix-target {padding:12px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+
+.change-receipt, .fix-guide #fix-checklist {
+  margin: 16px 0;
+  padding: clamp(14px, 2vw, 22px);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 76px;
+}
+.change-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.change-meta strong {color:var(--accent)}
+.analysis-report :is(.change-receipt, .repair-list) h2 {margin:10px 0 6px; font-size:22px}
+.analysis-report :is(.change-receipt, .repair-list) p {margin:8px 0 12px;font-size:15px}
+.change-path {display:grid;gap:4px;padding:12px;background:var(--surface);border-radius:8px;border:1px solid var(--line)}
+.change-path small {color:var(--muted)}
+.change-path code {margin:0}
+.change-receipt a {display:inline-flex;align-items:center;min-height:44px}
+.fix-guide ol.repair-list {list-style:none;margin:0 0 16px;padding:0}
+.fix-guide .repair-list li:first-child {border:0;padding:0}
+.fix-guide .repair-list li+li {margin-top:16px}
+.fix-guide .repair-list pre {background:var(--surface); margin-top:0}
+.fix-guide .manual-toggle {margin:0 10px 8px 0}
+.fix-guide .fix-hint {color:var(--muted);font-size:14px}
 .fix-guide button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-@media(max-width:640px){.fix-steps{grid-template-columns:1fr}}
+
 dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:24px}dialog::backdrop{background:rgb(0 0 0 / .45)}.runtime-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:24px}dialog code{overflow-wrap:anywhere}
 .report-group{margin-block:18px;border:1px solid var(--line);border-radius:10px;padding:0 18px;background:var(--surface)}
 .report-group>summary{padding:16px 0;font-weight:650;cursor:pointer;min-height:52px}

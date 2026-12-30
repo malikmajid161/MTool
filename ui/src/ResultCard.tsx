@@ -6,7 +6,7 @@ import { Location } from './ReportDetails';
 import './connected-folders.css';
 
 /** One look for the result of a folder, a repository and a website. */
-export interface CardFinding { verification?: HealthProblem['verification']; preview?: HealthProblem['preview']; id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: { file: string; line: number } | null; link?: string }
+export interface CardFinding { verification?: HealthProblem['verification']; preview?: HealthProblem['preview']; id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: HealthProblem['place']; more?: HealthProblem['more_places']; repository?: string; revision?: string; link?: string }
 export interface CardCheck {
   id: string;
   name: string;
@@ -103,11 +103,28 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
             <span className={'severity ' + f.severity}>{f.severity}</span>
             <div>
               <button type="button" onClick={() => open(f.id)}>{f.title}</button>
-              {f.place && (folder ? <Location folder={folder} file={f.place.file} line={f.place.line} /> : <code>{f.place.file}:{f.place.line}</code>)}
+              {f.place && (folder || f.repository ? <Location folder={folder ?? f.repository} revision={f.revision} file={f.place.file} line={f.place.line} /> : <code>{f.place.file}:{f.place.line}</code>)}
               {f.link && <code>{f.link}</code>}
               <p>{f.why}</p>
               <SourceCheck check={f.verification}/>
               {f.fix && f.verification?.verdict !== 'false-alarm' && <p className="connected-fix"><b>{f.preview?.status === 'ready' ? 'Tested preview ready' : f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
+              {f.verification?.verdict !== 'false-alarm' && (f.preview || f.verification || f.tested) && <>
+                {!f.tested && f.preview?.status !== 'ready' && <strong className="manual-note">Manual change needed</strong>}
+                {f.preview?.status === 'ready' && <details className="finding-evidence">
+                  <summary>Preview {f.preview.file}</summary>
+                  <pre>{f.preview.content}</pre>
+                  <p>Tested in a temporary copy. Open the finding to check your own folder.</p>
+                </details>}
+                {f.place && !!f.place.lines?.length && <details className="finding-evidence">
+                  <summary>View source evidence</summary>
+                  <pre>{f.place.lines.map((text,i) => {
+                    const n=f.place!.first_line+i;
+                    return <span key={n} data-cited={n === f.place!.line}>{n}  {text}</span>;
+                  })}</pre>
+                  {f.more?.map(({file,line},i)=><div key={i}>Also reported at <Location folder={folder ?? f.repository} revision={f.revision} file={file} line={line}/></div>)}
+                </details>}
+                <button className="finding-action" onClick={() => open(f.id)}>{f.tested ? 'Review tested fix' : 'Open finding'} →</button>
+              </>}
               {f.proof && <small>{f.proof}</small>}
             </div>
           </div>

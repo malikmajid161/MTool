@@ -40,6 +40,7 @@ export function FolderFixes({
     if (data.status === 'finished' && location.hash === '#fix-checklist')
       document.getElementById('fix-checklist')?.scrollIntoView?.({block:'start'});
   }, [data.status]);
+  const [manual, showManual] = useState(false);
   const [copy,setCopy]=useState('');
   const [attempt, setAttempt] = useState('');
   const [intoNewFolder, setIntoNewFolder] = useState(true);
@@ -47,15 +48,19 @@ export function FolderFixes({
   useEffect(()=>{
     if(target?.report!==id)return;
     showGuide(true);
+    showManual(!data.problems.some(item => item.id === target.problem && planFor(item)));
     const frame=requestAnimationFrame(()=>{
       const row=document.getElementById('repair-'+target.problem);
       row?.focus();
       row?.scrollIntoView?.({block:'center'});
     });
     return ()=>cancelAnimationFrame(frame);
-  },[target,id]);
+  },[target,id,data.problems]);
   const ready = data.status === 'finished' ? data.problems.filter(planFor) : [];
   const other = data.problems.filter((item) => item.verification?.verdict !== 'false-alarm' && !ready.includes(item));
+  const selected = ready.find(item => item.id === attempt);
+  const hideManual = ready.length > 0 && !manual;
+  const destination = intoNewFolder ? data.folder + '-mtool-fixes' : data.folder;
   return (
     <div className="fix-guide" aria-busy={pending}>
       <button
@@ -67,55 +72,30 @@ export function FolderFixes({
       >
         Review fixes
       </button>
-      {!guide && !ready.length && data.status==='finished' &&
-        <span className="fix-hint">View manual steps or request AI fixes for testing in a copy.</span>}
-      {!guide && ready.length > 0 && (
-        <strong role="status">
-          {' '}
-          Tested fixes ready for review ({ready.length})
-        </strong>
-      )}
+      {!guide && <span className="fix-hint">{ready.length
+        ? ready.length + (ready.length === 1 ? ' proposed change' : ' proposed changes') + ' · Review before applying'
+        : 'No tested fix available · View manual steps'}</span>}
       <section id="fix-checklist" aria-label="Fix checklist" hidden={!guide}>
-        <h2>Review fixes</h2>
-        <p className="fix-intro">Review the proposed change before approving it for your project.</p>
-        <ol className="fix-steps" aria-label="Fix workflow">
-          <li><strong>Review</strong><span>Read the exact change and the check used to test it.</span></li>
-          <li><strong>Approve</strong><span>Confirm the destination and approve one change.</span></li>
-          <li><strong>Check results</strong><span>Check the folder that received the change.</span></li>
-        </ol>
-        <p className="fix-target"><span>{intoNewFolder ? 'Original project (kept unchanged)' : 'Project receiving the change'}</span><code>{data.folder}</code></p>
-        {ready.length > 0 && (
-          <p>
-            {intoNewFolder ? 'Mtool will apply the change in a new folder and rerun the listed check. Choose Check fixed copy afterwards for a full source review.' : 'Mtool will change the original project, rerun the listed check and open a fresh report.'}
-          </p>
-        )}
-        {other.length > 0 && data.status === 'finished' && (
-          <div>
-            {data.hadAi && !ready.length && <p>No change passed verification in this run.</p>}
-            <p>
-              Run tests in a copy and send relevant code and findings to the
-              configured AI provider (Groq by default). This may use paid credits. Only use trusted projects. Review the
-              exact change before Mtool edits your folder.
-            </p>
-            <button
-              disabled={pending}
-              className="primary"
-              onClick={() => action(prepare)}
-            >
-              Run tests and find fixes with AI
-            </button>
-          </div>
-        )}
-        <ol>
-          {[...ready, ...other].map((item) => (
+        <div className="change-meta" role="status">
+          <strong>{copy ? 'Applied in a copy' : attempt ? pending ? 'Applying and rechecking…' : 'Check the result below' :
+            ready.length ? 'Awaiting approval' : 'Manual review'}</strong>
+          <span>{data.project} · {ready.length} tested {ready.length === 1 ? 'change' : 'changes'}</span>
+        </div>
+        <ol className="repair-list">
+          {(selected ? [selected] : hideManual ? ready : [...ready, ...other]).map((item) => (
             <li key={id + item.id} tabIndex={-1} id={'repair-'+item.id}>
-              <strong>{item.title}</strong>
+              {ready.includes(item) ? <>
+                <h2>{item.preview?.status === 'ready' ? 'Create '+item.preview.file : item.title}</h2>
+                {item.preview?.status === 'ready' && <p>{item.preview.file === 'CHANGELOG.md'
+                  ? 'Add a starter file for release notes. This will leave application code and the other findings unchanged.'
+                  : item.title}</p>}
+              </> : <strong>{item.title}</strong>}
               {item.place && (
                 <code>
                   {item.place.file}:{item.place.line} · {item.place.certainty}
                 </code>
               )}
-              <p>{item.why}</p>
+              {!ready.includes(item) && <p>{item.why}</p>}
               {(() => {
                 const plan = planFor(item);
                 if (!plan || data.status !== 'finished')
@@ -139,20 +119,18 @@ export function FolderFixes({
                   <>
                     <strong className="copy-proof">Tested in a copy</strong>
                     <pre dir="ltr" aria-label="Proposed change">{full}</pre>
-                    <p>
-                      After applying this change, Mtool will retest the project.{' '}
-                      {plan.retest}
-                    </p>
-                    {!attempt && (
+                    {!attempt && <>
                       <label className="fix-option">
-                        <input type="checkbox" disabled={pending || !!attempt} checked={intoNewFolder} onChange={(e) => setIntoNewFolder(e.target.checked)} />
-                        <span>
-                          Apply in a new folder next to this one, so the original stays untouched.
-                          <br />
-                          <small>Mtool will create <code>{(data.folder || '').split(/[\\/]/).pop()}-mtool-fixes</code> as a sibling of this project, apply the change there and re-run the check.</small>
-                        </span>
+                        <input type="checkbox" disabled={pending} checked={intoNewFolder} onChange={e => setIntoNewFolder(e.target.checked)} />
+                        <span>Apply in a new folder next to this one</span>
                       </label>
-                    )}
+                      <div className="change-path">
+                        <strong>{intoNewFolder ? 'New copy · Original stays unchanged' : 'Edit the original folder'}</strong>
+                        <code>{destination}</code>
+                        {intoNewFolder && <small>Mtool adds a number if the folder name is taken.</small>}
+                      </div>
+                      <p>{plan.retest}</p>
+                    </>}
                     {!attempt && (
                       <button
                         className="primary"
@@ -162,6 +140,7 @@ export function FolderFixes({
                             setAttempt(item.id);
                             const result = await request<{
                               examination_id: string;
+                              folder?: string;
                               applied?: { folder?:string; status: string; message: string };
                               status?: string;
                               message?: string;
@@ -199,6 +178,11 @@ export function FolderFixes({
                               result.applied?.status==='applied' && intoNewFolder &&
                               typeof result.applied.folder==='string' && result.applied.folder && result.applied.folder!==data.folder
                             ) {
+                              if (result.folder === result.applied.folder && typeof result.examination_id === 'string' &&
+                                  /^[\w-]+$/.test(result.examination_id) && result.examination_id !== id) {
+                                open(result.examination_id, result.applied.message);
+                                return;
+                              }
                               setCopy(result.applied.folder);
                               return;
                             }
@@ -226,13 +210,13 @@ export function FolderFixes({
                       </button>
                     )}
                     {attempt===item.id && copy && <div>
-                      <p role="status">Fix applied in <code>{copy}</code>. The automatic report checks the original folder.</p>
+                      <p role="status">Fix applied in <code>{copy}</code>. Check this copy to see the updated findings.</p>
                       <button disabled={pending} onClick={()=>action(()=>checkCopy(copy))}>Check fixed copy</button>
                     </div>}
                     {attempt === item.id && !copy && (
                       <p role="status">
                         {pending
-                          ? 'Applying the approved change and requesting a fresh test report…'
+                          ? 'Mtool is applying the approved change and rerunning the check. Wait for the result.'
                           : 'Recheck the folder for a new plan.'}
                       </p>
                     )}
@@ -242,6 +226,29 @@ export function FolderFixes({
             </li>
           ))}
         </ol>
+        {!attempt && ready.length > 0 && other.length > 0 && (
+          <button type="button" className="manual-toggle" aria-expanded={manual} onClick={()=>showManual(!manual)}>
+            <span>{other.length} {other.length === 1 ? 'finding needs' : 'findings need'} manual work</span>
+            <span aria-hidden="true">{manual ? ' −' : ' +'}</span>
+          </button>
+        )}
+        {!attempt && !hideManual && other.length > 0 && data.status === 'finished' && (
+          <div>
+            {data.hadAi && !ready.length && <p>No change passed verification in this run.</p>}
+            <p>
+              Run tests in a copy and send relevant code and findings to the
+              configured AI provider (Groq by default). This may use paid credits. Only use trusted projects. Review the
+              exact change before Mtool edits your folder.
+            </p>
+            <button
+              disabled={pending}
+              className="secondary"
+              onClick={() => action(prepare)}
+            >
+              Run tests and find fixes with AI
+            </button>
+          </div>
+        )}
         <button disabled={pending} onClick={() => action(recheck)}>
           Recheck folder
         </button>

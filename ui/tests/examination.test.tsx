@@ -254,6 +254,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Review tested fix' }));
   expect(screen.getByText('Tested in a copy')).toBeVisible();
   expect(screen.getByText('+ # one')).toBeVisible();
+  fireEvent.click(screen.getByText('2 findings need manual work'));
   expect(screen.getByLabelText('CHANGELOG.md')).toHaveValue(
     '# Changelog\n\n## Unreleased\n',
   );
@@ -520,4 +521,32 @@ it('disables approval when a ready preview names a different target from the tes
   fireEvent.click(await screen.findByRole('button',{name:'Review fixes'}));
   expect(screen.queryByText('Approve and fix')).toBeNull();
   expect(screen.getByText(/preview differs/)).toBeVisible();
+});
+it('puts the receipt for a fixed copy before the old findings and hides repeat approval', async () => {
+  const item={...report.problems[0],repair:{plan_id:'one',verified:true,diff:'+ # one',retest:'Review'}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({
+    ...report,problems:[item],last_repair:{kind:'applied',source:'scan1',report:'scan2',problem:'p1',title:item.title,
+      file:'CHANGELOG.md',folder:'/apps/one-mtool-fixes',original:report.folder,at:'2026-12-30T12:00:00Z'}
+  }));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  const link=await screen.findByRole('link',{name:'View checked copy'});
+  expect(link).toHaveAttribute('href','?examination=scan2');
+  expect(link.compareDocumentPosition(screen.getByRole('region',{name:'Review scope'})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText('CHANGELOG.md')).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Review tested fix'})).toBeNull();
+  expect(screen.queryByText('Approve and fix')).toBeNull();
+});
+it('separates an unapplied change from manual work and shows the exact destination',async()=>{
+  const item={...report.problems[0],id:'p2',title:'There is no list of changes',
+    preview:{status:'ready',file:'CHANGELOG.md',content:'# Log'},
+    repair:{plan_id:'one',verified:true,diff:'+ create CHANGELOG.md (1 lines)\n\n# Log',retest:'Check'}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,problems:[item,report.problems[0]]}));
+  render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Review fixes'}));
+  expect(screen.getByText('Awaiting approval')).toBeVisible();
+  expect(screen.getByText('Create CHANGELOG.md')).toBeVisible();
+  expect(screen.getByText('1 finding needs manual work')).toBeVisible();
+  expect(screen.getByText('/apps/one-mtool-fixes')).toBeVisible();
+  fireEvent.click(screen.getByLabelText(/Apply in a new folder/));
+  expect(screen.getByText('Edit the original folder')).toBeVisible();
 });

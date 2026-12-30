@@ -7,6 +7,7 @@ import { SecuritySummary } from './SecuritySummary';
 import { HistoryScan, TraceCheck } from './GitHistory';
 import { Companion } from './Companion';
 import { ProjectSetup, broadFolder } from './ProjectSetup';
+import { ChangeReceipt } from './ChangeReceipt';
 import { FolderFixes } from './FolderFixes';
 import { useEffect, useState, useRef } from 'react';
 import type { Examination } from '../../contracts/examination';
@@ -215,12 +216,30 @@ export function ExaminationReport({
           {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
         </div>
         <ReportIdentity key={data.examination_id} data={data}/>
-        {receipt && (
+        {data.last_repair && <ChangeReceipt data={data} result={data.last_repair}/>}
+        {data.repair_result && <ChangeReceipt data={data} result={data.repair_result}/>}
+        {receipt && !data.repair_result && (
           <p role="status">
             <strong>{receipt}</strong>
           </p>
         )}
 
+        {!data.last_repair && !running && data.problems.length > 0 && (
+          <FolderFixes
+            key={id}
+            target={repairTarget}
+            data={data}
+            pending={pending}
+            action={action}
+            open={open}
+            prepare={async () =>
+              open(await examine(data.folder, true, true, true))
+            }
+            checkCopy={async folder=>open(await examine(folder,false,true))}
+            recheck={async () => open(await examine(data.folder, false, true))}
+          />
+        )}
+        {alert}
         {(!running || data.survey) && (
           <section className="review-scope" aria-label="Review scope">
             <strong>{data.runs ? 'Check execution details' : 'Source only · App and tests were not run'}</strong>
@@ -365,21 +384,7 @@ export function ExaminationReport({
           )}
         </section>
       )}
-      {!running && data.problems.length > 0 && (
-        <FolderFixes
-          key={id}
-          target={repairTarget}
-          data={data}
-          pending={pending}
-          action={action}
-          open={open}
-          prepare={async () =>
-            open(await examine(data.folder, true, true, true))
-          }
-          checkCopy={async folder=>open(await examine(folder,false,true))}
-          recheck={async () => open(await examine(data.folder, false, true))}
-        />
-      )}
+
       <div className="report-links">
         {!running && <a href="#findings">Findings</a>}
         {(!running || data.survey) && <a href="#companion">Companion</a>}
@@ -387,7 +392,6 @@ export function ExaminationReport({
         {data.risks.length > 0 && <a href="#risks">Risk files</a>}
         <a href="#limits">Coverage</a>
       </div>
-      {alert}
       {data.error && <p role="alert">{data.error}</p>}
       <div className="report-controls">
         {running ? (
@@ -465,7 +469,7 @@ export function ExaminationReport({
         <div id="findings">
           {data.problems.length ? (
             <Findings problems={data.problems} folder={data.folder}
-              review={data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
+              review={!data.last_repair && data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>
           )}

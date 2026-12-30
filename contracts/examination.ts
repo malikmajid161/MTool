@@ -64,7 +64,23 @@ export interface Survey {
 }
 export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
+export interface RepairResult {
+  /** A comparison observes a matching file without inferring who created it. */
+  kind: "applied" | "matched";
+  source: string;
+  report: string;
+  original: string;
+  folder: string;
+  problem: string;
+  title: string;
+  file: string;
+  at: string;
+}
+
 export interface Examination {
+  /** Saved links keep the before and after reports separate. */
+  repair_result?: RepairResult;
+  last_repair?: RepairResult;
   siteCheckIds?: string[];
   sourceReceipt?: import("./health.ts").SourceReceipt;
   schema_version: 1;

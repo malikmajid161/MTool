@@ -81,7 +81,7 @@ function Finding({
       {item.verification?.verdict === 'false-alarm' ? null : license ? <LicensePlan/> :
         review && item.preview && !('state' in item) ? <RepositoryPreview preview={item.preview} checkout={()=>review(item.id)}/> :
         review && <button className="primary repair-jump" onClick={()=>review(item.id)}>
-        {planFor(item as ExaminedProblem) ? 'Review tested fix' : 'Prepare fix'}
+        {planFor(item as ExaminedProblem) ? 'Review tested fix' : p.state ? 'View manual steps' : 'Prepare fix'}
       </button>}
       {place ? (
         <div className="reference">

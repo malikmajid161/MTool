@@ -97,3 +97,9 @@
 @media (prefers-reduced-motion: no-preference) { section.connected-live li:first-child { animation: connected-in .22s ease-out; } }
 @keyframes connected-in { from { opacity: 0; transform: translateY(-5px); } }
 @media (max-width: 640px) { .connected-live-body[data-picture=true] { grid-template-columns: minmax(0, 1fr); } .connected-live a { order: -1; } }
+.connected-finding .manual-note {display:block;color:var(--ink);font-size:14px;margin:12px 0 4px}
+.connected-finding .finding-evidence summary {color:var(--accent);padding:10px 0;cursor:pointer;font-weight:600}
+.finding-evidence pre {padding:12px;border:1px solid var(--line);background:var(--surface);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.finding-evidence pre span {display:block}
+.finding-evidence pre [data-cited=true] {font-weight:700;background:var(--wash);border-left:3px solid var(--accent);padding-inline:6px}
+.workbench main .connected-finding .finding-action {color:var(--accent);min-height:44px}
