@@ -550,3 +550,15 @@ it('separates an unapplied change from manual work and shows the exact destinati
   fireEvent.click(screen.getByLabelText(/Apply in a new folder/));
   expect(screen.getByText('Edit the original folder')).toBeVisible();
 });
+it('lets the user inspect completion, scope and verdict from the report header',async()=>{
+ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({...report,verdict:'needs_work'}));
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ const done=await screen.findByRole('button',{name:'finished'});
+ fireEvent.click(done);
+ expect(screen.getByRole('link',{name:'See analysis steps'})).toHaveAttribute('href','#steps');
+ fireEvent.click(screen.getByRole('button',{name:'Source review'}));
+ expect(screen.getByText(/Only source files were reviewed/)).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'needs work'}));
+ expect(screen.getByRole('link',{name:'Go to findings'})).toHaveAttribute('href','#findings');
+ expect(done).toHaveAttribute('aria-expanded','false');
+})

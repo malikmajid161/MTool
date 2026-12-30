@@ -1,3 +1,4 @@
+import { ReportStatus } from './ReportStatus';
 import { VerificationSummary } from './Verification';
 import {SourceList,StepInfo} from './SourceList';
 import {EvidenceReview} from './EvidenceReview';
@@ -210,11 +211,7 @@ export function ExaminationReport({
   return (
     <section className="analysis-report">
       <div className="report-lead">
-        <div className="proof-strip">
-          <b>{data.status}</b>
-          <b>{data.runs ? 'Execution allowed' : 'Source review'}</b>
-          {data.verdict && <b>{data.verdict.replaceAll('_', ' ')}</b>}
-        </div>
+        <ReportStatus data={data}/>
         <ReportIdentity key={data.examination_id} data={data}/>
         {data.last_repair && <ChangeReceipt data={data} result={data.last_repair}/>}
         {data.repair_result && <ChangeReceipt data={data} result={data.repair_result}/>}
@@ -468,7 +465,7 @@ export function ExaminationReport({
       {!running && (
         <div id="findings">
           {data.problems.length ? (
-            <Findings problems={data.problems} folder={data.folder}
+            <Findings steps={data.steps} problems={data.problems} folder={data.folder}
               review={!data.last_repair && data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>
@@ -526,7 +523,7 @@ export function ExaminationReport({
         </div>
       ))}
       </details>
-      {running && <Findings problems={data.problems} folder={data.folder} />}
+      {running && <Findings steps={data.steps} problems={data.problems} folder={data.folder} />}
       {data.risks.length > 0 && (
         <>
           <h2 id="risks">Files to investigate</h2>

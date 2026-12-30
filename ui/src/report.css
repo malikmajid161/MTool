@@ -576,3 +576,10 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
 .fix-option input { margin-top: 3px; }
 .fix-option small { color: var(--muted); }
 .fix-option code { background: var(--line); padding: 1px 6px; border-radius: 6px; }
+.workbench .report-status button { display:inline-flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:6px 10px; font-size:14px; color:var(--ink); min-height:36px; }
+.workbench .report-status button:hover, .workbench .report-status button[aria-expanded=true] { border-color:var(--accent); color:var(--accent); }
+.report-status button span { transform:translateY(-2px); color:var(--accent); }
+.report-status button[aria-expanded=true] span { transform:rotate(180deg) translateY(-2px); }
+.status-explanation { background:var(--bg); color:var(--ink); margin:10px 0; padding:14px 18px; border-radius:12px; }
+.status-explanation p { margin:0 0 6px; }
+#findings, [id^=finding-], #coverage, #steps { scroll-margin-top:90px; }

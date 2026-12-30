@@ -1,3 +1,4 @@
+import { RequestHelp, failedRequest, manualReason } from './RequestHelp';
 import { useEffect, useState } from 'react';
 import type { Examination } from '../../contracts/examination';
 import { preview } from './repairPreview';
@@ -74,7 +75,7 @@ export function FolderFixes({
       </button>
       {!guide && <span className="fix-hint">{ready.length
         ? ready.length + (ready.length === 1 ? ' proposed change' : ' proposed changes') + ' · Review before applying'
-        : 'No tested fix available · View manual steps'}</span>}
+        : 'No tested edits yet · See why and what to do next'}</span>}
       <section id="fix-checklist" aria-label="Fix checklist" hidden={!guide}>
         <div className="change-meta" role="status">
           <strong>{copy ? 'Applied in a copy' : attempt ? pending ? 'Applying and rechecking…' : 'Check the result below' :
@@ -98,10 +99,11 @@ export function FolderFixes({
               {!ready.includes(item) && <p>{item.why}</p>}
               {(() => {
                 const plan = planFor(item);
+                if (!plan && failedRequest(item)) return <RequestHelp item={item} steps={data.steps}/>;
                 if (!plan || data.status !== 'finished')
                   return (
                     <>
-                      <b>No tested fix available</b>
+                      <b>Manual review needed</b><p>{manualReason(item)}</p>
                       <FileHelp project={data.project} item={item} />
                     </>
                   );

@@ -1,3 +1,4 @@
+import { RequestHelp, failedRequest, manualReason, type StepInfo } from './RequestHelp';
 import { useEffect, useState } from 'react';
 import type { ExaminedProblem } from '../../contracts/examination';
 import type { HealthProblem } from '../../contracts/health';
@@ -7,7 +8,7 @@ import { SourceCheck } from './Verification';
 import { planFor } from './FileHelp';
 import { ReportPicker, useReports, type SavedReport } from './SourceReports';
 
-type Details = {review_id?: string; examination_id?: string; revision?: string; problems: HealthProblem[]};
+type Details = {steps?:StepInfo[]; review_id?: string; examination_id?: string; revision?: string; problems: HealthProblem[]};
 export function InvestigationDesk() {
   const [refresh, retry] = useState(0);
   const {rows, error} = useReports(refresh);
@@ -84,9 +85,10 @@ function Evidence({report}: {report: SavedReport}) {
       {!!item.evidence?.length && <details><summary>Supporting evidence</summary><pre>{item.evidence.join('\n')}</pre></details>}
       {!place && !item.evidence?.length && !item.verification && <p>No source location recorded.</p>}
       <div className="source-step">3 · Next step</div>
-      {item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
+      {failedRequest(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <RequestHelp item={item} steps={data.steps}/> : item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
         <strong>{item.preview?.status==='ready' || planFor(item as ExaminedProblem) ? 'Review the tested fix' : 'Manual change'}</strong>
         <p>{item.fix}</p>
+        {item.preview?.status!=='ready' && !planFor(item as ExaminedProblem) && <p>{manualReason(item)}</p>}
       </>}
       <div className="source-bar"><a className="source-action" href={report.href+'#finding-'+item.id}>Open finding</a>
         <small>Opens the saved report. No files change.</small></div>

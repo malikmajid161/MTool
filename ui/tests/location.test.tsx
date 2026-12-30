@@ -31,3 +31,14 @@ it('requires an explicit license selection before creation',()=>{
  expect(screen.getByText('Add LICENSE with Mtool')).toBeTruthy()
  expect(screen.queryByText(/Approve and create/)).toBeNull()
 })
+it('explains a static preview request failure before suggesting a project edit',()=>{
+ const request={...problem,area:'interface',title:'A file or request on the page fails',step:'site:public',proof:'ran',state:'new',place:null,more_places:[],
+   verification:{verdict:'needs-human',reason:'No verifier rule for this title.'},
+   evidence:['http://127.0.0.1:50418/static/style.css: status 404']} as const;
+ render(<Findings problems={[{...request,evidence:[...request.evidence],more_places:[]}]} steps={[{id:'site:public',message:'Static files · 3 browser requests'}]} review={()=>{}}/>)
+ expect(screen.getByText('/static/style.css')).toBeVisible()
+ expect(screen.getByText(/static preview/i)).toBeVisible()
+ expect(screen.getByRole('link',{name:'Check running website'})).toHaveAttribute('href','?site')
+ expect(screen.queryByText(/No verifier rule/)).toBeNull()
+ expect(screen.queryByText('Approve and fix')).toBeNull()
+})

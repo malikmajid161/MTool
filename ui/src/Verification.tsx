@@ -17,7 +17,7 @@ const labels = { confirmed: 'Confirmed in source', 'false-alarm': 'False alarm',
 export function SourceCheck({ check }: { check: HealthProblem['verification'] }) {
   if (!check || !Object.hasOwn(labels, check.verdict) || typeof check.reason !== 'string') return null;
   return <div className="source-check" data-verdict={check.verdict}>
-    <strong>{labels[check.verdict]}</strong> <span>{check.reason}</span>
+    <strong>{labels[check.verdict]}</strong> <span>{check.reason === 'No verifier rule for this title.' ? 'Mtool cannot confirm this from source alone. Check the evidence below.' : check.reason}</span>
   </div>;
 }
 
