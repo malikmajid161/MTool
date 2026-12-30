@@ -158,3 +158,19 @@ it('distinguishes saved page titles on the same local port',async()=>{
   expect(await screen.findByRole('link',{name:/Shop checkout/})).toHaveAttribute('href','?site=one');
   expect(screen.getByRole('link',{name:/Class portal/})).toHaveAttribute('href','?site=two');
 });
+it('keeps history controls together and restores checks after clearing',async()=>{
+  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json([{
+    site_check_id:'saved',url:'https://shop.test/',status:'finished',summary:'Checked',started_at:'2026-12-21T12:00:00Z'
+  }]));
+  render(<Landing/>);
+  const search=await screen.findByRole('searchbox');
+  const actions=screen.getByRole('group',{name:'Website history controls'});
+  expect(actions).toContainElement(search);
+  const clear=screen.getByRole('button',{name:'Clear history'});
+  expect(actions).toContainElement(clear);
+  fireEvent.click(clear);
+  fireEvent.click(screen.getByRole('button',{name:'Confirm clear'}));
+  expect(screen.queryByText('https://shop.test/')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Restore history'}));
+  expect(screen.getByText('https://shop.test/')).toBeVisible();
+});

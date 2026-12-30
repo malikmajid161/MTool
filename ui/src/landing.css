@@ -181,10 +181,26 @@ html:has(.landing)::-webkit-scrollbar {
   color: var(--accent);
   border-color: currentColor;
 }
-.landing .recent > div:first-child {
-  position: absolute;
-  right: 24px;
-  top: 17px;
+.workbench .recent > .recent-controls:first-child {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:16px 0;
+}
+.workbench .recent > .recent-controls:first-child:empty { display:none; }
+.workbench .recent > .recent-controls input[type='search'] {
+  flex:1 1 220px;
+  width:auto;
+  border-radius:9px;
+  min-height:42px;
+  padding:9px 12px;
+}
+.workbench .recent .recent-controls .history-actions { gap:10px; margin-left:auto; }
+.workbench .recent > .recent-controls:first-child button { min-height:42px; }
+@media(max-width:520px) {
+  .workbench .recent > .recent-controls input[type='search'] { flex-basis:100%; min-height:44px; }
+  .workbench .recent > .recent-controls:first-child button { min-height:44px; }
 }
 .landing .recent input[type='search'] {
   border: 1px solid var(--control);
@@ -243,10 +259,6 @@ html:has(.landing)::-webkit-scrollbar {
   }
   .site main.landing {
     margin: 22px auto;
-  }
-  .landing .recent > div:first-child {
-    position: static;
-    margin-top: 12px;
   }
   .landing .recent li a {
     display: flex;

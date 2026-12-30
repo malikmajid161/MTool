@@ -134,8 +134,7 @@ export function Recent({
   },[items,hidden,local,onLatest]);
   return (
     <div className="recent">
-      <HistoryControls key={String(local)} ids={(items??[]).filter(i=>i.status!=='running').map(i=>i.href)} label={local?'local trace':'website check'}/>
-      <div>
+      <div className="recent-controls" role="group" aria-label={local?'Trace history controls':'Website history controls'}>
         {!!visible?.length && (
           <input
             type="search"
@@ -153,6 +152,7 @@ export function Recent({
             {expanded ? 'Show fewer' : 'View all'}
           </button>
         )}
+        <HistoryControls key={String(local)} ids={(items??[]).filter(i=>i.status!=='running').map(i=>i.href)} label={local?'local trace':'website check'}/>
       </div>
       {error ? (
         <p role="alert">
