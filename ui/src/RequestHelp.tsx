@@ -1,13 +1,41 @@
+import {useState} from 'react';
+import {post} from './api';
+import {rememberRun} from './RunReturn';
 import type { HealthProblem } from '../../contracts/health';
 import type { ExaminationStep } from '../../contracts/examination';
 
 export type StepInfo = Pick<ExaminationStep, 'id'|'message'>;
-type RequestItem = {title:string; area?:string; evidence?:string[]; step?:string};
+type RequestItem = {id:string;title:string; area?:string; evidence?:string[]; step?:string};
 export function failedRequest(item: RequestItem) {
   return (!item.area || item.area === 'interface') && item.title === 'A file or request on the page fails';
 }
 
-export function RequestHelp({item, steps}: {item: RequestItem; steps?: StepInfo[]}) {
+export function RecheckButton({exam, problem}: {exam:string; problem:string}) {
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await post<{site_check_id:string}>('/api/examinations/'+encodeURIComponent(exam)+'/problems/'+encodeURIComponent(problem)+'/website',{allow_runs:true});
+      const id = result.site_check_id;
+      if(typeof id!=='string' || !/^[a-zA-Z0-9_-]+$/.test(id)) throw Error('The server did not return a website report.');
+      rememberRun('site',id);
+      location.assign('?site='+id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not start the website check.');
+      setBusy(false);
+    }
+  }
+  return <>
+    <button className="primary" type="button" disabled={busy} onClick={start}>{busy?'Starting website…':'Check running website'}</button>
+    {busy && <p role="status">Starting the project in a temporary copy. The browser report will open automatically.</p>}
+    {error && <><p role="alert">{error}</p><a href="?site">Use a different address</a></>}
+  </>;
+}
+
+export function RequestHelp({item, steps, examination}: {item: RequestItem; steps?: StepInfo[]; examination?:string}) {
   const step = steps?.find(s => s.id === item.step);
   const preview = step?.message?.startsWith('Static files');
   const match = item.evidence?.[0]?.match(/^https?:\/\/[^/]+(\/[^?#\s]*)(?:[?#].*)?: status (\d{3})$/);
@@ -15,13 +43,14 @@ export function RequestHelp({item, steps}: {item: RequestItem; steps?: StepInfo[
     <strong>{match ? <>HTTP {match[2]} · <code>{match[1]}</code></> : 'The browser could not load this request'}</strong>
     {!match && item.evidence?.[0] && <pre>{item.evidence[0]}</pre>}
     {preview && <p>Mtool opened a static preview. Your app server may serve this address differently.</p>}
-    <p><b>Why there’s no automatic fix</b> · The request alone cannot tell us whether to change a link, restore a file or adjust a server route. No tested edit is ready.</p>
-    <ol>
-      <li>Start your app as usual. Open the page and check this request in the browser’s Network tab.</li>
-      <li>If it loads, keep the current path. If it fails there too, compare the page link with the server route and file name.</li>
-      <li>Enter the running page’s URL in the website check to test it again.</li>
-    </ol>
-    <a className="source-action" href="?site">Check running website</a>
+    {examination && item.step?.startsWith('site:') ? <>
+      <p>Run this trusted project in a temporary copy to check the page and its requests. No files will be edited.</p>
+      <RecheckButton exam={examination} problem={item.id}/>
+    </> : <>
+      <p>This report has no local website to restart. Check the running page before editing any links.</p>
+      <a className="source-action" href="?site">Enter website address</a>
+    </>}
+    <details><summary>Why no automatic fix?</summary><p>A failed request alone cannot tell us whether to restore a file, change a link or adjust a server route.</p></details>
   </section>;
 }
 

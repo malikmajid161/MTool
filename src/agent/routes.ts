@@ -5,7 +5,9 @@ import { dirname, isAbsolute, join } from "node:path";
 import type { Examination, ExaminationEvent, ExaminationListItem, RepairResult } from "../../contracts/examination.ts";
 import { RequestError } from "../errors.ts";
 import type { Jobs } from "../jobs.ts";
-import { Store } from "../store.ts";
+import { recheckWebsite } from "./website-recheck.ts";
+import type { SiteCheck, SiteEvent } from "../../contracts/site.ts";
+import { newId, Store } from "../store.ts";
 import { examine, newExamination } from "./examine.ts";
 import { notify as systemNotice, type Notice, type Shown } from "../notify.ts";
 import { RULES } from "./memory.ts";
@@ -13,9 +15,9 @@ import { MOST_FOLDERS, Workspace, type Finished } from "./workspace.ts";
 import { applyFix, applyRepair, undoFix, undoRepair, verifyFix, type AppliedFix } from "./fix.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, p: string[]) => Promise<void> | void;
-interface Tools { sitesFolder?: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
+interface Tools { sites: Store<SiteCheck>; sitesFolder: string; /** Where this server can be reached, for a link in a notification. */ address?: () => string; notify?: (n: Notice) => Promise<Shown>; json: (res: ServerResponse, status: number, body: unknown) => void; readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>; jobs: Jobs }
 
-export function examinationRoutes(output: string, { json, readBody, jobs, sitesFolder, address = () => "http://127.0.0.1:4317", notify = systemNotice }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => Promise<void> } {
+export function examinationRoutes(output: string, { json, readBody, jobs, sites, sitesFolder, address = () => "http://127.0.0.1:4317", notify = systemNotice }: Tools, memory?: string): { routes: Record<string, Handler>; close: () => Promise<void> } {
   const all = new Store<Examination>(output, "examination.json"), stops = new Map<string, AbortController>();
   const load = async (id: string) => { const e = await all.load(id); if (!e) throw new RequestError(404, "not_found", "No such examination"); return e; };
   // Keep the original report immutable. Only the link to the latest result changes.
@@ -220,6 +222,14 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sitesF
         json(res, 200, { plan, result: await runApprovedWrite(path, plan, output) });
       },
       "GET examinations": async (_req, res) => json(res, 200, (await all.list()).map(({ examination_id, folder, project, status, verdict, summary, started_at }): ExaminationListItem => ({ examination_id, folder, project, status, verdict, summary, started_at }))),
+      "POST examinations/:id/problems/:pid/website": async (req, res, [id, pid]) => {
+        if ((await readBody(req)).allow_runs !== true) throw new RequestError(400,"needs_permission","Allow the project to run in a copy first.");
+        const e = await load(id!);
+        if (await existing(e.folder) !== e.folder) throw new RequestError(400,"folder_changed","The project folder changed. Check it again.");
+        const next = newId();
+        await jobs.run<SiteEvent,void>("site", next, send =>
+          recheckWebsite(e,pid!,next,sites,sitesFolder,send,()=>json(res,202,{site_check_id:next})));
+      },
       "GET examinations/:id": async (_req, res, [id]) => { const e = await reportWithLinks(await load(id!)); json(res, 200, jobs.isRunning("examination", id!) ? { ...e, status: "running" } : e); },
       "GET examinations/:id/events": async (req, res, [id]) => { const e = await load(id!); jobs.stream("examination", id!, req, res, { type: "done", step: e.summary, at: e.finished_at ?? e.started_at } as ExaminationEvent); },
       // Report-scoped chat: a grounded answer about THIS examination, streamed. Opt-in (off without a key);

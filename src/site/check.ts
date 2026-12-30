@@ -69,6 +69,15 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
     browser = await openBrowser();
     const context = await browser.newContext({ serviceWorkers: "block" });
     let origin = new URL(check.url).origin;
+    const recheck = check.recheck;
+    if (recheck) {
+      const local = origin;
+      context.on("response", response => {
+        const url = new URL(response.url());
+        if (url.origin === local && url.pathname === recheck.path) recheck.status = response.status();
+      });
+      check.limits.push("Rechecked the home page and its requests only. Links and control interactions were skipped.");
+    }
     const deadline = Date.now() + TIME_LIMIT_MS;
 
     const visit = async (url: string) => {
@@ -77,11 +86,11 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
       say(`Checked ${page.url}`, page.screenshots.desktop ?? undefined);
       // A page can change its own address, so the asked and the final address both count as visited.
       visited.add(url).add(page.url);
-      if (page.status && page.status < 400 && page.controls && (page.controls.forms || page.controls.buttons || page.controls.fields)) {
+      if (!recheck && page.status && page.status < 400 && page.controls && (page.controls.forms || page.controls.buttons || page.controls.fields)) {
         page.interactions = await inspectControls(browser!, page, folder, screenshotUrl, say, findings);
       }
       check.pages.push(page);
-      for (const href of links) {
+      for (const href of recheck ? [] : links) {
         let link: URL;
         try { link = new URL(href); } catch { continue; }
         if (!/^https?:$/.test(link.protocol)) continue;
@@ -147,7 +156,7 @@ export async function runSiteCheck(check: SiteCheck, request: SiteRequest, outpu
     if (refused.size) check.limits.push(`${refused.size} links to other sites refused the automated request, so they are not reported as broken: ${[...refused].slice(0, 5).join(", ")}`);
     if (droppedLinks) check.limits.push(`${droppedLinks} similar or extra links were left out`);
     check.limits.push(
-      "Automatic checks use desktop native constraints and selected offline clicks. Add flows for submissions, server validation and other actions",
+      ...(recheck ? [] : ["Automatic checks use desktop native constraints and selected offline clicks. Add flows for submissions, server validation and other actions"]),
       "Automatic rules find only some accessibility problems. Test the main pages with a keyboard as well",
       "Speed was measured once, from this computer and connection",
     );

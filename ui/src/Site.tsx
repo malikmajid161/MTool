@@ -1,3 +1,4 @@
+import {RecheckButton} from './RequestHelp';
 import { Welcome } from './Welcome';
 import { rememberRun } from './RunReturn';
 import { LiveWatch } from './LocalTools';
@@ -168,7 +169,17 @@ export function Site({ id = '' }: { id?: string }) {
           </div>
           {check && check.status!=='running' && <section className="review-scope" aria-label="Saved website check">
             <p>Saved on {new Date(check.started_at).toLocaleString()}. Screenshots reflect that visit.</p>
-            <button type="button" aria-expanded={rerun} onClick={()=>setRerun(!rerun)}>{rerun?'Cancel fresh check':'Run fresh check'}</button>
+            {check.recheck ? <>
+              <strong>{check.recheck.project} · {check.recheck.server}</strong>
+              <p>{check.recheck.path && <code>{check.recheck.path} · </code>}{check.recheck.status===null
+                ? 'No matching response observed. The earlier issue is still unconfirmed.'
+                : 'HTTP '+check.recheck.status+' observed in the browser'}</p>
+              <div className="source-bar">
+                <a href={'?examination='+encodeURIComponent(check.recheck.examination_id)+'#finding-'+encodeURIComponent(check.recheck.problem_id)}>Original finding</a>
+                <RecheckButton exam={check.recheck.examination_id} problem={check.recheck.problem_id}/>
+              </div>
+              <p>A new check starts the project in a fresh copy.</p>
+            </> : <button type="button" aria-expanded={rerun} onClick={()=>setRerun(!rerun)}>{rerun?'Cancel fresh check':'Run fresh check'}</button>}
             {rerun && <SiteForm initialUrl={check.url} start={start} busy={busy}/>}
           </section>}
           {!check && !error && <p role="status">Loading check…</p>}

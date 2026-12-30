@@ -465,7 +465,7 @@ export function ExaminationReport({
       {!running && (
         <div id="findings">
           {data.problems.length ? (
-            <Findings steps={data.steps} problems={data.problems} folder={data.folder}
+            <Findings examination={data.runs && data.status==='finished'?id:undefined} steps={data.steps} problems={data.problems} folder={data.folder}
               review={!data.last_repair && data.status==='finished' ? problem=>showRepair({report:id,problem}) : undefined} />
           ) : (
             <p>No findings recorded. Review coverage below.</p>

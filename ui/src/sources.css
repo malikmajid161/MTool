@@ -28,6 +28,7 @@
 .request-help p, .request-help li { margin:9px 0; }
 .workbench .request-help ol { padding-left:22px; list-style:decimal; display:block; }
 .workbench .request-help ol li { display:list-item; padding:0; border:0; background:none; }
+.request-help details { margin-top:14px; }
 .request-help pre { white-space:pre-wrap; }
 .report-history { margin-bottom:32px; }
 .workbench .report-history h1 { margin:0 auto 0 0; font-size:clamp(22px,3vw,30px); letter-spacing:-.035em; }

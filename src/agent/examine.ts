@@ -1,3 +1,4 @@
+import { siteOwner } from "./website-recheck.ts";
 import { recordVerification } from "./verify.ts";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -161,25 +162,16 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
     add({ id: `needs:${name}`, name: "Does the project say what it needs?", why: "A Python service without requirements.txt", tools: ["Mtool"], looks: (f) => f.endsWith(".py"), extra: s.imports.join(), runs: false, work: async () => ({ message: "requirements.txt is missing", area: { area: "delivery", status: "problems", message: "requirements.txt is missing" }, problems: [{ area: "delivery", severity: "problem", title: "Nobody can install this service, because requirements.txt is missing", why: "It works only on a computer where the packages happen to be there.", fix: `Write requirements.txt with these lines, taken from the imports: ${s.imports.join(", ")}`, place: placeAt(files, file, 1), evidence: [`Imported packages: ${s.imports.join(", ")}`], more_places: [] }] }) });
   }
   for (const site of u.sites) {
-    // Match an explicit Flask static directory to its own entry point, never an unrelated service.
-    const owners = u.services.filter(s => {
-      if (s.kind !== "Flask") return false;
-      const entry = join(s.folder, s.app.split(":")[0]!.replaceAll(".", "/") + ".py");
-      const source = files.find(f => resolve(root, f.file) === entry)?.text ?? "";
-      const directory = /\bFlask\s*\([^)]*?\bstatic_folder\s*=\s*["']([^"']+)["']/.exec(source)?.[1];
-      return directory && resolve(entry, "..", directory) === site.folder &&
-        /@\w+\.(?:route|get)\(\s*["']\/["']/.test(source);
-    });
-    const owner = owners.length === 1 ? owners[0] : undefined;
+    const owner = siteOwner(root, site.folder, u, files);
     add({
       id: `site:${site.name}`, name: `The pages in ${site.name === "." ? "the project" : site.name} in a real browser`,
-      why: owner ? "Flask serves this folder" : "The project has HTML pages without a build",
+      why: owner ? owner.kind+" serves this folder" : "The project has HTML pages without a build",
       tools: ["Playwright", "axe"], looks: any, runs: true,
       work: async () => {
         const c = await copy();
         let app: Awaited<ReturnType<typeof serveFolder>>;
         if (owner) {
-          if (owner.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: "The Flask service uses a fixed database. The browser check was not run." };
+          if (owner.fixed) return { problems: [], area: null, message: "", reason: "unsafe", blocked: "The "+owner.kind+" service uses a fixed database. The browser check was not run." };
           const python = await pythonFor(owner);
           if ("blocked" in python) return { problems: [], area: null, message: "", reason: "missing_packages", blocked: python.blocked };
           app = await startService(owner, join(c, owner.folder.slice(root.length + 1)), python.python);
@@ -192,7 +184,7 @@ function makePlan(u: Understanding, files: SourceFile[], root: string, copy: () 
           captures?.ids.push(check.site_check_id);
           const first = check.pages[0];
           const requests = check.pages.reduce((total, page) => total + page.metrics.requests, 0);
-          const context = `${owner ? "Flask" : "Static files"} · ${plural(requests, "browser request")}`;
+          const context = `${owner?.kind ?? "Static files"} · ${plural(requests, "browser request")}`;
           if (check.status !== "finished" || !first || first.error || !first.status)
             return { problems: [], area: null, message: "", reason: "failed", blocked: `${context}. The browser could not complete the page check.` };
           if (owner && (first.status === 401 || first.status === 403 || /\/(?:login|sign[-_]?in)(?:\/|$)/i.test(new URL(first.url).pathname))) {

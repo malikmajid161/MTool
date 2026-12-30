@@ -9,7 +9,7 @@ import { SourceCheck } from './Verification';
 import { planFor } from './FileHelp';
 import { ReportPicker, useReports, type SavedReport } from './SourceReports';
 
-type Details = {steps?:StepInfo[]; review_id?: string; examination_id?: string; revision?: string; problems: HealthProblem[]};
+type Details = {runs?:boolean; steps?:StepInfo[]; review_id?: string; examination_id?: string; revision?: string; problems: HealthProblem[]};
 export function InvestigationDesk() {
   const [refresh, retry] = useState(0);
   const {rows, error} = useReports(refresh);
@@ -89,7 +89,7 @@ function Evidence({report}: {report: SavedReport}) {
       {!!item.evidence?.length && <details><summary>Supporting evidence</summary><pre>{item.evidence.join('\n')}</pre></details>}
       {!place && !item.evidence?.length && !item.verification && <p>No source location recorded.</p>}
       <div className="source-step">3 · Next step</div>
-      {failedRequest(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <RequestHelp item={item} steps={data.steps}/> : item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
+      {failedRequest(item) && item.verification?.verdict!=='false-alarm' && !planFor(item as ExaminedProblem) ? <RequestHelp examination={data.runs?data.examination_id:undefined} item={item} steps={data.steps}/> : item.verification?.verdict==='false-alarm' ? <p>Review the reason above before making any changes.</p> : <>
         <strong>{item.preview?.status==='ready' || planFor(item as ExaminedProblem) ? 'Review the tested fix' : 'Manual change'}</strong>
         <p>{item.fix}</p>
         {item.preview?.status!=='ready' && !planFor(item as ExaminedProblem) && <p>{manualReason(item)}</p>}

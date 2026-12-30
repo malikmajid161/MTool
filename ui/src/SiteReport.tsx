@@ -47,7 +47,7 @@ export function SiteReport({ check }: { check: SiteCheck }) {
         ) : (
           <h1>{check.summary}</h1>
         )}
-        <p className="mono">{check.url}</p>
+        <p className="mono">{check.recheck ? check.recheck.project+' · temporary server' : check.url}</p>
         {check.error && <p role="alert">{check.error}</p>}
         {check.status === 'finished' && (
           <>

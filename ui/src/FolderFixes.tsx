@@ -97,7 +97,7 @@ export function FolderFixes({
               {!ready.includes(item) && <p>{item.why}</p>}
               {(() => {
                 const plan = planFor(item);
-                if (!plan && failedRequest(item)) return <RequestHelp item={item} steps={data.steps}/>;
+                if (!plan && failedRequest(item)) return <RequestHelp examination={data.runs?id:undefined} item={item} steps={data.steps}/>;
                 if (!plan || data.status !== 'finished')
                   return (
                     <>

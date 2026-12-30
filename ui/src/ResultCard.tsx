@@ -7,7 +7,7 @@ import { Location } from './ReportDetails';
 import './connected-folders.css';
 
 /** One look for the result of a folder, a repository and a website. */
-export interface CardFinding { evidence?:string[]; step?:string; verification?: HealthProblem['verification']; preview?: HealthProblem['preview']; id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: HealthProblem['place']; more?: HealthProblem['more_places']; repository?: string; revision?: string; link?: string }
+export interface CardFinding { examination?:string; evidence?:string[]; step?:string; verification?: HealthProblem['verification']; preview?: HealthProblem['preview']; id: string; severity: 'problem' | 'warning' | 'note'; title: string; why: string; /** What to change. */ fix?: string; /** Mtool prepared this change and tested it. */ tested?: boolean; proof?: string; place?: HealthProblem['place']; more?: HealthProblem['more_places']; repository?: string; revision?: string; link?: string }
 export interface CardCheck {
   id: string;
   name: string;
@@ -109,7 +109,7 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
               <p>{f.why}</p>
               <SourceCheck check={f.verification}/>
               {failedRequest(f) && !f.tested && f.verification?.verdict !== 'false-alarm' ?
-                <RequestHelp item={f} steps={[{id:c.id,message:c.message??''}]}/> : f.fix && f.verification?.verdict !== 'false-alarm' && <p className="connected-fix"><b>{f.preview?.status === 'ready' ? 'Tested preview ready' : f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
+                <RequestHelp examination={f.examination} item={f} steps={[{id:c.id,message:c.message??''}]}/> : f.fix && f.verification?.verdict !== 'false-alarm' && <p className="connected-fix"><b>{f.preview?.status === 'ready' ? 'Tested preview ready' : f.tested ? 'Tested fix ready' : 'Suggested change'}</b> {f.fix}</p>}
               {f.verification?.verdict !== 'false-alarm' && (f.preview || f.verification || f.tested) && <>
                 {!failedRequest(f) && !f.tested && f.preview?.status !== 'ready' && <strong className="manual-note">Manual change needed</strong>}
                 {f.preview?.status === 'ready' && <details className="finding-evidence">

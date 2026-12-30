@@ -366,7 +366,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     },
   };
   const setup = setupRoutes({ project: PROJECT, list: options.projectList ?? join(HOME, "mtool-output", "projects.json"), open: options.open, init: options.init }, { json, readBody, jobs });
-  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs, sitesFolder, address: () => `http://127.0.0.1:${(server.address() as AddressInfo | null)?.port ?? port}`, notify: options.notify }, options.memory);
+  const agent = examinationRoutes(options.output ? join(output, "examinations") : join(HOME, "mtool-output", "examinations"), { json, readBody, jobs, sites, sitesFolder, address: () => `http://127.0.0.1:${(server.address() as AddressInfo | null)?.port ?? port}`, notify: options.notify }, options.memory);
   const toolbox = toolboxRoutes(PROJECT, output, { json, readBody, sameProject, jobs });
   const table = Object.entries({ ...routes, ...toolbox.routes, ...setup, ...agent.routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];

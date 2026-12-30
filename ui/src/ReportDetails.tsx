@@ -27,9 +27,9 @@ export function Location({folder,file,line,label,revision}:{folder?:string;revis
   return href ? <a href={href} target={href.startsWith('https:')?'_blank':undefined} rel="noreferrer">{text}</a> : text;
 }
 
-type Actions={steps?:StepInfo[];folder?:string;revision?:string;review?:(id:string)=>void};
+type Actions={examination?:string;steps?:StepInfo[];folder?:string;revision?:string;review?:(id:string)=>void};
 function Finding({
-  folder,review,revision,steps,
+  folder,review,revision,steps,examination,
   item,
   first,
   all,
@@ -68,7 +68,7 @@ function Finding({
       </div>
       <SourceCheck check={item.verification}/>
       {p.introduced && <LastChange change={p.introduced} />}
-      {requestHelp ? <RequestHelp item={item} steps={steps}/> : <><div className="reason-pair">
+      {requestHelp ? <RequestHelp examination={examination} item={item} steps={steps}/> : <><div className="reason-pair">
         <div>
           <h4>Why it matters</h4>
           <p>{item.why}</p>
