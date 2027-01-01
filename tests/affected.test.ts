@@ -21,7 +21,7 @@ test("a column is chosen only with a reason", () => {
   assert.deepEqual(mapInputs([{ inputs: { breakfast: "true" }, row: { breakfast: true, paid: true } }], []), { breakfast: "breakfast" });
 });
 
-test("harmed records of a real database are found by repeating them, and nothing is changed", { timeout: 240_000 }, async () => {
+test("harmed records of a real database are found by repeating them, and nothing is changed", { timeout: process.platform === "win32" ? 600_000 : 240_000 }, async () => {
   const output = await mkdtemp(join(tmpdir(), "mtool-affected-")), real = await startPostgres(), c = new pg.Client({ connectionString: real.url });
   try {
     await c.connect();
