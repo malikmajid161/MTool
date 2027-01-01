@@ -7,11 +7,13 @@ type Node = { type: string; start: number; end: number; [key: string]: unknown }
 interface Edit { start: number; end: number; text: string }
 export type CodeFix = { changed: string; diff: string } | { reason: string };
 
-export const CODE_FIXES: Record<string, "reliability" | "database"> = {
+export const CODE_FIXES: Record<string, "reliability" | "database" | "structure"> = {
   "An error is caught and thrown away": "reliability",
   "A call to another service has no time limit": "reliability",
   "A lost database connection can stop the whole app": "reliability",
   "A value is written into the text of a query": "database",
+  "A test is switched off": "structure",
+  "Only one test runs, the others are switched off": "structure",
 };
 const JS = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
@@ -120,6 +122,25 @@ function queries(tree: Node, text: string, files: SourceFile[]): Edit[] | string
   return edits;
 }
 
+function testMarkers(tree: Node, text: string): Edit[] | string {
+  const edits: Edit[] = [];
+  for (const n of nodes(tree)) {
+    if (n.type !== "CallExpression") continue;
+    const callee = n.callee as Node;
+    if (callee?.type !== "MemberExpression") continue;
+    const base = callee.object as Node, prop = callee.property as Node;
+    if (base?.type !== "Identifier" || !["it", "test", "describe"].includes(name(base))) continue;
+    if (prop?.type !== "Identifier" || !["only", "skip"].includes(name(prop))) continue;
+    // Remove from the "." that starts the accessor up to (but not including) the "(" that opens the call.
+    // callee.end is the end of "<base>.<prop>", i.e. right before the "(" of the call — that is where we stop cutting.
+    const cutStart = base.end;
+    const cutEnd = callee.end;
+    if (text.slice(cutStart, cutEnd) !== `.${name(prop)}`) continue; // odd whitespace: safer to skip
+    edits.push({ start: cutStart, end: cutEnd, text: "" });
+  }
+  return edits;
+}
+
 /** A unified diff of the lines that the edits touch. */
 function show(file: string, text: string, edits: Edit[]): string {
   const old = text.split("\n"), at = (offset: number) => text.slice(0, offset).split("\n").length - 1;
@@ -149,7 +170,12 @@ export function codeFix(title: string, file: string, files: SourceFile[]): CodeF
   if (text === undefined) return { reason: `${file} could not be read again.` };
   const tree = read(file, text);
   if (!tree) return { reason: `${file} could not be parsed, so Mtool does not change it.` };
-  const made = title === "An error is caught and thrown away" ? emptyCatches(tree, text) : title === "A call to another service has no time limit" ? timeLimits(tree) : title === "A lost database connection can stop the whole app" ? poolErrors(tree) : queries(tree, text, files);
+  const made =
+    title === "An error is caught and thrown away" ? emptyCatches(tree, text)
+    : title === "A call to another service has no time limit" ? timeLimits(tree)
+    : title === "A lost database connection can stop the whole app" ? poolErrors(tree)
+    : title === "A test is switched off" || title === "Only one test runs, the others are switched off" ? testMarkers(tree, text)
+    : queries(tree, text, files);
   if (typeof made === "string") return { reason: made };
   if (!made.length) return { reason: "The code at this place is built in a way that Mtool does not change by itself." };
   const edits = made.sort((a, b) => a.start - b.start), changed = apply(text, edits);

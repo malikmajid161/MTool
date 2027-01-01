@@ -130,3 +130,22 @@ test("lint() runs Oxlint when it is installed and ESLint is not, and still skips
     await rm(bare, { recursive: true, force: true });
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("codeFix removes .only/.skip markers without touching anything else", async () => {
+  const { codeFix } = await import("../src/agent/code-repair.ts");
+  const file = "x.test.ts", text = [
+    'import { it, test, describe } from "node:test";',
+    'describe.only("unit", () => {',
+    '  it.only("adds", () => {});',
+    '  it.skip("this one later", () => {});',
+    '  test("this one runs", () => {});',
+    '});',
+  ].join("\n") + "\n";
+  const out = codeFix("A test is switched off", file, [{ file, text, lines: text.split("\n") }]);
+  assert.ok(!("reason" in out), `expected a fix, got: ${"reason" in out ? out.reason : ""}`);
+  assert.equal(out.changed.includes(".only("), false); assert.equal(out.changed.includes(".skip("), false);
+  assert.ok(out.changed.includes('describe("unit"')); assert.ok(out.changed.includes('it("adds"'));
+  assert.ok(out.changed.includes('it("this one later"')); assert.ok(out.changed.includes('test("this one runs"'));
+  // Diff mentions both removals
+  assert.ok(out.diff.includes("-") && out.diff.includes("+"));
+});
