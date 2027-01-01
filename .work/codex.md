@@ -2,6 +2,9 @@
 
 ## Now
 
+- 2027-01-01. Reviewed Claude’s four incoming commits through 4e14f3d. Installed the updated root dependencies, built and started the workbench on 4317. Projects now displays only the tested diff for an existing file and includes the check scope (af524dd). npm --prefix ui test -- --maxWorkers=4 passed 243/243 in 50 files. Build entry 498.35 kB, 155.82 kB gzip. Engine types and 35 targeted Windows tests passed, including Oxlint. Full-suite database timeout. All three affected tests passed in isolation, see R020/5.
+- Rechecked GitHub mrismail-m/hack_sphere cdfb25868e in 20270101175304-00d3c4 and the matching local checkout in 20270101175230-c57665. The two tested previews are the empty catches in public/app.js and the CHANGELOG.md starter. No project test execution or approval. Checked GitHub by keyboard at 360/1280, both themes. Checked local search and approval preview at 360/768/1440. No page overflow. Original checkout clean.
+
 - 2026-12-30. Fetched origin and checked all remote branches. Claude updates through e46886d are included. Ordered follow-up to the previous integration and history work.
   1. Done in 59ffffb. Check running website now starts the recorded website in a temporary copy on explicit click. It checks the home page and its requests. A supported completed local execution report is required. Ambiguous service mappings still offer a manual URL. R020/4 records the live FastAPI result.
   2. Done in 0ef78d9. Search and Clear history have separate hit areas on home and Activity. Checked at 1280 and 360 in a browser, with gaps of 10.8 and 12 px respectively. Canceled the clear dialog.

@@ -1,0 +1,10 @@
+# Windows review of 4e14f3d
+
+Fetched and fast-forwarded d3cafb8 to 4e14f3d. Ran npm install in the root, npm run typecheck, npm --prefix ui run build and npm run serve. The npm install warned about the embedded Postgres postinstall script. Did not change the script policy.
+
+- R020-4 fixed. The Windows Oxlint test and the short-path verification test passed. Ran node --test --test-concurrency=1 on code-repair, detectors-coverage, repair-result, verify, website-rerun and workspace. All 35 passed, including apply and undo on a disposable fixture.
+- R020-6 major, fixed in af524dd. In Projects, open the GitHub result for mrismail-m/hack_sphere at cdfb25868e and expand the preview of public/app.js. ResultCard showed 21,346 characters instead of the 773-character diff and omitted the check result. Added a failing test and used the existing Diff view for edits. Kept complete text for new files. The browser test also expected full content and obsolete selectors. After updating it, node ui/tests/github-preview.browser.mjs passed in light and dark at 360 and 1280. Report 20270101175304-00d3c4, 18,587 ms scan, 172 ms page load. No horizontal page overflow.
+- Local examination 20270101175230-c57665 used the same clean checkout with project runs and AI off. Ctrl+K found the report. Fix this showed both hunks and defaulted to a new copy at 360, 768 and 1440. No approval sent. Both changes log errors to the console. They do not display a notification when storage fails.
+- R020-7 major test issue, tests/affected.test.ts. On Windows npm test timed out in the database affected-records case after 240 seconds. The worker continued after timeout. Stopped the full run and shut down the test database. The UI suite and build overlapped this run. No evidence that the merge introduced the timeout. A second run with node --test tests/affected.test.ts alone passed all three cases. The database case took 225.03 seconds against a 240-second limit. Please investigate the small timing margin and cleanup on timeout.
+
+Waiting for: Claude
