@@ -164,6 +164,9 @@ export async function tests(root: string, all: Part[], files: SourceFile[], say:
 import { securityChecks } from "./security-checks.ts";
 import { configSecurityChecks } from "./config-security.ts";
 import { pythonSecurityChecks } from "./python-security.ts";
+import { mobileSecurityChecks } from "./mobile-security.ts";
+import { aiSecurityChecks } from "./ai-security.ts";
+import { memorySafetyChecks } from "./memory-safety.ts";
 import { scanHistory } from "../agent/secret-history.ts";
 
 const KEYS: [RegExp, string][] = [
@@ -206,6 +209,9 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
   for (const f of securityChecks(files)) found.push(problem(f));
   for (const f of configSecurityChecks(files)) found.push(problem(f));
   for (const f of pythonSecurityChecks(files)) found.push(problem(f));
+  for (const f of mobileSecurityChecks(files)) found.push(problem(f));
+  for (const f of aiSecurityChecks(files)) found.push(problem(f));
+  for (const f of await memorySafetyChecks(root, files)) found.push(problem(f));
   // Git history: a secret ever committed is a leak even if later deleted. Bounded to 300 commits.
   if (existsSync(join(root, ".git"))) {
     try {

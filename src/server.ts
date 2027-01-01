@@ -13,6 +13,7 @@ import { cloneRepository, parseRepository } from "./health/github.ts";
 import { newReview, runReview, type ReviewOptions } from "./health/review.ts";
 import { selfFlows, serveSelf } from "./self.ts";
 import { RequestError } from "./errors.ts";
+import { toSarif } from "./health/sarif.ts";
 import { askAi } from "./investigate/ai.ts";
 import { aiState } from "./team/client.ts";
 import { runTeam } from "./team/team.ts";
@@ -297,6 +298,7 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     },
 
     "GET health-reviews": async (_req, res) => json(res, 200, (await reviews.list()).map(({ review_id, project, status, verdict, summary, started_at }): HealthListItem => ({ review_id, project, status, verdict, summary, started_at }))),
+    "GET health-reviews/:id/sarif": async (_req, res, [id]) => { const review = await reviews.load(id!); if (!review) throw missing("review"); json(res, 200, toSarif(review)); },
     "POST health-reviews": async (req, res) => {
       const { repository, allow_runs, ai } = await readBody(req);
       const repo = repository === undefined || repository === null || repository === "" ? null : parseRepository(String(repository));
