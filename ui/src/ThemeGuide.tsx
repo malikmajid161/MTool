@@ -10,6 +10,13 @@ export function themeStorageFailure(item:HealthProblem) {
     /catch\s*\{\s*\}/.test(line) && /theme/i.test(place.lines.slice(Math.max(0,index-2),index+1).join(' '));
 }
 
+export function ThemeOutcome({item}:{item:HealthProblem}) {
+  if(!themeStorageFailure(item))return null;
+  return <p><strong>Check the user experience.</strong>{' '}
+    Block site storage and change the theme. Confirm the theme changes and a warning appears on screen.
+    A console log alone won’t tell users that saving failed.</p>;
+}
+
 const example = `catch {
   notify("Theme changed, but your preference could not be saved.", "rejected");
 }`;

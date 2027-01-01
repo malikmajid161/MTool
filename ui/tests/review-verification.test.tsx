@@ -90,3 +90,12 @@ it('shows only the tested lines and proof in a Projects code preview',async()=>{
   expect(screen.getByLabelText('Proposed change')).toHaveTextContent('-old line +new line');
   expect(screen.getByText('Source check passed. Tests did not run.')).toBeVisible();
 });
+
+it('separates source proof from user feedback on a failed theme save',async()=>{
+ stub({...problem,title:'An error is caught and thrown away',
+  place:{file:'app.js',line:3,first_line:3,lines:['try { localStorage.setItem("theme", next) } catch {}']},
+  preview:{status:'ready',file:'app.js',diff:'+console.error(error)',content:'example',checked:'Source checked.'}});
+ render(<SavedReview id="run1"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'See the tested fix'}));
+ expect(screen.getByText(/Block site storage and change the theme/)).toBeVisible();
+});

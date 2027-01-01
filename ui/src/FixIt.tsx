@@ -4,6 +4,7 @@ import type {HealthProblem} from '../../contracts/health';
 import {post} from './api';
 import {planFor} from './FileHelp';
 import {preview,starterTask} from './repairPreview';
+import {ThemeOutcome,themeStorageFailure} from './ThemeGuide';
 import {manualReason} from './RequestHelp';
 import './fix-it.css';
 
@@ -74,6 +75,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     {task && <p>{task}</p>}
     <Diff text={full}/>
     <p>{plan.retest}</p>
+    <ThemeOutcome item={item}/>
     {state.at==='ready'&&<>
       <fieldset className="fix-where"><legend>Where should Mtool make this change?</legend>
         <label><input type="radio" name={place} checked={copy} onChange={()=>setCopy(true)}/><span>In a new copy<small>Mtool creates <code>{folder}-mtool-fixes</code>, with a number if that name is taken. Your folder stays as it is.</small></span></label>
@@ -83,7 +85,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     </>}
     {state.at==='busy'&&<p role="status" className="fix-busy"><span className="connected-spin" aria-hidden="true"/>{state.undo?'Putting the original back…':'Making the change and running the check again…'}</p>}
     {state.at==='fixed'&&<div role="status" className="fix-result" data-result="fixed">
-      <strong>{task ? 'Starter created. The delivery check passed for this file.' : 'Fixed. The check ran again and no longer finds it.'}</strong>
+      <strong>{task ? 'Starter created. The delivery check passed for this file.' : themeStorageFailure(item) ? 'Source check passed. Check the on-screen warning separately.' : 'Fixed. The check ran again and no longer finds it.'}</strong>
       <p>{state.message}</p>
       <div>
         {state.report?<button type="button" className="primary" onClick={()=>open(state.report!,state.message)}>Open the new report</button>

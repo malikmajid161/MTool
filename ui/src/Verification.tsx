@@ -1,4 +1,4 @@
-import {ThemeGuide, themeStorageFailure} from './ThemeGuide';
+import {ThemeGuide, ThemeOutcome, themeStorageFailure} from './ThemeGuide';
 import './verification.css';
 import { useId, useState, type ReactNode } from 'react';
 import {starterTask} from './repairPreview';
@@ -43,6 +43,7 @@ export function RepositoryPreview({ item, location, checkout }: { item: HealthPr
         <strong>{change ? <>Tested in a copy · Change <code>{ready.file}</code></> : <>Create <code>{ready.file}</code> · {task ? 'Starter file' : 'Tested in a copy'}</>}</strong>
         {change ? <Diff text={change}/> : <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>}
         <p>{task ? 'Only the delivery check was tested in a copy. '+task : ready.checked || 'The delivery check no longer reported this finding after adding the file in a temporary copy.'}</p>
+        {change && <ThemeOutcome item={item}/>}
         <p>This report read a download of the repository, so nothing can change here. Choose the project folder on your computer. Mtool tests the change there and asks before it writes anything.</p>
         <button type="button" onClick={checkout}>Choose the folder on my computer</button>
       </> : <ByHand item={item} location={location} reason={reason} more={themeStorageFailure(item) ? <ThemeGuide item={item}/> : undefined}
