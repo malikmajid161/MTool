@@ -144,3 +144,17 @@ sirf approval-gated HTTP API par rehti hain.
 ## License
 
 MIT — dekhein [LICENSE](LICENSE). © 2026 Muhammad Majid Ali.
+
+## AI gateway: keep data on your machine
+
+When AI is off (no `GROQ_API_KEY` or `MTOOL_AI_KEY`), Mtool does nothing on the network for reviews. Static checks, detectors, repairs and reports are all local.
+
+When you turn AI on, everything that would leave the machine goes through an **egress gateway** you control from `.env`:
+
+- `MTOOL_AI_URL` — which service to call. Default is Groq. Point it at an OpenAI-compatible endpoint on your own machine (Ollama: `http://127.0.0.1:11434/v1`) or your company's internal proxy.
+- `MTOOL_AI_ALLOWED_HOSTS` — a comma list. The gateway refuses to send anywhere else. Set it to `127.0.0.1,my-company-proxy.local` to make sure Groq is never contacted, even by accident.
+- `MTOOL_AI_DRY_RUN=1` — the gateway logs what **would** be sent and returns a clear "no data left" marker. Nothing actually goes out. Useful for one-time audits.
+- `MTOOL_AI_AUDIT=/path/to/calls.jsonl` — one JSONL line per call with time, host, model, byte counts and token usage. Off by default; nothing is written without this variable.
+- `MTOOL_AI_LOG_BODIES=1` — add the (already sanitized) messages to the audit log, for a full record. Off by default, because the log would grow quickly.
+
+Every outbound message is **sanitized** first (credentials, AWS/GitHub/Stripe keys, JWTs, emails, public IPs removed; `127.0.0.1` kept). The test `tests/ai-gateway.test.ts` proves nothing leaks, even for crafted bodies.

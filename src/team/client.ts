@@ -3,8 +3,24 @@ import type { Investigation } from "../../contracts/investigation.ts";
 
 const TIMEOUT_MS = 60_000;
 const LONGEST_WAIT_S = 20;
-const SECRET = /((?:api[_-]?key|secret|token|password|passwd|authorization|private[_-]?key)["']?\s*[:=]\s*["'`]?)[^\s"'`,;]{6,}/gi;
-export const hideSecrets = (text: string) => text.replace(SECRET, "$1[removed]");
+const SECRET = /((?:api[_-]?key|secret|token|password|passwd|authorization|private[_-]?key|access[_-]?key|auth[_-]?token|bearer)\\?["\'`]?\s*[:=]\s*\\?["\'`]?)[^\s"\'`,;\\]{6,}/gi;
+const BEARER = /\b(Bearer|Token)\s+[A-Za-z0-9._\-]{12,}/g;
+const AWS_KEY = /\bAKIA[0-9A-Z]{16}\b/g;
+const GITHUB_PAT = /\bghp_[A-Za-z0-9]{20,}\b/g;
+const STRIPE = /\bsk_(?:live|test)_[A-Za-z0-9_]{6,}/g;
+const JWT = /\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b/g;
+const EMAIL = /\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b/g;
+const IPV4 = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
+/** Strong redaction applied to everything that might go over the network to an AI provider. */
+export const hideSecrets = (text: string) => text
+  .replace(SECRET, "$1[removed]")
+  .replace(BEARER, "$1 [removed]")
+  .replace(AWS_KEY, "[aws-key]")
+  .replace(GITHUB_PAT, "[github-pat]")
+  .replace(STRIPE, "[stripe-key]")
+  .replace(JWT, "[jwt]")
+  .replace(EMAIL, "[email]")
+  .replace(IPV4, (m) => m === "127.0.0.1" || m.startsWith("0.") ? m : "[ip]");
 
 /** Any service with an OpenAI-style chat API works. Groq is the default. */
 const config = () => ({
@@ -25,8 +41,54 @@ export interface Message { role: "system" | "user" | "assistant"; content: strin
 export interface Budget { calls: number; max_calls: number; tokens: number; max_tokens: number }
 export class AiError extends Error {}
 
+/** Where the AI provider answer is supposed to come from. Also guards egress: only allowed hosts are contacted, dry-run short-circuits, every call is audited. */
+function gatewayConfig() {
+  const { url } = config();
+  let host = "", port = "";
+  try { const u = new URL(url); host = u.hostname.toLowerCase(); port = u.port; } catch { /* invalid URL is caught at call time */ }
+  const allowed = (process.env.MTOOL_AI_ALLOWED_HOSTS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return {
+    host, port,
+    allowed,
+    dryRun: process.env.MTOOL_AI_DRY_RUN === "1" || process.env.MTOOL_AI_DRY_RUN === "true",
+    auditPath: process.env.MTOOL_AI_AUDIT ?? "",
+    logBodies: process.env.MTOOL_AI_LOG_BODIES === "1" || process.env.MTOOL_AI_LOG_BODIES === "true",
+  };
+}
+
+/** Writes one JSONL line to the audit file, if one is configured. Never blocks the call on a log failure. */
+async function auditLine(entry: Record<string, unknown>): Promise<void> {
+  const { auditPath } = gatewayConfig();
+  if (!auditPath) return;
+  try {
+    const { appendFile, mkdir } = await import("node:fs/promises"); const { dirname } = await import("node:path");
+    await mkdir(dirname(auditPath), { recursive: true });
+    await appendFile(auditPath, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+  } catch { /* audit is best-effort; the call proceeds */ }
+}
+
+/** If host allowlist is set, refuses any other host — including the default api.groq.com — so a company can lock Mtool to their own AI proxy. */
+function assertEgressAllowed(): void {
+  const { host, allowed } = gatewayConfig();
+  if (!allowed.length) return;
+  if (!host || !allowed.includes(host)) throw new AiError(`AI host ${host || "(none)"} is not in MTOOL_AI_ALLOWED_HOSTS. Configure the proxy or allow this host.`);
+}
+
+/** Final sanitation pass on every chat message the gateway is about to send out. */
+function sanitizeMessages(messages: Message[]): Message[] {
+  return messages.map((m) => ({ role: m.role, content: hideSecrets(m.content) }));
+}
+
 async function complete(messages: Message[], budget: Budget, signal: AbortSignal): Promise<string> {
   const { key, url, model } = config();
+  assertEgressAllowed();
+  const safe = sanitizeMessages(messages);
+  const bodyText = JSON.stringify({ model, messages: safe, temperature: 0.2, max_completion_tokens: 4000, response_format: { type: "json_object" } });
+  const { dryRun, logBodies, host } = gatewayConfig();
+  if (dryRun) {
+    await auditLine({ kind: "dry-run", host, model, bytes_sent: bodyText.length, messages: logBodies ? safe : undefined });
+    return JSON.stringify({ dry_run: true, note: "AI call skipped because MTOOL_AI_DRY_RUN is set. No data left this machine." });
+  }
   for (let attempt = 1; ; attempt++) {
     if (budget.calls >= budget.max_calls || budget.tokens >= budget.max_tokens) throw new AiError("The limit for AI calls was reached");
     budget.calls++;
@@ -34,7 +96,7 @@ async function complete(messages: Message[], budget: Budget, signal: AbortSignal
     try {
       response = await fetch(`${url}/chat/completions`, {
         method: "POST", signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]), headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_completion_tokens: 4000, response_format: { type: "json_object" } }),
+        body: bodyText,
       });
     } catch (e) {
       if (signal.aborted) throw new AiError("Stopped");
@@ -47,7 +109,9 @@ async function complete(messages: Message[], budget: Budget, signal: AbortSignal
     if (!response.ok) throw new AiError(response.status === 401 ? "The AI service refused the key" : response.status === 429 ? "The AI service reports that its limit is reached. Try again later" : `The AI service answered with status ${response.status}`);
     const body = (await response.json()) as { choices?: { message?: { content?: string } }[]; usage?: { total_tokens?: number } };
     budget.tokens += body.usage?.total_tokens ?? 0;
-    return body.choices?.[0]?.message?.content ?? "";
+    const content = body.choices?.[0]?.message?.content ?? "";
+    await auditLine({ kind: "chat", host, model, bytes_sent: bodyText.length, bytes_received: content.length, tokens: body.usage?.total_tokens ?? 0, messages: logBodies ? safe : undefined, answer: logBodies ? content : undefined });
+    return content;
   }
 }
 
@@ -59,13 +123,21 @@ async function complete(messages: Message[], budget: Budget, signal: AbortSignal
 export async function streamChat(messages: Message[], budget: Budget, signal: AbortSignal, onDelta: (text: string) => void): Promise<string> {
   const { key, url, model } = config();
   if (!key) throw new AiError("AI is off");
+  assertEgressAllowed();
+  const safe = sanitizeMessages(messages);
+  const { dryRun, logBodies, host } = gatewayConfig();
+  if (dryRun) {
+    await auditLine({ kind: "dry-run-stream", host, model, bytes_sent: JSON.stringify(safe).length, messages: logBodies ? safe : undefined });
+    onDelta("[Mtool dry-run: no data was sent to any AI provider. Set MTOOL_AI_DRY_RUN=0 to enable live calls.]");
+    return "[dry-run]";
+  }
   if (budget.calls >= budget.max_calls || budget.tokens >= budget.max_tokens) throw new AiError("The limit for AI calls was reached");
   budget.calls++;
   let response: Response;
   try {
     response = await fetch(`${url}/chat/completions`, {
       method: "POST", signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]), headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages, temperature: 0.2, max_completion_tokens: 2000, stream: true, stream_options: { include_usage: true } }),
+      body: JSON.stringify({ model, messages: safe, temperature: 0.2, max_completion_tokens: 2000, stream: true, stream_options: { include_usage: true } }),
     });
   } catch (e) {
     if (signal.aborted) throw new AiError("Stopped");
