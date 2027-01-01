@@ -145,6 +145,114 @@ function insecureRandom(file: string, text: string, ast: Node): Found[] {
   return found;
 }
 
+
+/** Open Redirect: res.redirect(userInput) / location.href = userInput without an allowlist-looking check nearby. */
+function openRedirect(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  for (const n of walk(ast)) {
+    if (n.type === "CallExpression") {
+      const callee = n.callee as Node; const name = calleeName(n);
+      if (name !== "redirect") continue;
+      const args = n.arguments as Node[]; const url = args[args.length - 1]; // express: res.redirect([status], url)
+      if (!looksLikeUserInput(url, text)) continue;
+      const root = memberRoot(callee); if (root !== "res" && root !== "response" && root !== "ctx" && root !== "reply") continue;
+      const window = text.slice(Math.max(0, n.start - 400), n.end);
+      if (/allowlist|whitelist|includes\(|startsWith\(|URL\(|new\s+URL|parseUrl/i.test(window)) continue;
+      found.push({ area: "security", severity: "problem", title: "A redirect target comes from user input without an allowlist check", why: "Attackers can send a link from your domain that sends people to their own phishing site (open redirect).", fix: "Resolve the value against a list of allowed destinations. Reject anything else.", evidence: [`${root}.redirect(…) at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+    }
+    if (n.type === "AssignmentExpression" && n.operator === "=") {
+      const left = n.left as Node;
+      if (left.type === "MemberExpression") {
+        const excerpt = text.slice(left.start, left.end);
+        if (!/\blocation\.(?:href|assign|replace)\b|\bwindow\.location\b/.test(excerpt)) continue;
+        if (!looksLikeUserInput(n.right as Node, text)) continue;
+        const window = text.slice(Math.max(0, n.start - 400), n.end);
+        if (/allowlist|whitelist|includes\(|startsWith\(|URL\(|new\s+URL/i.test(window)) continue;
+        found.push({ area: "security", severity: "problem", title: "A browser redirect target comes from user input without an allowlist check", why: "A script can send the visitor to an attacker's site (open redirect).", fix: "Resolve the value against a list of allowed destinations. Reject anything else.", evidence: [`${excerpt} = … at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+      }
+    }
+  }
+  return found;
+}
+
+/** SSRF: fetch / axios / request with a URL built from user input, no allowlist. */
+function ssrf(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  const NET = new Set(["fetch", "get", "post", "put", "delete", "patch", "request", "head"]);
+  for (const n of walk(ast)) {
+    if (n.type !== "CallExpression") continue;
+    const callee = n.callee as Node; const args = n.arguments as Node[];
+    if (!args.length) continue;
+    let name = "";
+    if (callee.type === "Identifier" && NET.has(String(callee.name))) name = String(callee.name);
+    else if (callee.type === "MemberExpression") {
+      const p = callee.property as Node, pname = p?.type === "Identifier" ? String(p.name) : "";
+      if (!NET.has(pname)) continue;
+      const root = memberRoot(callee); if (!["axios", "got", "http", "https", "needle", "superagent", "request", "client"].includes(root)) continue;
+      name = pname;
+    }
+    if (!name) continue;
+    const url = args[0]; if (!looksLikeUserInput(url, text)) continue;
+    const window = text.slice(Math.max(0, n.start - 400), n.end);
+    if (/allowlist|whitelist|\.includes\(|\.startsWith\(|new\s+URL\(|validUrl/i.test(window)) continue;
+    found.push({ area: "security", severity: "problem", title: "A server-side HTTP call uses a URL from user input", why: "An attacker can make the server call internal addresses or metadata services (server-side request forgery).", fix: "Parse the URL, compare it against a list of allowed hosts, and reject private/loopback IPs.", evidence: [`${name}(…) at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+  }
+  return found;
+}
+
+/** Catastrophic-backtracking regex: patterns with nested quantifiers on overlapping character classes. */
+function reDoS(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  const DANGER = /\(([^()?]*[+*][^()]*)\)[+*]|\(\?:([^()]*[+*][^()]*)\)[+*]|\[[^\]]*\][+*][^$]*\[[^\]]*\][+*]/;
+  for (const n of walk(ast)) {
+    if (n.type !== "RegExpLiteral") continue;
+    const pattern = String((n as { pattern?: string }).pattern ?? "");
+    if (!DANGER.test(pattern)) continue;
+    found.push({ area: "security", severity: "warning", title: "A regular expression can take very long on crafted input", why: "An attacker sends a short string that pins one CPU for seconds or minutes (regular-expression denial of service).", fix: "Rewrite the pattern with a possessive quantifier or split by a fixed character. For a fixed cap, use `RegExp(pat, 'u')` with a length check first.", evidence: [`/${pattern.slice(0, 80)}/ at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+  }
+  return found;
+}
+
+/** Prototype pollution: Object.assign({}, userInput), lodash.merge(target, userInput), deep merges without a guard. */
+function prototypePollution(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  for (const n of walk(ast)) {
+    if (n.type !== "CallExpression") continue;
+    const callee = n.callee as Node; const args = n.arguments as Node[];
+    let name = "";
+    if (callee.type === "MemberExpression") {
+      const p = callee.property as Node, root = memberRoot(callee);
+      const pname = p?.type === "Identifier" ? String(p.name) : "";
+      if ((root === "Object" && pname === "assign") || (root === "_" && (pname === "merge" || pname === "defaultsDeep")) || (root === "lodash" && (pname === "merge" || pname === "defaultsDeep"))) name = `${root}.${pname}`;
+    }
+    if (!name) continue;
+    if (!args.some((a) => looksLikeUserInput(a, text))) continue;
+    found.push({ area: "security", severity: "warning", title: `${name} takes user input directly, which can poison the object prototype`, why: "An attacker sends a key like `__proto__.admin = true` to change every object at once (prototype pollution).", fix: "Reject keys `__proto__`, `constructor`, `prototype` before the merge; or use `Object.create(null)` containers; or a library's safe-merge option.", evidence: [`${name}(…) at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+  }
+  return found;
+}
+
+/** CSRF: POST/PUT/DELETE/PATCH routes on Express/Fastify without a CSRF middleware visible anywhere in the project. */
+function csrf(files: SourceFile[]): Found[] {
+  const found: Found[] = [];
+  const hasCsrfMw = files.some((f) => /\b(csurf|csrf|doubleCsrfProtection|@fastify\/csrf|csrf-csrf|lusca)\b/.test(f.text));
+  if (hasCsrfMw) return [];
+  for (const f of files) {
+    if (!JS.test(f.file) || isTest(f.file)) continue;
+    const lines = f.text.split("\n");
+    lines.forEach((line, i) => {
+      const m = /\b(?:app|router|fastify|server)\.(post|put|delete|patch)\s*\(/.exec(line);
+      if (!m) return;
+      // If the call sets JSON API only (REST), CSRF is not always needed — but surface it as a warning, not a problem.
+      found.push({ area: "security", severity: "warning", title: "A state-changing route has no visible CSRF protection", why: "A form on another site can submit to this route as the signed-in visitor (cross-site request forgery).", fix: "Add csurf, @fastify/csrf, or csrf-csrf middleware, and check the token on every non-GET route. For an API that never accepts cookies, enforce that with CORS.", evidence: [`${m[1]!.toUpperCase()} at ${f.file}:${i + 1}`], place: placeAt(files, f.file, i + 1), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+    });
+  }
+  // Dedupe by file (too many lines in one file = one finding)
+  const byFile: Record<string, Found> = {};
+  for (const x of found) { const key = x.place?.file ?? ""; if (!byFile[key]) byFile[key] = x; }
+  return Object.values(byFile);
+}
+
 export function securityChecks(files: SourceFile[]): Found[] {
   const found: Found[] = [];
   for (const f of files) {
@@ -155,6 +263,12 @@ export function securityChecks(files: SourceFile[]): Found[] {
     found.push(...xss(f.file, f.text, ast));
     found.push(...unsafeDynamicCode(f.file, f.text, ast));
     found.push(...insecureRandom(f.file, f.text, ast));
+    found.push(...openRedirect(f.file, f.text, ast));
+    found.push(...ssrf(f.file, f.text, ast));
+    found.push(...reDoS(f.file, f.text, ast));
+    found.push(...prototypePollution(f.file, f.text, ast));
   }
+  // Project-wide checks
+  found.push(...csrf(files));
   return found;
 }
