@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {HealthProblem,SourceReceipt} from '../../contracts/health';
-import {auditFiles} from './evidence-review';
+import type {auditFiles} from './evidence-review';
 import {PathFilter} from './SourceList';
 
 type Audit=Awaited<ReturnType<typeof auditFiles>>;
@@ -9,6 +9,7 @@ export function EvidenceReview({id,receipt,problems,onPlan,revision}:{revision?:
   const [audit,show]=useState<Audit & {local?:string;matched?:string[]}>();
   const [source,label]=useState('');
   const [busy,checking]=useState(false);
+  const [failed,setFailed]=useState(false);
   const [limit,more]=useState(50);
   const [filter,search]=useState('');
   useEffect(()=>{
@@ -58,15 +59,17 @@ export function EvidenceReview({id,receipt,problems,onPlan,revision}:{revision?:
         const files=Array.from(e.target.files??[]);
         e.target.value='';
         if(!files.length)return;
-        checking(true);
+        checking(true);setFailed(false);
         try {
           const entries=files.map(file=>({path:file.webkitRelativePath.split('/').slice(1).join('/'),size:file.size,text:()=>file.text()})).filter(e=>!e.path.split('/').includes('.git'));
+          const {auditFiles}=await import('./evidence-review');
           show(await auditFiles(receipt.read,problems,entries));
           label('Selected folder · '+files[0].webkitRelativePath.split('/')[0]);
           search('');more(50);
-        } finally { checking(false); }
+        } catch { setFailed(true); } finally { checking(false); }
       }}/>
     </label>
+    {failed && <p role="alert">Could not compare that folder. Select it again to retry.</p>}
     <small role="status">{busy?'Checking evidence…':'Local comparison only. No uploads or project execution. Up to 5 MB of cited source text.'}</small>
   </section>;
 }
