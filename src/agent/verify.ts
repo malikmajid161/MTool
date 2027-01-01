@@ -244,6 +244,30 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
     } else if (/An outbound call uses http:\/\/ \(no TLS\)/.test(t)) {
       verdict = /["\'`]http:\/\//.test(target) ? "confirmed" : "needs-human";
       reason = verdict === "confirmed" ? "The http:// URL is still on this line." : "No http:// literal was found on the stated line.";
+    } else if (t === "pickle is used to deserialize data") {
+      verdict = /\b(?:pickle|cPickle|_pickle)\.(?:loads|load)\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "pickle.load(s) is still called here." : "No pickle call on the stated line.";
+    } else if (t === "yaml.load is called without SafeLoader") {
+      verdict = /\byaml\.load\s*\(/.test(target) && !/SafeLoader|safe_load|BaseLoader/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "yaml.load without a safe Loader is still here." : "A safe Loader is present or the call was not found.";
+    } else if (/subprocess is called with shell=True|os\.system is called with a built string/.test(t)) {
+      verdict = /shell\s*=\s*True|\bos\.system\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The shell call is still here." : "No shell call on the stated line.";
+    } else if (t === "Flask app.run is called with debug=True" || t === "DEBUG is set to True in code" || t === "SECRET_KEY is written in the code") {
+      verdict = /debug\s*=\s*True|DEBUG\s*=\s*True|SECRET_KEY\s*=\s*["\']/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The unsafe setting is still on this line." : "The setting was not found on the stated line.";
+    } else if (t === "A Python HTTP call disables TLS verification") {
+      verdict = /verify\s*=\s*False/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "verify=False is still on this call." : "verify=False not on the stated line.";
+    } else if (t === "A weak hash (MD5/SHA1) is used on a credential") {
+      verdict = /hashlib\.(?:md5|sha1)\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "A weak hash call is still here." : "No weak-hash call on the stated line.";
+    } else if (/Python (?:eval|exec)\(\.\.\.\) is called/.test(t)) {
+      verdict = /\b(?:eval|exec)\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "eval/exec is still called." : "No eval/exec call on the stated line.";
+    } else if (t === "random module is used for a value that protects access") {
+      verdict = /\brandom\./.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "A Python random call is still here." : "No random call on the stated line.";
     }
 
     findings.push({ id: p.id, title: p.title, severity: p.severity, verdict, reason, file, line, excerpt: target.slice(0, 200) });

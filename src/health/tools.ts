@@ -163,6 +163,7 @@ export async function tests(root: string, all: Part[], files: SourceFile[], say:
 }
 import { securityChecks } from "./security-checks.ts";
 import { configSecurityChecks } from "./config-security.ts";
+import { pythonSecurityChecks } from "./python-security.ts";
 
 const KEYS: [RegExp, string][] = [
   [/\bsk_live_[A-Za-z0-9]{10,}/, "Stripe"], [/\bAKIA[0-9A-Z]{16}\b/, "AWS"], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub"], [/\bgsk_[A-Za-z0-9]{30,}/, "Groq"], [/\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/, "OpenAI"], [/\bAIza[0-9A-Za-z_-]{35}\b/, "Google"], [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private"],
@@ -203,6 +204,7 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
   }
   for (const f of securityChecks(files)) found.push(problem(f));
   for (const f of configSecurityChecks(files)) found.push(problem(f));
+  for (const f of pythonSecurityChecks(files)) found.push(problem(f));
   return area("security", found, 1, "No stored secrets, no fixed database connection, no known unsafe code patterns", "");
 }
 
