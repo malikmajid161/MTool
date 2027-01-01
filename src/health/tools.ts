@@ -164,6 +164,7 @@ export async function tests(root: string, all: Part[], files: SourceFile[], say:
 import { securityChecks } from "./security-checks.ts";
 import { configSecurityChecks } from "./config-security.ts";
 import { pythonSecurityChecks } from "./python-security.ts";
+import { scanHistory } from "../agent/secret-history.ts";
 
 const KEYS: [RegExp, string][] = [
   [/\bsk_live_[A-Za-z0-9]{10,}/, "Stripe"], [/\bAKIA[0-9A-Z]{16}\b/, "AWS"], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub"], [/\bgsk_[A-Za-z0-9]{30,}/, "Groq"], [/\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/, "OpenAI"], [/\bAIza[0-9A-Za-z_-]{35}\b/, "Google"], [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private"],
@@ -205,6 +206,18 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
   for (const f of securityChecks(files)) found.push(problem(f));
   for (const f of configSecurityChecks(files)) found.push(problem(f));
   for (const f of pythonSecurityChecks(files)) found.push(problem(f));
+  // Git history: a secret ever committed is a leak even if later deleted. Bounded to 300 commits.
+  if (existsSync(join(root, ".git"))) {
+    try {
+      const history = scanHistory(root, 300);
+      const byKind = new Map<string, typeof history.secrets>();
+      for (const s of history.secrets) { const arr = byKind.get(`${s.kind}|${s.file}`) ?? []; arr.push(s); byKind.set(`${s.kind}|${s.file}`, arr); }
+      for (const [, arr] of byKind) {
+        const first = arr[0]!;
+        found.push(problem({ area: "security", severity: "problem", title: `${first.kind} was committed to Git history in ${first.file}`, why: "Anyone with the repository can read the value in past commits. The value is live even if the file is deleted now.", fix: `Rotate the key at the service. Use "git filter-repo --invert-paths --path ${first.file}" or BFG to remove the file from history, then push --force. Never commit secrets again — keep them in .env.`, evidence: [`${arr.length} commit${arr.length === 1 ? "" : "s"} touched this file with a secret of this kind, first at ${first.commit.slice(0, 8)} by ${first.author}`, `masked: ${first.masked}`] }));
+      }
+    } catch { /* git missing or the repo has no commits: silent */ }
+  }
   return area("security", found, 1, "No stored secrets, no fixed database connection, no known unsafe code patterns", "");
 }
 
