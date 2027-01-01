@@ -243,6 +243,42 @@ export function describeAudit(all: Record<string, Weakness>, file: string, folde
   });
 }
 
+/** Try pip-audit on a requirements.txt or pyproject.toml. Silent if pip-audit is not installed. */
+async function pipAudit(folder: string, files: SourceFile[]): Promise<Found[]> {
+  const reqs = ["requirements.txt", "pyproject.toml"].find((n) => existsSync(join(folder, n)));
+  if (!reqs) return [];
+  const { output, code } = await execute(["pip-audit", "--format", "json", "-r", reqs], folder, 90);
+  if (code !== 0 || !output.trim().startsWith("[")) return []; // pip-audit missing, or nothing to report
+  try {
+    const list = JSON.parse(output) as { name: string; version: string; vulns?: { id: string; fix_versions?: string[]; description?: string }[] }[];
+    const affected = list.filter((p) => (p.vulns ?? []).length);
+    if (!affected.length) return [];
+    const highest = affected.flatMap((p) => p.vulns ?? []).slice(0, 3);
+    const file = reqs;
+    return [{ area: "packages", severity: "problem", title: `${affected.length} Python dependenc${affected.length === 1 ? "y has" : "ies have"} known weaknesses`, why: `Affected: ${affected.slice(0, 5).map((p) => `${p.name}@${p.version}`).join(", ")}. ${highest[0]?.id ?? ""}.`, fix: `In ${folder}, update each affected package (e.g. ${affected.slice(0, 2).map((p) => `${p.name} to ${(p.vulns![0]!.fix_versions ?? ["a fixed version"])[0]}`).join("; ")}).`, evidence: affected.slice(0, 6).map((p) => `${p.name}@${p.version} → ${(p.vulns ?? []).map((v) => v.id).join(", ")}`), place: placeAt(files, file, 1), state: "new" as const, proof: "ran" as const, more_places: [] } as unknown as Found];
+  } catch { return []; }
+}
+
+/** Dependency confusion: a package file declares a scoped dependency (@org/...) without publishConfig.registry set. */
+function dependencyConfusion(file: string, folder: string, pkg: Record<string, unknown>, files: SourceFile[]): Found[] {
+  const deps = { ...((pkg.dependencies ?? {}) as Record<string, string>), ...((pkg.devDependencies ?? {}) as Record<string, string>) };
+  const WELL_KNOWN = new Set(["types", "typescript-eslint", "eslint", "babel", "rollup", "vitest", "vue", "angular", "nestjs", "nrwl", "nx", "storybook", "mui", "emotion", "radix-ui", "tailwindcss", "stripe", "playwright", "testing-library", "trpc", "tanstack", "apollo", "prisma", "vercel", "supabase"]);
+  const scopedPrivate: string[] = [];
+  for (const name of Object.keys(deps)) {
+    if (!name.startsWith("@")) continue;
+    const scope = name.slice(1).split("/")[0]!;
+    if (WELL_KNOWN.has(scope)) continue;
+    scopedPrivate.push(name);
+  }
+  if (!scopedPrivate.length) return [];
+  const publishRegistry = ((pkg.publishConfig ?? {}) as Record<string, unknown>).registry;
+  const npmrcPath = join(folder, ".npmrc");
+  const npmrc = existsSync(npmrcPath) ? String(files.find((f) => f.file === `${folder}/.npmrc` || f.file.endsWith("/.npmrc"))?.text ?? "") : "";
+  const hasRegistry = !!publishRegistry || /^@[^:]+:registry=/m.test(npmrc) || /^registry=/m.test(npmrc);
+  if (hasRegistry) return [];
+  return [{ area: "packages", severity: "warning", title: `Scoped dependencies look internal but have no private registry configured`, why: "If the same @scope/name exists on the public npm registry, an install can pull that public package instead of yours (dependency confusion).", fix: `Add "publishConfig": { "registry": "https://npm.<your-company>" } to package.json, and add "@${scopedPrivate[0]!.slice(1).split("/")[0]}:registry=…" to .npmrc.`, evidence: [`scoped packages: ${scopedPrivate.slice(0, 6).join(", ")}`, `in ${file}`], place: placeAt(files, file, 1), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found];
+}
+
 export async function packages(root: string, all: Part[], files: SourceFile[]): Promise<AreaReport> {
   const found: Found[] = [];
   let checked = 0, message = "The project has no package-lock.json";
@@ -255,6 +291,10 @@ export async function packages(root: string, all: Part[], files: SourceFile[]): 
     checked++;
     const file = `${part.name ? `${part.name}/` : ""}package.json`;
     if (Object.keys(report.vulnerabilities).length) found.push(describeAudit(report.vulnerabilities, file, part.name, files));
+    found.push(...dependencyConfusion(file, part.folder, part.pkg as Record<string, unknown>, files));
   }
+  // Python
+  const pyFound = await pipAudit(root, files);
+  if (pyFound.length) { found.push(...pyFound); checked++; }
   return area("packages", found, checked, "No known weaknesses", message);
 }
