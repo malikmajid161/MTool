@@ -1,6 +1,7 @@
 import {ThemeGuide, themeStorageFailure} from './ThemeGuide';
 import './verification.css';
 import { useId, useState, type ReactNode } from 'react';
+import {starterTask} from './repairPreview';
 import { ByHand, Diff } from './FixIt';
 import type { HealthProblem, HealthReview } from '../../contracts/health';
 
@@ -31,6 +32,7 @@ export function RepositoryPreview({ item, location, checkout }: { item: HealthPr
   const ready = preview.status === 'ready' && typeof preview.file === 'string' && preview.file.trim() &&
     typeof preview.content === 'string' && preview.content.trim() ? preview : undefined;
   const change = ready && typeof ready.diff === 'string' && ready.diff.trim() ? ready.diff : undefined;
+  const task = ready && !change && starterTask(ready.file);
   const reason = preview.status === 'unavailable' && typeof preview.reason === 'string' && preview.reason.trim()
     ? preview.reason : 'This preview is incomplete. Run a fresh check.';
   return <div className="fix-panel">
@@ -38,9 +40,9 @@ export function RepositoryPreview({ item, location, checkout }: { item: HealthPr
       onClick={() => setOpen(!open)}>{open ? 'Hide the fix' : ready ? 'See the tested fix' : 'How to fix it'}</button>
     <div id={panel} hidden={!open}>
       {open && (ready ? <>
-        <strong>{change ? <>Tested in a copy · Change <code>{ready.file}</code></> : <>Tested in a copy · Create <code>{ready.file}</code></>}</strong>
+        <strong>{change ? <>Tested in a copy · Change <code>{ready.file}</code></> : <>Create <code>{ready.file}</code> · {task ? 'Starter file' : 'Tested in a copy'}</>}</strong>
         {change ? <Diff text={change}/> : <pre aria-label="Proposed change" dir="ltr">{ready.content}</pre>}
-        <p>{ready.checked || 'The delivery check no longer reported this finding after adding the file in a temporary copy.'}</p>
+        <p>{task ? 'Only the delivery check was tested in a copy. '+task : ready.checked || 'The delivery check no longer reported this finding after adding the file in a temporary copy.'}</p>
         <p>This report read a download of the repository, so nothing can change here. Choose the project folder on your computer. Mtool tests the change there and asks before it writes anything.</p>
         <button type="button" onClick={checkout}>Choose the folder on my computer</button>
       </> : <ByHand item={item} location={location} reason={reason} more={themeStorageFailure(item) ? <ThemeGuide item={item}/> : undefined}

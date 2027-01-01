@@ -1,6 +1,8 @@
+import {starterTask} from './repairPreview';
 import type { Examination, RepairResult } from '../../contracts/examination';
 
 export function ChangeReceipt({data, result}: {data: Examination; result: RepairResult}) {
+  const task = starterTask(result.file);
   const before = result.source === data.examination_id;
   const copy = result.folder !== result.original;
   const matched = result.kind === 'matched';
@@ -21,6 +23,7 @@ export function ChangeReceipt({data, result}: {data: Examination; result: Repair
     {result.file === 'CHANGELOG.md' ?
       <p>{copy ? 'The copy' : 'The folder'} contains a starter file for release notes. This change only adds documentation.</p> :
       <p>Finding addressed · {result.title}</p>}
+    {task && <p>{task}</p>}
     <div className="change-path">
       <strong>{copy ? 'Changed copy' : 'Changed folder'}</strong>
       <code>{result.folder}</code>

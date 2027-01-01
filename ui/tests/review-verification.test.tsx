@@ -20,6 +20,7 @@ it('opens the reviewed change before asking for a folder and never applies a pre
   render(<SavedReview id="run1"/>);
   fireEvent.click(await screen.findByRole('button',{name:'See the tested fix'}));
   expect(screen.getByText(/## \[Unreleased\]/)).toBeVisible();
+  expect(screen.getByText(/Replace the sample entry/)).toBeVisible();
   expect(screen.getByText('Read the release history.')).toBeVisible();
   expect(screen.getByText('1 needs review')).toBeVisible();
   expect(screen.getByText('run.py').closest('a')).toHaveAttribute('href','https://github.com/org/service/blob/'+revision+'/run.py#L1');

@@ -1,4 +1,5 @@
 import { SourceCoverage } from './SourceList';
+import { starterTask } from './repairPreview';
 import { Diff } from './FixIt';
 import { RequestHelp, failedRequest } from './RequestHelp';
 import type { HealthProblem, HealthReview } from '../../contracts/health';
@@ -121,7 +122,7 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
                   {typeof f.preview.diff === 'string' && f.preview.diff.trim()
                     ? <Diff text={f.preview.diff}/>
                     : <pre>{f.preview.content}</pre>}
-                  <p>{f.preview.checked || 'Tested in a temporary copy. Open the finding to check your own folder.'}</p>
+                  <p>{f.preview.checked || (!f.preview.diff && starterTask(f.preview.file)) || 'Tested in a temporary copy. Open the finding to check your own folder.'}</p>
                 </details>}
                 {f.place && !!f.place.lines?.length && <details className="finding-evidence">
                   <summary>View source evidence</summary>

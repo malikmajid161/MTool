@@ -623,3 +623,17 @@ it('shows one manual finding with a focused theme fix and a way to test it',asyn
  expect(document.getElementById('repair-p1')).toBeVisible();
  expect(row).not.toBeVisible();
 });
+
+it('distinguishes adding a README starter from proving its instructions work',async()=>{
+ const item={...report.problems[0],title:'The project has no README',
+   preview:{status:'ready',file:'README.md',content:'# Project'},
+   repair:{plan_id:'r1',verified:true,diff:'+ create README.md (1 lines)\n\n# Project',retest:'Delivery check'}};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async (_,init)=>Response.json(init?.method==='POST'
+   ? {applied:{status:'applied',folder:'/apps/copy',message:'Added.'}}:{...report,problems:[item]}));
+ render(<ExaminationReport id="scan1" open={vi.fn()}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Fix this'}));
+ expect(screen.getByText(/Add real setup commands/)).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Approve and fix'}));
+ expect(await screen.findByText('Starter created. The delivery check passed for this file.')).toBeVisible();
+ expect(screen.queryByText(/^Fixed\./)).toBeNull();
+});

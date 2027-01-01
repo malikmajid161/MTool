@@ -3,7 +3,7 @@ import type {ExaminedProblem} from '../../contracts/examination';
 import type {HealthProblem} from '../../contracts/health';
 import {post} from './api';
 import {planFor} from './FileHelp';
-import {preview} from './repairPreview';
+import {preview,starterTask} from './repairPreview';
 import {manualReason} from './RequestHelp';
 import './fix-it.css';
 
@@ -48,6 +48,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
   if(stated&&(!header||header[1]!==stated.file||typeof stated.content!=='string'||!stated.content.trim()||plan.diff.slice(header[0].length)!==stated.content))
     return <p role="alert">The preview differs from the tested change. Recheck this folder before approval.</p>;
   if(!full)return <p role="status">Full preview unavailable. Approval disabled. Recheck this folder.</p>;
+  const task = header && starterTask(header[1]);
   const root='/api/examinations/'+encodeURIComponent(id)+'/problems/'+encodeURIComponent(item.id);
   async function apply() {
     set({at:'busy'});
@@ -69,7 +70,8 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     } catch(e) {set(before.at==='fixed'?{...before,message:before.message+' Undo did not work: '+(e as Error).message}:{at:'error',message:(e as Error).message})}
   }
   return <div className="fix-it" data-state={state.at}>
-    <strong className="copy-proof">Tested in a copy</strong>
+    <strong className="copy-proof">{task ? 'Starter file · Delivery check only' : 'Tested in a copy'}</strong>
+    {task && <p>{task}</p>}
     <Diff text={full}/>
     <p>{plan.retest}</p>
     {state.at==='ready'&&<>
@@ -81,7 +83,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     </>}
     {state.at==='busy'&&<p role="status" className="fix-busy"><span className="connected-spin" aria-hidden="true"/>{state.undo?'Putting the original back…':'Making the change and running the check again…'}</p>}
     {state.at==='fixed'&&<div role="status" className="fix-result" data-result="fixed">
-      <strong>Fixed. The check ran again and no longer finds it.</strong>
+      <strong>{task ? 'Starter created. The delivery check passed for this file.' : 'Fixed. The check ran again and no longer finds it.'}</strong>
       <p>{state.message}</p>
       <div>
         {state.report?<button type="button" className="primary" onClick={()=>open(state.report!,state.message)}>Open the new report</button>
