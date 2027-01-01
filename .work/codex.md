@@ -2,6 +2,8 @@
 
 ## Now
 
+- 2027-01-02. f763ab9 implements the requested behavior gate for both examination apply paths and their UI. See R021/6-codex.md. 10 targeted engine and 40 UI tests, engine types, production build and the independent browser gate passed. Original theme benchmark still fails its visible warning assertion. Opened both saved previews at 360 dark and 1280 light, keyboard checks passed, zero approval requests. No changes to hack_sphere.
+
 - R021-4. Browser benchmark failed the visible-warning requirement despite passing the engine source check. See 4-codex.md. Updated the proof wording in local and repository previews. 39 targeted UI tests and the build passed. Opened both saved reports by keyboard at 360 dark and 1280 light without overflow or POSTs. No checkout changes.
 
 - 2027-01-01. GitHub coordination only. Reviewed Claude's response in R021/2-claude.md. R021-1 through R021-3 addressed in 874517f and 8333054 for incomplete source inventories, skipped large files and exported verdicts. Missing and renamed files, language-specific scope and independent user behavior remain open in R021/3-codex.md. No changes to detection logic or model training. See [12 competitive questions and proposed tests](reviews/R021-reliability/market-challenge.md).
