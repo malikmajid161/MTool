@@ -1,6 +1,6 @@
 import { ReportStatus } from './ReportStatus';
 import { VerificationSummary } from './Verification';
-import {SourceList,StepInfo} from './SourceList';
+import {SourceCoverage,SourceList,StepInfo} from './SourceList';
 import {EvidenceReview} from './EvidenceReview';
 import {rememberRun} from './RunReturn';
 import { DisclosureIcon } from './DisclosureIcon';
@@ -262,6 +262,7 @@ export function ExaminationReport({
           />
         )}
         {alert}
+        {!running && <SourceCoverage receipt={data.sourceReceipt}/>}
         {!data.parts.length && scope}
         <p role="status">{data.summary}</p>
         <div className="report-numbers">

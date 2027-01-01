@@ -143,6 +143,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
     <ResultCard kind="folder" title={f.project} address={f.folder} folder={f.folder} status={LABEL[f.status]} watching={f.status === 'watching'} tone={f.status === 'error' ? 'error' : f.status === 'running' ? 'running' : 'idle'}
       reason={f.reason + (f.allow_runs ? ' · Tests and browser checks allowed' : ' · Source only')} message={f.message} live={f.status === 'queued' ? [] : live}
       now={active ? { step: f.step ?? (f.status === 'queued' ? 'Waiting for other work to finish. This one starts next.' : 'Starting'), done: finished, total: current?.steps.length } : undefined}
+      receipt={complete ? current.sourceReceipt : undefined}
       verification={complete ? current.verification : undefined}
     numbers={complete ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: current.sourceReceipt?.read.length, label: 'Files read' } : undefined}
       checks={current ? current.steps.map((s) => toCheck(s, current)) : []} open={(problem) => open(f.examination_id!, problem)}
@@ -159,8 +160,7 @@ function FolderCard({ state: f, live, open }: { state: ConnectedFolder; live?: L
       </p>}
       {current?.status === 'stopped' && <p role="status">Check stopped. Results are incomplete.</p>}
 
-      {complete && current.sourceReceipt?.read.length === 0 && <p>No source files were read. Other checks may still have results.</p>}
-      {complete && current.sourceReceipt?.limited && <p>Source file limit reached. Coverage is partial.</p>}
+      {complete && !current.sourceReceipt?.partial && !current.sourceReceipt?.limited && current.sourceReceipt?.read.length === 0 && <p>No source files were read. Other checks may still have results.</p>}
       {small > 0 && (
         <details className="connected-check">
           <summary><span className="connected-row"><Mark tone="pending" /><span>{plural(small, 'small change')} since this check</span><small>Not checked yet</small></span></summary>

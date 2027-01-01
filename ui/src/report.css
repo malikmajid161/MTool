@@ -618,3 +618,41 @@ dialog {max-width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;ba
   .recheck-note {display:block; margin:8px 0 0;}
   .workbench .manual-card h2 {font-size:18px;}
 }
+
+.source-coverage {
+  margin: 14px 0;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.workbench main .source-coverage > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.source-coverage > summary strong { color: var(--unstable); }
+.source-coverage > summary span, .omission span { color: var(--muted); }
+.source-coverage .read-count { display:inline-block; white-space:nowrap; }
+@media (max-width:540px) {
+  .source-coverage .read-count { display:block; }
+  .source-coverage > summary strong { display:block; width:100%; }
+}
+.source-coverage > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 4px auto;
+}
+.source-coverage[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.omission { padding: 12px 0; border-top: 1px solid var(--line); }
+.omission span { margin-left: 6px; font-variant-numeric: tabular-nums; }
+.omission p { margin: 4px 0; max-width: 68ch; }
+.omission ul { margin: 8px 0 0; padding-inline-start: 20px; overflow-wrap: anywhere; }

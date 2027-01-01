@@ -105,6 +105,7 @@ function GitHubCard({ item, unfold, again }: { item: Remote; unfold: boolean; ag
   return <ResultCard kind="github" title={item.target.split('/')[1] ?? item.target} address={'github.com/' + item.target} status={error ? 'Needs attention' : status(data?.status)} tone={error ? 'error' : tone(data?.status)}
     reason={`${time(data?.started_at ?? item.at)} · Repository review`} message={error || data?.error}
     live={live} now={running ? { step: step || data.summary || 'Starting' } : undefined}
+    receipt={data?.status === 'finished' ? data.sourceReceipt : undefined}
     verification={data?.status === 'finished' ? data.verification : undefined}
     numbers={data?.status === 'finished' ? { problems: count('problem'), warnings: count('warning'), notes: count('note'), covered: data.sourceReceipt?.read.length, label: 'Files read' } : undefined}
     checks={checks} unfold={unfold} open={(id) => location.assign(report + '#finding-' + encodeURIComponent(id))}

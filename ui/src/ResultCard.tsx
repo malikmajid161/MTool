@@ -1,3 +1,4 @@
+import { SourceCoverage } from './SourceList';
 import { Diff } from './FixIt';
 import { RequestHelp, failedRequest } from './RequestHelp';
 import type { HealthProblem, HealthReview } from '../../contracts/health';
@@ -24,12 +25,13 @@ export interface CardCheck {
 }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, verification, checks, folder, open, children, actions, unfold = true, watching = false }: {
+export function ResultCard({ kind, title, address, status, tone, reason, message, now, live = [], numbers, verification, receipt, checks, folder, open, children, actions, unfold = true, watching = false }: {
   /** Connected and waiting for the next change. */ watching?: boolean;
   kind: 'folder' | 'github' | 'website';
   title: string; address: string; status: string; tone: 'idle' | 'running' | 'error';
   reason: string; message?: string | null;
   now?: { step: string; done?: number; total?: number };
+  receipt?: HealthReview['sourceReceipt'];
   verification?: HealthReview['verification'];
   numbers?: { problems: number; warnings: number; notes: number; covered?: number; label: string };
   live?: LiveStep[]; checks: CardCheck[]; folder?: string; open: (finding: string) => void;
@@ -57,6 +59,7 @@ export function ResultCard({ kind, title, address, status, tone, reason, message
           ))}
         </div>
       )}
+      {!now && <SourceCoverage receipt={receipt}/>}
       {!now && <VerificationSummary result={verification}/>}
       {checks.length > 0 && (
         <details className="connected-list" open={unfold}>

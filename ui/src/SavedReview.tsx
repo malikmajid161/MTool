@@ -8,7 +8,7 @@ import { examine } from './ExaminationReport';
 import { RunRepositoryReview } from './RunRepositoryReview';
 import { Findings } from './ReportDetails';
 
-import {SourceList} from './SourceList';
+import {SourceCoverage,SourceList} from './SourceList';
 import {useState} from 'react';
 import {EvidenceReview,type LocalPlan} from './EvidenceReview';
 export function SavedReview({ id }: { id: string }) {
@@ -50,6 +50,7 @@ export function SavedReview({ id }: { id: string }) {
             </div>
             <small>Saved {new Date(data.started_at).toLocaleString()}</small>
           </div>
+          {data.status!=='running' && <SourceCoverage receipt={data.sourceReceipt}/>}
           {!unsupported && <ReportFlow data={data}/>}
           {review.active || review.events.length ? <ReviewStream id={id} review={review} /> :
             <p className="result-status" role="status">{data.summary}</p>}
