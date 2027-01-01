@@ -28,7 +28,8 @@ try{
     } finally {await browser.close()}
   `);
   for(const [expected,code] of [
-    ['failed',plan.changed],
+    ['failed',source.replace('catch {}','catch (error) { console.error(error); }')],
+    ['verified',plan.changed],
     ['verified',source.replace('catch {}','catch { document.querySelector("[role=alert]").textContent="We could not save your theme"; }')]
   ]){
     await put('app.js',code);

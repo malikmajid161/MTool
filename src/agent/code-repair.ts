@@ -30,12 +30,46 @@ function* nodes(node: Node): Generator<Node> {
 }
 const name = (n: unknown) => (n as Node)?.type === "Identifier" ? String((n as Node).name) : "";
 
+function savesTheme(block: Node): boolean {
+  const statements = block.body as Node[];
+  if (statements.length !== 1 || statements[0]?.type !== "ExpressionStatement") return false;
+  const call = statements[0].expression as Node;
+  if (call.type !== "CallExpression") return false;
+  const method = call.callee as Node;
+  if (method.type !== "MemberExpression" || method.computed || name(method.property) !== "setItem") return false;
+  const store = method.object as Node;
+  if (name(store) !== "localStorage" && !(store.type === "MemberExpression" && !store.computed &&
+      name(store.object) === "window" && name(store.property) === "localStorage")) return false;
+  const args = call.arguments as Node[], key = args[0];
+  return args.length === 2 && key?.type === "StringLiteral" && /(?:^|[-_.:])theme$/i.test(String(key.value));
+}
+
 function emptyCatches(tree: Node, text: string): Edit[] | string {
   const edits: Edit[] = [];
-  for (const n of nodes(tree)) if (n.type === "CatchClause") {
+  for (const statement of nodes(tree)) if (statement.type === "TryStatement" && statement.handler) {
+    const n = statement.handler as Node;
     const body = n.body as Node;
     if (text.slice(body.start + 1, body.end - 1).trim()) continue;
     if (n.param && !name(n.param)) return "The caught error is taken apart in the catch, so Mtool cannot name it safely.";
+    const block = statement.block as Node;
+    if (savesTheme(block) && name(n.param) !== "document") {
+      const indent = text.slice(text.lastIndexOf("\n", statement.start) + 1, statement.start).match(/^\s*/)?.[0] ?? "";
+      const lookup = 'document.querySelector("[data-theme-save-warning]")';
+      edits.push({ start: block.end - 1, end: block.end - 1,
+        text: `${text.slice(block.start, block.end - 1).trimEnd().endsWith(";") ? "" : ";"} if (typeof document !== "undefined") ${lookup}?.remove(); ` });
+      edits.push({ start: body.start, end: body.end, text: [
+        "{",
+        '  if (typeof document !== "undefined" && document.body) {',
+        `    const notice = ${lookup} || document.createElement("div");`,
+        '    notice.setAttribute("data-theme-save-warning", "");',
+        '    notice.setAttribute("role", "alert");',
+        '    notice.textContent = "We could not save your theme. It may reset when you reload.";',
+        '    document.body.prepend(notice);',
+        "  }",
+        "}",
+      ].join("\n" + indent) });
+      continue;
+    }
     const error = name(n.param) || "error";
     edits.push(n.param ? { start: body.start, end: body.end, text: `{ console.error(${error}); }` } : { start: n.start, end: n.end, text: `catch (${error}) { console.error(${error}); }` });
   }
