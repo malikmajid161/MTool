@@ -220,6 +220,18 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
     } else if (t === "A state-changing route has no visible CSRF protection") {
       verdict = /\.(?:post|put|delete|patch)\s*\(/.test(target) ? "confirmed" : "needs-human";
       reason = verdict === "confirmed" ? "The state-changing route is still declared here." : "The route was not found on the stated line.";
+    } else if (/jwt\.verify is called without an algorithms list|jwt\.verify allows the 'none' algorithm|jwt\.sign uses a short secret/.test(t)) {
+      verdict = /\b(?:jwt|jsonwebtoken)\.(verify|sign)\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The jwt call is still there." : "The jwt call was not found on the stated line.";
+    } else if (t === "An authentication-style route has no rate limit visible") {
+      verdict = /\.(?:post|put)\s*\(.*(login|signin|signup|register|reset|auth|verify|forgot|token)/i.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "An authentication-style route is still defined here." : "No matching route found on the stated line.";
+    } else if (t === "TLS certificate check is turned off" || t === "NODE_TLS_REJECT_UNAUTHORIZED is set to 0 in code") {
+      verdict = /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["\']0["\']/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "TLS verification is still turned off here." : "The unsafe setting was not found on the stated line.";
+    } else if (/An outbound call uses http:\/\/ \(no TLS\)/.test(t)) {
+      verdict = /["\'`]http:\/\//.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The http:// URL is still on this line." : "No http:// literal was found on the stated line.";
     }
 
     findings.push({ id: p.id, title: p.title, severity: p.severity, verdict, reason, file, line, excerpt: target.slice(0, 200) });

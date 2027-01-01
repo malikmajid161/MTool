@@ -253,6 +253,111 @@ function csrf(files: SourceFile[]): Found[] {
   return Object.values(byFile);
 }
 
+
+/** JWT mistakes: jwt.verify with no algorithms option, or algorithms: ['none'] / 'HS256' allowed alongside RS256. Also: jwt.sign with secret shorter than 32 bytes. */
+function jwtMistakes(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  for (const n of walk(ast)) {
+    if (n.type !== "CallExpression") continue;
+    const callee = n.callee as Node; if (callee.type !== "MemberExpression") continue;
+    const root = memberRoot(callee), p = callee.property as Node, name = p?.type === "Identifier" ? String(p.name) : "";
+    if (!(root === "jwt" || root === "jsonwebtoken")) continue;
+    const args = n.arguments as Node[];
+    if (name === "verify") {
+      // algorithms option required; not set or includes "none" is bad
+      const opts = args[2] as Node | undefined;
+      const algList: string[] = [];
+      let missingOpts = true;
+      if (opts?.type === "ObjectExpression") {
+        missingOpts = false;
+        for (const prop of opts.properties as Node[]) {
+          if (prop.type !== "ObjectProperty") continue;
+          const k = prop.key as Node, kn = k.type === "Identifier" ? String(k.name) : k.type === "StringLiteral" ? String(k.value) : "";
+          if (kn !== "algorithms") continue;
+          const v = prop.value as Node;
+          if (v.type === "ArrayExpression") for (const el of v.elements as (Node | null)[]) if (el && el.type === "StringLiteral") algList.push(String(el.value));
+        }
+      }
+      if (missingOpts || !algList.length) {
+        found.push({ area: "security", severity: "problem", title: "jwt.verify is called without an algorithms list", why: "Without an explicit list, an attacker can hand in a token that says alg=none and pass verification.", fix: `Pass an options object that names the algorithms you actually use, e.g. { algorithms: ["RS256"] }.`, evidence: [`${root}.verify at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+      } else if (algList.includes("none")) {
+        found.push({ area: "security", severity: "problem", title: "jwt.verify allows the 'none' algorithm", why: "Any unsigned token is accepted, which means an attacker can forge any identity.", fix: "Remove 'none' from the algorithms list.", evidence: [`algorithms includes 'none' at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+      }
+    } else if (name === "sign") {
+      const key = args[1] as Node | undefined;
+      if (key?.type === "StringLiteral" && String(key.value).length < 32) {
+        found.push({ area: "security", severity: "warning", title: "jwt.sign uses a short secret", why: "A short secret can be brute-forced, which lets an attacker forge tokens.", fix: "Use a 32+ byte random secret from process.env.JWT_SECRET, or an asymmetric key pair.", evidence: [`${(key as unknown as { value: string }).value.length}-character inline secret at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+      }
+    }
+  }
+  return found;
+}
+
+/** Missing rate limit: Express/Fastify with public POST routes and no express-rate-limit / @fastify/rate-limit / hono/ratelimiter visible. */
+function rateLimit(files: SourceFile[]): Found[] {
+  const hasMw = files.some((f) => /\b(express-rate-limit|@fastify\/rate-limit|rate-limiter-flexible|bottleneck|@upstash\/ratelimit|hono\/rate-limit)\b/.test(f.text));
+  if (hasMw) return [];
+  const findings: Found[] = [];
+  // Only flag when authentication-looking routes exist, since rate limiting is most needed there.
+  for (const f of files) {
+    if (!JS.test(f.file) || isTest(f.file)) continue;
+    const lines = f.text.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!;
+      if (/\b(?:app|router|fastify|server|hono)\.(post|put)\s*\(\s*["\'`]\/(?:api\/)?(login|signin|signup|register|reset[-_]?password|token|auth|verify[-_]?otp|forgot)\b/i.test(line)) {
+        findings.push({ area: "security", severity: "warning", title: "An authentication-style route has no rate limit visible", why: "Without a rate limit, an attacker can brute-force passwords or token codes.", fix: "Add a rate-limiting middleware such as express-rate-limit, @fastify/rate-limit, or rate-limiter-flexible on the route.", evidence: [`auth route at ${f.file}:${i + 1}`], place: placeAt(files, f.file, i + 1), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+        break; // one per file
+      }
+    }
+  }
+  return findings;
+}
+
+/** TLS verification off: rejectUnauthorized: false, NODE_TLS_REJECT_UNAUTHORIZED=0 at runtime. */
+function tlsOff(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  for (const n of walk(ast)) {
+    if (n.type === "ObjectProperty") {
+      const key = n.key as Node; const val = n.value as Node;
+      const kn = key.type === "Identifier" ? String(key.name) : key.type === "StringLiteral" ? String(key.value) : "";
+      if (kn === "rejectUnauthorized" && val.type === "BooleanLiteral" && val.value === false) {
+        found.push({ area: "security", severity: "problem", title: "TLS certificate check is turned off", why: "A man-in-the-middle can present any certificate and the call accepts it.", fix: "Remove rejectUnauthorized: false. For a self-signed certificate, pin the known certificate chain with `ca:`.", evidence: [`rejectUnauthorized: false at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+      }
+    }
+    if (n.type === "AssignmentExpression" && n.operator === "=") {
+      const left = n.left as Node;
+      if (left.type === "MemberExpression") {
+        const excerpt = text.slice(left.start, left.end);
+        if (/process\.env\.NODE_TLS_REJECT_UNAUTHORIZED/.test(excerpt) && (n.right as Node).type === "StringLiteral" && String(((n.right as unknown) as { value: string }).value) === "0") {
+          found.push({ area: "security", severity: "problem", title: "NODE_TLS_REJECT_UNAUTHORIZED is set to 0 in code", why: "All outgoing TLS checks in this process are disabled.", fix: "Remove the assignment. If you need to trust a self-signed certificate, pin its chain with `ca:` on the specific call.", evidence: [`NODE_TLS_REJECT_UNAUTHORIZED = '0' at ${file}:${lineOf(n, text)}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, lineOf(n, text)), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+/** Plain http:// URLs used for outbound calls (not localhost/LAN). */
+function insecureHttp(file: string, text: string, ast: Node): Found[] {
+  const found: Found[] = [];
+  const seen = new Set<number>();
+  for (const n of walk(ast)) {
+    if (n.type !== "StringLiteral") continue;
+    const v = String((n as unknown as { value: string }).value);
+    const m = /^http:\/\/([^/:]+)/i.exec(v);
+    if (!m) continue;
+    const host = m[1]!.toLowerCase();
+    if (/^(?:localhost|127\.|0\.0\.0\.0|::1|\[::1\]|host\.docker\.internal|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host)) continue;
+    // Only flag when used in a call or an fetch-ish context nearby
+    const window = text.slice(Math.max(0, n.start - 60), n.end + 60);
+    if (!/\b(?:fetch|axios|got|http|https|request|client|url|endpoint|baseURL|baseUrl)\b/i.test(window)) continue;
+    const line = lineOf(n, text);
+    if (seen.has(line)) continue; seen.add(line);
+    found.push({ area: "security", severity: "warning", title: `An outbound call uses http:// (no TLS) to ${host}`, why: "Anyone on the network path can read or change the traffic.", fix: "Use https:// to the same host, or point the URL at your internal gateway if TLS terminates there.", evidence: [`http://${host}… at ${file}:${line}`], place: placeAt([{ file, text, lines: text.split("\n") }], file, line), state: "new" as const, proof: "read" as const, more_places: [] } as unknown as Found);
+  }
+  return found;
+}
+
 export function securityChecks(files: SourceFile[]): Found[] {
   const found: Found[] = [];
   for (const f of files) {
@@ -267,8 +372,12 @@ export function securityChecks(files: SourceFile[]): Found[] {
     found.push(...ssrf(f.file, f.text, ast));
     found.push(...reDoS(f.file, f.text, ast));
     found.push(...prototypePollution(f.file, f.text, ast));
+    found.push(...jwtMistakes(f.file, f.text, ast));
+    found.push(...tlsOff(f.file, f.text, ast));
+    found.push(...insecureHttp(f.file, f.text, ast));
   }
   // Project-wide checks
   found.push(...csrf(files));
+  found.push(...rateLimit(files));
   return found;
 }

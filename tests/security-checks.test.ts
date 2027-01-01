@@ -72,3 +72,37 @@ test("csrf: POST/PUT/DELETE without any csrf middleware visible", () => {
   const out2 = securityChecks(files2).map((p) => p.title);
   assert.ok(!out2.some((x) => /CSRF protection/.test(x)));
 });
+
+test("jwt.verify without algorithms is flagged; with a clean list, quiet", () => {
+  const a = titles('import jwt from "jsonwebtoken"; app.get("/x", (req, res) => { const p = jwt.verify(req.headers.authorization, secret); res.json(p); });\n');
+  assert.ok(a.some((x) => /jwt.verify is called without an algorithms list/.test(x)), a.join("|"));
+  const b = titles('import jwt from "jsonwebtoken"; const p = jwt.verify(t, secret, { algorithms: ["RS256"] });\n');
+  assert.ok(!b.some((x) => /jwt.verify/.test(x)));
+  const c = titles('import jwt from "jsonwebtoken"; const p = jwt.verify(t, secret, { algorithms: ["none","RS256"] });\n');
+  assert.ok(c.some((x) => /'none' algorithm/.test(x)));
+  const d = titles('import jwt from "jsonwebtoken"; const t = jwt.sign({ id: 1 }, "short");\n');
+  assert.ok(d.some((x) => /short secret/.test(x)));
+});
+
+test("rate-limit: auth route with no rate-limit middleware anywhere", async () => {
+  const files = [f("server.js", "import express from 'express';\nconst app = express();\napp.post('/login', (req, res) => res.end());\n")];
+  const out = (await import("../src/health/security-checks.ts")).securityChecks(files).map((p) => p.title);
+  assert.ok(out.some((x) => /rate limit visible/.test(x)), out.join("|"));
+  const files2 = [files[0]!, f("mw.js", "import { rateLimit } from 'express-rate-limit';\nexport default rateLimit({ windowMs: 60000 });\n")];
+  const out2 = (await import("../src/health/security-checks.ts")).securityChecks(files2).map((p) => p.title);
+  assert.ok(!out2.some((x) => /rate limit visible/.test(x)));
+});
+
+test("tls off: rejectUnauthorized: false and NODE_TLS_REJECT_UNAUTHORIZED = '0'", () => {
+  const a = titles('import https from "https"; const agent = new https.Agent({ rejectUnauthorized: false });\n');
+  assert.ok(a.some((x) => /TLS certificate check is turned off/.test(x)));
+  const b = titles('process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";\n');
+  assert.ok(b.some((x) => /NODE_TLS_REJECT_UNAUTHORIZED is set to 0/.test(x)));
+});
+
+test("insecure http url to a public host is flagged; localhost is not", () => {
+  const a = titles('const r = await fetch("http://api.example.com/v1/x");\n');
+  assert.ok(a.some((x) => /http:\/\/ \(no TLS\) to api\.example\.com/.test(x)));
+  const b = titles('const r = await fetch("http://localhost:3000/api");\n');
+  assert.ok(!b.some((x) => /http:\/\/ \(no TLS\)/.test(x)));
+});
