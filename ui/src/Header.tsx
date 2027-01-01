@@ -15,6 +15,16 @@ export function Header() {
       return 'system';
     }
   });
+  const [saveFailed, setSaveFailed] = useState(false);
+  function chooseTheme(value: Theme) {
+    setTheme(value);
+    try {
+      localStorage.setItem('mtool-theme', value);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
@@ -23,11 +33,6 @@ export function Header() {
     };
     apply();
     media.addEventListener('change', apply);
-    try {
-      localStorage.setItem('mtool-theme', theme);
-    } catch {
-      /* Theme remains usable without storage. */
-    }
     return () => media.removeEventListener('change', apply);
   }, [theme]);
   const [wide,setWide] = useState(() => matchMedia('(min-width: 1240px)').matches);
@@ -79,7 +84,7 @@ export function Header() {
     ...shown.map(([title, url, icon]) => ({id:'page:'+url, group:'Go to', title, icon, href:destination(url)})),
     ...(hosted ? [] : [{id:'site', group:'Actions', title:'Test steps on a website', icon:pages[3][2], href:'?site'}]),
     {id:'chat', group:'Actions', title:'Ask the Mtool assistant', icon:'M5 4h14q3 0 3 3v8q0 3-3 3H9l-6 4V7q0-3 2-3ZM7 9h11M7 13h7', run:openChat},
-    ...(['light','dark','system'] as const).filter(value => value !== theme).map(value => ({id:'theme:'+value, group:'Actions', title:{light:'Use the light theme',dark:'Use the dark theme',system:'Follow the system theme'}[value], icon:'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18', run:()=>setTheme(value)})),
+    ...(['light','dark','system'] as const).filter(value => value !== theme).map(value => ({id:'theme:'+value, group:'Actions', title:{light:'Use the light theme',dark:'Use the dark theme',system:'Follow the system theme'}[value], icon:'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18', run:()=>chooseTheme(value)})),
   ];
   const brand = (
     <a className="brand" href="/" aria-label="Mtool home">
@@ -149,7 +154,7 @@ export function Header() {
               return (
                 <label key={value} title={name}>
                   <input type="radio" name="appearance" value={value}
-                    checked={theme === value} onChange={() => setTheme(value)} />
+                    checked={theme === value} onChange={() => chooseTheme(value)} />
                   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
                     stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
                     <path d={[
@@ -165,6 +170,10 @@ export function Header() {
           </div>
         </fieldset>
       </header>
+      {saveFailed && <div className="theme-warning" role="alert">
+        We could not save your theme. It may reset when you reload.
+        <button type="button" onClick={() => chooseTheme(theme)}>Try again</button>
+      </div>}
       {!hosted && <RunReturn/>}
     </>
   );

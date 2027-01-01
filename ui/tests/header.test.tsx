@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Header } from '../src/Header';
 
 it.each([
@@ -52,4 +52,23 @@ it('keeps navigation in a dismissible popover instead of reserving a rail',()=>{
 it('uses the Mtool app mark on the home link', () => {
   render(<Header />);
   expect(screen.getByRole('link',{name:'Mtool home'}).querySelector('img')).toHaveAttribute('src','/mtool.svg');
+});
+
+it('keeps the selected theme, warns on a failed save and clears the warning after recovery', () => {
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw Error('blocked') });
+  try {
+    render(<Header />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not save your theme/i);
+    expect(localStorage.getItem('mtool-theme')).toBeNull();
+    write.mockRestore();
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    expect(localStorage.getItem('mtool-theme')).toBe('light');
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally {
+    write.mockRestore();
+    localStorage.removeItem('mtool-theme');
+  }
 });

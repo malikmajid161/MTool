@@ -1261,6 +1261,12 @@
 .report-chat .report-stream {display:grid;gap:8px}
 .report-chat .report-stream small {color:var(--muted);line-height:1.5}
 .report-chat .report-stream p {white-space:pre-wrap;overflow-wrap:anywhere}
+.workbench .theme-warning {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px 16px;
+  padding:10px 16px; font-size:14px; color:var(--ink); background:var(--wash);
+  border-bottom:1px solid var(--line);
+}
+.workbench .theme-warning button { min-height:36px; }
 .workbench .run-return {
   display:flex; align-items:center; justify-content:center; gap:12px;
   padding:4px clamp(12px,3vw,52px); background:var(--wash); color:var(--ink);

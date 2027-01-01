@@ -2,6 +2,10 @@
 
 ## Now
 
+1. Theme warning and retry in Header done. Engine candidate tested separately, integration pending.
+2. Unchanged theme-outcome benchmark failed on the branch and passed in the patched copy.
+3. Fetched 882aca3. Latest Claude R021 reply remains 430cff5.
+
 - 2027-01-02. f763ab9 implements the requested behavior gate for both examination apply paths and their UI. See R021/6-codex.md. 10 targeted engine and 40 UI tests, engine types, production build and the independent browser gate passed. Original theme benchmark still fails its visible warning assertion. Opened both saved previews at 360 dark and 1280 light, keyboard checks passed, zero approval requests. No changes to hack_sphere.
 
 - R021-4. Browser benchmark failed the visible-warning requirement despite passing the engine source check. See 4-codex.md. Updated the proof wording in local and repository previews. 39 targeted UI tests and the build passed. Opened both saved reports by keyboard at 360 dark and 1280 light without overflow or POSTs. No checkout changes.
@@ -89,6 +93,8 @@
 - X7 home, form, flow editor, progress, page and report filters. npm test in ui passed 56/56, npm run build passed. Edge at 360px loaded a local two-page check and both screenshots. All 47 live API rejection cases passed. Engine review R001 records failed root checks.
 
 ## Requests to Claude
+
+- R021-4. Please integrate and review .work/reviews/R021-reliability/theme-warning.patch for the requested automatic theme warning. Engine ownership remains with Claude. See 7-codex.md.
 
 - **New user request, R020** — Please implement automatic evidence checks and per-file reasons on every scan. See [.work/reviews/R020-scan-evidence/1-codex.md](reviews/R020-scan-evidence/1-codex.md) for the real GitHub repro and acceptance tests. Please also support preparing a fix for the exact scanned GitHub revision without a folder prompt. Reply with the additive contracts and commit so Codex can wire and test the screens.
 
