@@ -93,6 +93,25 @@ export async function visitPage(o: VisitOptions): Promise<Visit> {
     if (here.protocol === "https:" && insecure.size) {
       findings.add({ key: "mixed", category: "security", severity: "problem", title: "A secure page asks for insecure files", impact: "Browsers block these files, so parts of the page can be missing.", fix: "Change the addresses from http to https.", page_id: id, evidence: [...insecure], occurrences: insecure.size });
     }
+    if (response && !isLocalHost(here.hostname)) {
+      const headers = response.headers();
+      const lc = (k: string) => headers[k.toLowerCase()] ?? "";
+      if (here.protocol === "https:" && !lc("strict-transport-security")) findings.add({ key: "hsts " + id, category: "security", severity: "warning", title: "The page does not set Strict-Transport-Security (HSTS)", impact: "Browsers do not know to force HTTPS next time. A downgrade attack is easier.", fix: "Send Strict-Transport-Security: max-age=31536000; includeSubDomains.", page_id: id, evidence: [result.url] });
+      if (!lc("content-security-policy") && !lc("content-security-policy-report-only")) findings.add({ key: "csp " + id, category: "security", severity: "note", title: "The page has no Content-Security-Policy", impact: "If a script is injected, the browser has no allowlist to block it (XSS containment missing).", fix: "Send Content-Security-Policy with a conservative allowlist of script-src, style-src and img-src.", page_id: id, evidence: [result.url] });
+      if (!lc("x-content-type-options")) findings.add({ key: "xcto " + id, category: "security", severity: "note", title: "X-Content-Type-Options is missing", impact: "Browsers may guess file types, which can turn an upload into an executable page.", fix: "Send X-Content-Type-Options: nosniff.", page_id: id, evidence: [result.url] });
+      if (lc("x-powered-by")) findings.add({ key: "xpoweredby " + id, category: "security", severity: "note", title: "X-Powered-By header leaks the server technology", impact: `"${lc("x-powered-by")}" tells attackers which exploits to try.`, fix: "Remove the X-Powered-By header in your server or reverse proxy.", page_id: id, evidence: [`X-Powered-By: ${lc("x-powered-by")}`] });
+      // Cookies on the first response
+      const cookies = (response.headersArray ? await response.headersArray().catch(() => [] as { name: string; value: string }[]) : []).filter((h) => h.name.toLowerCase() === "set-cookie");
+      for (const c of cookies) {
+        const cookieLine = c.value.split(";").map((s) => s.trim()); const name = cookieLine[0]!.split("=")[0]!;
+        const flags = new Set(cookieLine.slice(1).map((f) => f.toLowerCase().split("=")[0]!));
+        const missing: string[] = [];
+        if (here.protocol === "https:" && !flags.has("secure")) missing.push("Secure");
+        if (!flags.has("httponly")) missing.push("HttpOnly");
+        if (!cookieLine.some((f) => /^samesite=/i.test(f))) missing.push("SameSite");
+        if (missing.length) findings.add({ key: `cookie ${name} ${id}`, category: "security", severity: "warning", title: `Cookie "${name}" is missing ${missing.join(", ")}`, impact: `Without ${missing.join(", ")}, the cookie is more reachable from scripts or cross-site requests.`, fix: `Add ${missing.join(" + ")} to the Set-Cookie header. For a session cookie: Set-Cookie: <name>=...; Secure; HttpOnly; SameSite=Lax.`, page_id: id, evidence: [`${c.value.slice(0, 200)} at ${result.url}`] });
+      }
+    }
     if (!read.description) findings.add({ key: "description", category: "content", severity: "note", title: "The page has no description", impact: "Search engines choose their own text for the result.", fix: "Add a meta description of one or two sentences.", page_id: id, evidence: [result.url] });
     if (!read.viewport) findings.add({ key: "viewport", category: "mobile_layout", severity: "problem", title: "The page is not set up for phones", impact: "Phones show a small, zoomed-out desktop page.", fix: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to the page head.', page_id: id, evidence: [result.url] });
 
