@@ -4,8 +4,8 @@ import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { CodePlace, SourceOmission } from "../../contracts/health.ts";
 
 export interface SourceFile { file: string; text: string; lines: string[] }
-const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results"]);
-const TEXT = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".ejs", ".hbs", ".css", ".scss", ".json", ".sql", ".py", ".php", ".rb", ".go", ".rs", ".java", ".kt", ".cs", ".c", ".cc", ".cpp", ".h", ".dart", ".swift", ".sh", ".yml", ".yaml", ".toml"]);
+const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results", "deps", "third_party", "third-party", "external", "extern"]);
+const TEXT = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".ejs", ".hbs", ".css", ".scss", ".json", ".sql", ".py", ".php", ".rb", ".go", ".rs", ".java", ".kt", ".cs", ".c", ".cc", ".cpp", ".h", ".dart", ".swift", ".sh", ".yml", ".yaml", ".toml", ".tf", ".dockerfile"]);
 /** Program code, in any language that the rules can read as text. */
 export const ANY_CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|py|php|rb|go|rs|java|kt|cs|c|cc|cpp|h|dart|swift)$/;
 const MARKUP = new Set([".tsx", ".jsx", ".html", ".vue", ".svelte", ".ejs", ".hbs", ".js", ".php"]);

@@ -162,6 +162,7 @@ export async function tests(root: string, all: Part[], files: SourceFile[], say:
   return area("tests", found, checked, "All tests pass", "The project has no test script");
 }
 import { securityChecks } from "./security-checks.ts";
+import { configSecurityChecks } from "./config-security.ts";
 
 const KEYS: [RegExp, string][] = [
   [/\bsk_live_[A-Za-z0-9]{10,}/, "Stripe"], [/\bAKIA[0-9A-Z]{16}\b/, "AWS"], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, "GitHub"], [/\bgsk_[A-Za-z0-9]{30,}/, "Groq"], [/\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/, "OpenAI"], [/\bAIza[0-9A-Za-z_-]{35}\b/, "Google"], [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, "private"],
@@ -201,6 +202,7 @@ export async function security(root: string, files: SourceFile[]): Promise<AreaR
     if (line) found.push(problem({ area: "security", severity: "warning", title: "The database connection is fixed in the code", why: "Tests and other computers would use the same database, and the password is visible in the code.", fix: "Read the connection from process.env.DATABASE_URL.", place: placeAt(files, f.file, line) }));
   }
   for (const f of securityChecks(files)) found.push(problem(f));
+  for (const f of configSecurityChecks(files)) found.push(problem(f));
   return area("security", found, 1, "No stored secrets, no fixed database connection, no known unsafe code patterns", "");
 }
 

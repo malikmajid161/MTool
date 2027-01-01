@@ -106,11 +106,23 @@ function checkLinksToMissingFile(_line: string, root: string, problem: AnyProble
   if (!m) return "needs-human";
   const target = m[1]!.trim();
   // If any of these exist, the engine was wrong.
-  const candidates = [target, target + ".md", target + ".mdx", target.replace(/\.html$/, ".md"), target + "/index.md", target + "/README.md"];
-  for (const candidate of candidates) {
-    const clean = candidate.replace(/^\//, "");
-    for (const prefix of ["", "docs/", "docs/.vitepress/public/", "docs/public/", "public/", "static/", "src/"]) {
-      if (existsSync(join(root, prefix, clean))) return "false-alarm";
+  const pageDir = problem.place ? problem.place.file.split("/").slice(0, -1).join("/") : "";
+  // Relative link: only accept a file that actually resolves from the page's folder (skipping ./).
+  if (!target.startsWith("/")) {
+    const rel = target.replace(/^\.\//, "");
+    const candidates = [rel, rel + ".md", rel + ".mdx", rel.replace(/\.html$/, ".md"), rel + "/index.md", rel + "/README.md"];
+    for (const candidate of candidates) {
+      const resolved = pageDir ? pageDir + "/" + candidate : candidate;
+      if (existsSync(join(root, resolved.split("/").reduce((a: string[], s) => s === ".." ? (a.slice(0, -1)) : s === "." ? a : [...a, s], [] as string[]).join("/")))) return "false-alarm";
+    }
+  } else {
+    // Absolute link: try under known documentation-site roots only.
+    const clean = target.replace(/^\//, "");
+    const candidates = [clean, clean + ".md", clean + ".mdx", clean.replace(/\.html$/, ".md"), clean + "/index.md", clean + "/README.md"];
+    for (const candidate of candidates) {
+      for (const prefix of ["docs/", "docs/.vitepress/public/", "docs/public/", "docs/static/", "public/", "static/", "website/static/", "site/static/"]) {
+        if (existsSync(join(root, prefix, candidate))) return "false-alarm";
+      }
     }
   }
   // Pictures are commonly carried under a public or assets tree. If the basename exists somewhere under the project, it is likely the same file.
