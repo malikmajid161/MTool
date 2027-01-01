@@ -70,7 +70,7 @@ test("wrong alarms seen in real public projects stay away", async () => {
   const { security } = await import("../src/health/tools.ts");
   const f = (file: string, text: string) => ({ file, text, lines: text.split("\n") });
   const files = [f("a.php", `$q = "UPDATE users SET password = '$pass_new' WHERE id = 1";\n$token = "userid:2";`)];
-  assert.deepEqual((await security(".", files)).problems.filter((p) => /secret/i.test(p.title)), [], "a PHP variable is not a secret (DVWA)");
+  assert.deepEqual((await (async () => { const { mkdtemp, rm } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path"); const r = await mkdtemp(join(tmpdir(), "mtool-sec-")); try { return await security(r, files); } finally { await rm(r, { recursive: true, force: true }); } })()).problems.filter((p) => /secret/i.test(p.title)), [], "a PHP variable is not a secret (DVWA)");
   assert.deepEqual(reliability([f("A.cs", "try { x(); } catch (TaskCanceledException)\n{\n}")]).problems, [], "a cancelled task is expected (eShop)");
   assert.equal(structure([f("static/jquery.js", "/*!\n * jQuery JavaScript Library v3.2.1\n */\n" + "x\n".repeat(9000))]).result.status, "not_checked", "a library is not the project's code (dvpwa)");
   assert.equal(reliability([f("a.rs", "fn main() {}")]).result.status, "not_checked", "no rule reads Rust errors, so no clean result (hexyl)");

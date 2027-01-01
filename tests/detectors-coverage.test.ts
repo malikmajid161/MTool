@@ -61,7 +61,7 @@ test("security does not call form attributes, labels and test values secrets (se
     `const labels = { password: "Passwort", token: "Enter your token here" };`,
   ].join("\n");
   const files = [{ file: "src/a.tsx", text, lines: text.split("\n") }];
-  assert.deepEqual((await security(".", files)).problems.filter((p) => /secret/i.test(p.title)), []);
+  assert.deepEqual((await (async () => { const { mkdtemp, rm } = await import("node:fs/promises"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path"); const r = await mkdtemp(join(tmpdir(), "mtool-sec-")); try { return await security(r, files); } finally { await rm(r, { recursive: true, force: true }); } })()).problems.filter((p) => /secret/i.test(p.title)), []);
 });
 
 test("SQL joined with a value is found in Python and JavaScript, safe queries are not", async () => {
