@@ -190,6 +190,21 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
       verdict = checkNoLicence(root); reason = verdict === "false-alarm" ? "A LICENSE/COPYING file or a license field was found on a second reading." : "No license file or field found on a second reading.";
     } else if (t === "The project has no README") {
       verdict = checkNoReadme(root); reason = verdict === "false-alarm" ? "A README file was found on a second reading." : "No README found on a second reading.";
+    } else if (t === "A file path comes from user input without a safe-path check") {
+      verdict = /\bfs\.(read|write|create|open|unlink|rm)[A-Za-z]*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The line still calls fs with a value, without a visible containment check." : "No fs call found on the stated line.";
+    } else if (t === "A shell command is built from user input") {
+      verdict = /\b(exec|execSync|spawn|spawnSync|execFile|execFileSync)\s*\(/.test(target) && /\+|\$\{/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The call still builds its command string with a value." : "No string concatenation around the call on the stated line.";
+    } else if (t.endsWith("innerHTML is set from user input") || t.endsWith("outerHTML is set from user input") || t === "dangerouslySetInnerHTML receives user input") {
+      verdict = /innerHTML\s*=|dangerouslySetInnerHTML\s*=\s*\{\{/.test(target + next) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The assignment is still there." : "The assignment was not found on the stated line.";
+    } else if (t === "eval is called" || t === "new Function(...) is used" || /is called with a string, which runs as code/.test(t)) {
+      verdict = /\beval\s*\(|new\s+Function\s*\(|setTimeout\s*\(\s*["\'`]|setInterval\s*\(\s*["\'`]/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The unsafe dynamic-code call is still there." : "The call was not found on the stated line.";
+    } else if (t === "Math.random is used for a value that protects access") {
+      verdict = /Math\.random\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "Math.random is still used for a security-sensitive value." : "Math.random not found on the stated line.";
     }
 
     findings.push({ id: p.id, title: p.title, severity: p.severity, verdict, reason, file, line, excerpt: target.slice(0, 200) });
