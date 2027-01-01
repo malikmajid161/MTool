@@ -80,3 +80,12 @@ it('shows why an empty catch needs a decision before any automatic action',async
  expect(screen.getByText(/An empty catch can be intentional/)).toBeVisible();
  expect(screen.queryByRole('button',{name:'See the tested fix'})).toBeNull();
 });
+it('shows only the tested lines and proof in a Projects code preview',async()=>{
+  stub({...problem,preview:{status:'ready',file:'public/app.js',content:'unrelated whole file',diff:'-old line\n+new line',checked:'Source check passed. Tests did not run.'}});
+  render(<RemoteCard item={{kind:'github',id:'run1',target:'org/service',at:'2026-12-29'}} unfold again={vi.fn()}/>);
+  fireEvent.click(await screen.findByText('Delivery'));
+  fireEvent.click(screen.getByText('Preview public/app.js'));
+  expect(screen.queryByText('unrelated whole file')).toBeNull();
+  expect(screen.getByLabelText('Proposed change')).toHaveTextContent('-old line +new line');
+  expect(screen.getByText('Source check passed. Tests did not run.')).toBeVisible();
+});

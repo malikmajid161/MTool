@@ -1,3 +1,4 @@
+import { Diff } from './FixIt';
 import { RequestHelp, failedRequest } from './RequestHelp';
 import type { HealthProblem, HealthReview } from '../../contracts/health';
 import { SourceCheck, VerificationSummary } from './Verification';
@@ -114,8 +115,10 @@ function Check({ check: c, folder, open }: { check: CardCheck; folder?: string; 
                 {!failedRequest(f) && !f.tested && f.preview?.status !== 'ready' && <strong className="manual-note">Manual change needed</strong>}
                 {f.preview?.status === 'ready' && <details className="finding-evidence">
                   <summary>Preview {f.preview.file}</summary>
-                  <pre>{f.preview.content}</pre>
-                  <p>Tested in a temporary copy. Open the finding to check your own folder.</p>
+                  {typeof f.preview.diff === 'string' && f.preview.diff.trim()
+                    ? <Diff text={f.preview.diff}/>
+                    : <pre>{f.preview.content}</pre>}
+                  <p>{f.preview.checked || 'Tested in a temporary copy. Open the finding to check your own folder.'}</p>
                 </details>}
                 {f.place && !!f.place.lines?.length && <details className="finding-evidence">
                   <summary>View source evidence</summary>

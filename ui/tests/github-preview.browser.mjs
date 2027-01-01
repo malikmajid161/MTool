@@ -46,14 +46,18 @@ try {
         await button.press('Enter');
         if(p.preview.status==='ready') {
           const diff=card.locator('pre[aria-label="Proposed change"]');
-          assert.equal(await diff.textContent(),p.preview.content);
+          const shown=await diff.textContent();
+          if(p.preview.diff) {
+            assert.equal(shown.trimEnd(),p.preview.diff.trimEnd());
+            assert.ok(await card.getByText(p.preview.checked,{exact:true}).isVisible());
+          } else assert.equal(shown,p.preview.content);
           assert.ok(await diff.isVisible());
           await diff.evaluate(el=>el.scrollIntoView({block:'center'}));
           if(process.env.MTOOL_SHOTS) await page.screenshot({path:process.env.MTOOL_SHOTS+'/preview-'+width+'-'+colorScheme+'.png'});
-        } else if(await card.locator('.repository-preview .manual-advice').count()){
+        } else if(await card.locator('.fix-panel .manual-advice').count()){
           await card.getByText('Show code example').click();
           assert.ok(await card.getByLabel('Example catch block').isVisible());
-        } else assert.equal(await card.locator('.repository-preview p').innerText(),p.preview.reason);
+        } else assert.ok(await card.locator('.by-hand').getByText(p.preview.reason,{exact:true}).isVisible());
         assert.equal(await page.locator('#checkout-repair[open]').count(),0);
       }
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
