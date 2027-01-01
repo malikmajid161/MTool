@@ -5,8 +5,13 @@ const mark = { problem: "PROBLEM", warning: "WARNING", note: "NOTE" };
 
 export function healthReport(r: HealthReview): string {
   if (r.status === "error") return `# Health review of ${r.project}\n\nThe review could not finish. ${r.error}\n`;
-  const out = [`# Health review of ${r.project}`, "", `**${VERDICT[r.verdict!]}.** ${r.summary}`, "", "| Area | Result |", "| --- | --- |", ...r.areas.map((a) => `| ${a.area} | ${a.status === "not_checked" ? "Not checked. " : ""}${a.message.replace(/\|/g, "\\|")} |`), "", "## What to fix, most important first"];
+  const out = [`# Health review of ${r.project}`, "", `**${r.verdict ? VERDICT[r.verdict] : "No overall verdict"}.** ${r.summary}`, "", "| Area | Result |", "| --- | --- |", ...r.areas.map((a) => `| ${a.area} | ${a.status === "not_checked" ? "Not checked. " : ""}${a.message.replace(/\|/g, "\\|")} |`)];
+  if (r.sourceReceipt) {
+    const { read, seen, limited } = r.sourceReceipt;
+    out.push("", read.length + " of " + seen + " files read by the source reader." + (limited ? " Inventory stopped at the file limit." : ""));
+  }
   if (r.revision) out.push("", "Reviewed commit " + r.revision);
+  out.push("", "## What to fix, most important first");
   for (const p of r.problems) {
     out.push("", `### ${p.id}. ${p.title}`, "", `${mark[p.severity]}, ${p.area}${p.place ? `, **${p.place.file}:${p.place.line}**${p.place.certainty === "likely" && p.area !== "opinion" ? " (most likely place)" : ""}` : ""}`);
     if (p.verification) out.push("", "Source verification · " + p.verification.verdict + " · " + p.verification.reason);

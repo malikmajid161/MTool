@@ -302,7 +302,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     say("Reading what the project is made of");
     e.survey = await survey(root).catch(() => undefined);
     // A project Mtool cannot read line by line (Go, Rust, Java, ...) is still a project if it ships a check or the companion saw code.
-    if (!files.length && !findChecks(root).length && !(e.survey?.languages.length)) throw new Error("There is no source code in this folder");
+    if (!files.length && !findChecks(root).length && !(e.survey?.languages.length)) throw new Error(receipt.seen ? "No supported source files were read. Review the file types and sizes below." : "There is no source code in this folder");
     const copy = async () => { copied ??= (say("Making a copy without secrets, where everything runs"), workingCopy(root)); return (await copied).root; };
     const plan = makePlan(u, files, root, copy, say, e.limits, options.sitesFolder ? {folder:options.sitesFolder,ids:e.siteCheckIds=[]} : undefined), found: { step: string; problem: Found }[] = [], finished = new Set<string>();
     e.steps = plan.map((x): ExaminationStep => ({ id: x.id, name: x.name, why: x.why, status: "waiting", message: "", reason: null, tools: x.tools, found: 0, duration_ms: 0 }));
@@ -335,7 +335,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
 
     say("Connecting the results");
     found.splice(0, found.length, ...joinCauses(found, root, files, u.packages.map((x) => x.name).filter(Boolean)));
-    const { states, fixed } = compare(memory, found, finished, now);
+    const { states, fixed } = compare(memory, found, finished, now, receipt.partial ? new Set(receipt.read) : undefined);
     e.fixed = fixed;
     const groups = new Map<string, { step: string; problem: Found; names: string[] }>();
     for (const { step, problem } of found) { const k = `${problem.area}/${problem.severity}/${problem.title}`, g = groups.get(k), name = nameOf(problem); if (!g) groups.set(k, { step, problem: { ...problem, more_places: [...problem.more_places] }, names: [name] }); else { g.names.push(name); if (problem.place) g.problem.more_places.push({ file: problem.place.file, line: problem.place.line }); } }
@@ -374,6 +374,11 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
     const skipped = e.steps.filter((x) => x.status === "blocked" || x.status === "skipped").length;
     // A short look must not sound like a clean result.
     if (skipped) { e.summary += `. ${skipped} of ${plural(e.steps.length, "step")} ${e.steps.some(s => s.status === "blocked") ? "were skipped or blocked" : "did not run"}`; if (e.verdict === "healthy") e.verdict = null; }
+    if (receipt.partial) {
+      if (e.verdict === "healthy") e.verdict = null;
+      e.summary += ". Partial source coverage.";
+      e.limits.push("Some files were outside the source review. Earlier issues in unread files remain unverified.");
+    }
     e.status = options.signal?.aborted ? "stopped" : "finished";
     e.limits.push("Results cover only the checks that ran. Skipped and blocked checks remain untested.");
   } catch (error) { Object.assign(e, { status: "error", summary: "The project could not be examined", error: (error as Error).message }); }

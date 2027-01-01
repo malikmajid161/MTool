@@ -36,7 +36,7 @@ export const RULES = sha(["../health", "."].flatMap((folder) => { const url = ne
 export const keyOf = (id: string, files: SourceFile[], extra: string, rules = RULES) => sha(`${VERSION}|${rules}|${id}|${extra}|${files.map((f) => `${f.file}:${sha(f.text)}`).join("|")}`);
 
 /** Compares this look with all earlier ones. Only a step that worked this time can call its own problems fixed. */
-export function compare(memory: Memory, found: { step: string; problem: Found }[], finished: Set<string>, now: string): { states: Map<string, "new" | "known" | "returned">; fixed: FixedProblem[] } {
+export function compare(memory: Memory, found: { step: string; problem: Found }[], finished: Set<string>, now: string, readOnPartialRun?: ReadonlySet<string>): { states: Map<string, "new" | "known" | "returned">; fixed: FixedProblem[] } {
   const states = new Map<string, "new" | "known" | "returned">(), fixed: FixedProblem[] = [];
   for (const { step, problem } of found) {
     const name = nameOf(problem), old = memory.problems[name];
@@ -44,6 +44,12 @@ export function compare(memory: Memory, found: { step: string; problem: Found }[
     states.set(name, !old ? "new" : old.fixed_at ? "returned" : "known");
     memory.problems[name] = { title: problem.title, file: problem.place?.file ?? null, severity: problem.severity, step, first_seen: old?.first_seen ?? now, fixed_at: null };
   }
-  for (const [name, p] of Object.entries(memory.problems)) if (!p.fixed_at && !states.has(name) && finished.has(p.step)) { p.fixed_at = now; fixed.push({ title: p.title, file: p.file, severity: p.severity, first_seen: p.first_seen, fixed_at: now }); }
+  for (const [name, p] of Object.entries(memory.problems)) {
+    if (p.fixed_at || states.has(name) || !finished.has(p.step)) continue;
+    // A step can complete while a formerly readable file falls outside the new scan.
+    if (p.file && readOnPartialRun && !readOnPartialRun.has(p.file)) continue;
+    p.fixed_at = now;
+    fixed.push({ title: p.title, file: p.file, severity: p.severity, first_seen: p.first_seen, fixed_at: now });
+  }
   return { states, fixed };
 }

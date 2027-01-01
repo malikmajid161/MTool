@@ -1,7 +1,7 @@
 import { unityRoot, generatedUnity } from "../agent/unity-scope.ts";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { CodePlace } from "../../contracts/health.ts";
+import type { CodePlace, SourceOmission } from "../../contracts/health.ts";
 
 export interface SourceFile { file: string; text: string; lines: string[] }
 const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", "coverage", "vendor", "mtool-output", "mtool-recipes", "test-results"]);
@@ -19,26 +19,49 @@ export const foreign = (f: SourceFile) => /\.min\.js$|(^|\/)(vendor|third[-_]?pa
 export async function readSource(root: string): Promise<SourceFile[]> {
   return (await readWithReceipt(root)).files;
 }
+// Common supporting files can have their own checks outside the source reader.
+// An unrecognised extension is a gap, even when other files were readable.
+const RESOURCE = /\.(?:md|mdx|rst|txt|png|jpe?g|gif|webp|bmp|ico|avif|mp[34]|wav|ogg|woff2?|ttf|otf|pdf|lock)$/i;
+const SUPPORT = /^(?:license|copying|notice|readme|changelog|\.gitignore|\.gitattributes|\.editorconfig)$/i;
 export async function readWithReceipt(root: string) {
   const unity = unityRoot(root);
   let seen=0, excluded=0, limited=false;
   const files: SourceFile[] = [];
+  const groups = new Map<SourceOmission["reason"], SourceOmission>();
+  function omit(reason: SourceOmission["reason"], path: string) {
+    let group = groups.get(reason);
+    if (!group) {
+      group = { reason, count: 0, examples: [] };
+      groups.set(reason, group);
+    }
+    group.count++;
+    if (reason !== "policy" && group.examples.length < 5)
+      group.examples.push(relative(root, path).split(sep).join("/"));
+  }
   const walk = async (folder: string): Promise<void> => {
     for (const name of (await readdir(folder)).sort()) {
       if (unity && folder === root && generatedUnity.has(name)) {excluded++;continue;}
       if (SKIP.has(name) || BUILT.test(name)) {excluded++;continue;}
       if (files.length >= 5000) {limited=true;break;}
       const path = join(folder, name), info = await lstat(path);
-      if (info.isFile()) seen++;
       if (info.isDirectory()) await walk(path);
-      else if (info.isFile() && (TEXT.has(extname(name)) || (unity && name.endsWith(".cs"))) && info.size < 500_000 && !/^(package-lock|pnpm-lock|\.env)/.test(name)) {
+      else if (info.isFile()) {
+        seen++;
+        if (/^(package-lock|pnpm-lock|\.env)/.test(name)) { omit("policy", path); continue; }
+        if (!TEXT.has(extname(name))) {
+          omit(RESOURCE.test(name) || SUPPORT.test(name) ? "resource" : "type", path);
+          continue;
+        }
+        if (info.size >= 500_000) { omit("size", path); continue; }
         const text = await readFile(path, "utf8");
         files.push({ file: relative(root, path).split(sep).join("/"), text, lines: text.split(/\r?\n/) });
-      }
+      } else excluded++; // Never follow links.
     }
   };
   await walk(root);
-  return {files,receipt:{seen,read:files.map(f=>f.file),excluded,limited,unity}};
+  const partial = limited || files.length === 0 || groups.has("type") || groups.has("size");
+  const omissions = (["type", "size", "policy", "resource"] as const).flatMap(reason => groups.get(reason) ?? []);
+  return { files, receipt: { seen, read: files.map(f => f.file), excluded, limited, unity, partial, omissions } };
 }
 
 /** Every Markdown page of a project, except pages of other people's code and test examples. */

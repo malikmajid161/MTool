@@ -54,7 +54,18 @@ export interface ExpertView {
 
 export interface AreaResult { area: HealthArea; status: "good" | "problems" | "not_checked"; message: string }
 
-export interface SourceReceipt { seen: number; read: string[]; excluded: number; limited: boolean; unity: boolean }
+export interface SourceOmission {
+  reason: "type" | "size" | "policy" | "resource";
+  count: number;
+  /** At most five relative paths. Private environment files are never named. */
+  examples: string[];
+}
+export interface SourceReceipt {
+  seen: number; read: string[]; excluded: number; limited: boolean; unity: boolean;
+  /** Scope of this source reader only. Older reports did not record these fields. */
+  partial?: boolean;
+  omissions?: SourceOmission[];
+}
 export interface HealthReview {
   /** Exact GitHub checkout used before the temporary copy was removed. */
   revision?: string;

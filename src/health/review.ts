@@ -136,12 +136,17 @@ export async function runReview(review: HealthReview, root: string, output: stri
     // Only proof can call a project broken. An opinion or a style rule cannot.
     const broken = problems.some((p) => p.severity === "problem" && ["tests", "types", "security"].includes(p.area)) || !!check?.findings.some((f) => f.severity === "problem" && ["page_error", "broken_link", "failed_request", "flow"].includes(f.category));
     const say_n = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    const incomplete = receipt.partial || reports.some(r => r.result.status === "not_checked");
+    const summary = problems.length
+      ? `${say_n(count("problem"), "problem")}, ${say_n(count("warning"), "warning")} and ${say_n(count("note"), "note")}. Start with: ${problems[0]!.title}.`
+      : "No findings in the checks that ran.";
     Object.assign(result, {
       status: "finished", areas: reports.map((r) => r.result), problems, experts: expertViews(problems, files, checked), ai,
-      verdict: broken ? "broken" : count("problem") || count("warning") ? "needs_work" : program ? "healthy" : null,
-      summary: problems.length ? `${say_n(count("problem"), "problem")}, ${say_n(count("warning"), "warning")} and ${say_n(count("note"), "note")}. Start with: ${problems[0]!.title}.` : program ? "The checks found nothing." : "The documents have no known mistake. There is no program code to check.",
+      verdict: broken ? "broken" : count("problem") || count("warning") ? "needs_work" : program && !incomplete ? "healthy" : null,
+      summary: receipt.partial ? summary + " Partial source coverage." : summary,
       limits: [
-        ...(program ? [] : ["No program code was found, so only documents, pictures, delivery and stored secrets were checked"]),
+        ...(program ? [] : ["No supported program files were identified by the source reader."]),
+        ...(receipt.partial ? ["Partial source coverage. Check file types, sizes and the source file limit."] : []),
         ...reports.filter((r) => r.result.status === "not_checked").map((r) => `${r.result.area}: ${r.result.message}`), ...(check?.limits ?? []),
         "A clean result means that these checks found nothing. It does not prove that the project has no mistakes", "Whether people need the product cannot be seen in its code",
       ],
