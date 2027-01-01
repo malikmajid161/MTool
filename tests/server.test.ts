@@ -83,3 +83,14 @@ test("website checks share the slot, refuse bad input and stream until done", as
   assert.equal(next.status, 202, "the slot is free when done arrives");
   finish();
 });
+
+test("POST /api/health-reviews: empty body tells you the repository field is missing, not that tests are disallowed", async () => {
+  const hr = `${url}/api/health-reviews`;
+  const post = (body: unknown) => fetch(hr, { method: "POST", headers: { "Content-Type": "application/json", Connection: "close" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const r1 = await post("{}"); const b1 = await r1.json() as { error: { code: string; message: string } };
+  assert.equal(r1.status, 400); assert.equal(b1.error.code, "missing_field"); assert.match(b1.error.message, /repository URL/);
+  const r2 = await post({ repository: "not a url" }); const b2 = await r2.json() as { error: { code: string } };
+  assert.equal(r2.status, 400); assert.equal(b2.error.code, "invalid_repository");
+  const r3 = await post({ allow_runs: false }); const b3 = await r3.json() as { error: { code: string } };
+  assert.equal(r3.status, 400); assert.equal(b3.error.code, "not_allowed");
+});

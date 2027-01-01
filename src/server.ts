@@ -300,6 +300,10 @@ export async function startServer(port: number, options: ServerOptions = {}): Pr
     "POST health-reviews": async (req, res) => {
       const { repository, allow_runs, ai } = await readBody(req);
       const repo = repository === undefined || repository === null || repository === "" ? null : parseRepository(String(repository));
+      // Without a repository, a review would scan this Mtool installation itself. That only makes sense when the caller opted in to running its tools,
+      // and usually they meant to send a GitHub URL. Tell the caller which field is missing, first.
+      if (!repo && repository !== undefined && repository !== null) throw new RequestError(400, "invalid_repository", "Give the address of a GitHub repository, such as https://github.com/owner/name");
+      if (!repo && allow_runs === undefined) throw new RequestError(400, "missing_field", "Send a repository URL, or set allow_runs:true to review this Mtool installation");
       if (!repo && allow_runs !== true) throw new RequestError(400, "not_allowed", "Allow Mtool to run the tests and tools of your project");
       if (ai === true && aiState().status === "off") throw new RequestError(400, "ai_off", aiState().message);
       const review = newReview(PROJECT);
