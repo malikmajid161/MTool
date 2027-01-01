@@ -205,6 +205,21 @@ export async function verifyFindings(root: string, problems: AnyProblem[]): Prom
     } else if (t === "Math.random is used for a value that protects access") {
       verdict = /Math\.random\s*\(/.test(target) ? "confirmed" : "needs-human";
       reason = verdict === "confirmed" ? "Math.random is still used for a security-sensitive value." : "Math.random not found on the stated line.";
+    } else if (/redirect target comes from user input/.test(t)) {
+      verdict = /\b(?:redirect|location\.(?:href|assign|replace))\b/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The redirect target is still a raw value." : "The redirect call was not found on the stated line.";
+    } else if (t === "A server-side HTTP call uses a URL from user input") {
+      verdict = /\b(?:fetch|axios|got|http|https|needle|superagent|request|client)\b.*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The HTTP call is still there." : "The HTTP call was not found on the stated line.";
+    } else if (t === "A regular expression can take very long on crafted input") {
+      verdict = /\/.*(?:[+*].*[+*]|\([^)]*[+*][^)]*\)[+*]).*\//.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The catastrophic-backtracking pattern is still there." : "The regex was not found on the stated line.";
+    } else if (/poison the object prototype/.test(t)) {
+      verdict = /Object\.assign|\b_\.merge|lodash\.merge|defaultsDeep/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The unsafe merge is still there." : "The merge call was not found on the stated line.";
+    } else if (t === "A state-changing route has no visible CSRF protection") {
+      verdict = /\.(?:post|put|delete|patch)\s*\(/.test(target) ? "confirmed" : "needs-human";
+      reason = verdict === "confirmed" ? "The state-changing route is still declared here." : "The route was not found on the stated line.";
     }
 
     findings.push({ id: p.id, title: p.title, severity: p.severity, verdict, reason, file, line, excerpt: target.slice(0, 200) });

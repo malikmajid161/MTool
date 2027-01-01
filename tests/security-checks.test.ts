@@ -39,3 +39,36 @@ test("insecure random near a security-sensitive word", () => {
   const t2 = titles("const particleVelocity = Math.random() * 10;\n");
   assert.ok(!t2.length);
 });
+
+test("open redirect: res.redirect(req.query.next) without a check", () => {
+  const t = titles("app.get('/back', (req, res) => { res.redirect(req.query.next); });\n");
+  assert.ok(t.some((x) => /redirect target comes from user input/.test(x)), t.join("|"));
+  const t2 = titles("app.get('/back', (req, res) => { const allowed = ['/home','/about']; if (allowed.includes(req.query.next)) res.redirect(req.query.next); });\n");
+  assert.ok(!t2.some((x) => /redirect target comes from user input/.test(x)));
+});
+
+test("ssrf: axios.get(req.query.url) without an allowlist", () => {
+  const t = titles("import axios from 'axios';\napp.get('/fetch', (req, res) => { axios.get(req.query.url).then(r => res.send(r.data)); });\n");
+  assert.ok(t.some((x) => /server-side HTTP call uses a URL from user input/.test(x)), t.join("|"));
+});
+
+test("redos: catastrophic backtracking pattern", () => {
+  const t = titles("const r = /^(a+)+$/; r.test('aaaaaaaaaaaaaaaaaaaaX');\n");
+  assert.ok(t.some((x) => /regular expression can take very long/.test(x)), t.join("|"));
+});
+
+test("prototype pollution: Object.assign({}, userBody) without key filter", () => {
+  const t = titles("app.post('/x', (req, res) => { const out = Object.assign({}, req.body); res.json(out); });\n");
+  assert.ok(t.some((x) => /Object.assign takes user input directly, which can poison the object prototype/.test(x)), t.join("|"));
+});
+
+test("csrf: POST/PUT/DELETE without any csrf middleware visible", () => {
+  const files = [f("server.js", "import express from 'express';\nconst app = express();\napp.post('/pay', (req, res) => res.end());\n")];
+  // (securityChecks already imported at the top)
+  const out = securityChecks(files).map((p) => p.title);
+  assert.ok(out.some((x) => /state-changing route has no visible CSRF protection/.test(x)), out.join("|"));
+  // With csurf imported somewhere, the warning stays quiet.
+  const files2 = [files[0]!, f("mw.js", "import csurf from 'csurf';\nexport const m = csurf();\n")];
+  const out2 = securityChecks(files2).map((p) => p.title);
+  assert.ok(!out2.some((x) => /CSRF protection/.test(x)));
+});
