@@ -1,3 +1,4 @@
+import {Outcome} from './FixIt';
 import {starterTask} from './repairPreview';
 import type { Examination, RepairResult } from '../../contracts/examination';
 
@@ -22,7 +23,8 @@ export function ChangeReceipt({data, result}: {data: Examination; result: Repair
     <h2>{result.file}</h2>
     {result.file === 'CHANGELOG.md' ?
       <p>{copy ? 'The copy' : 'The folder'} contains a starter file for release notes. This change only adds documentation.</p> :
-      <p>Finding addressed · {result.title}</p>}
+      <p>{result.title}</p>}
+    {!matched && <><Outcome proof={result.behavior}/><p>{result.behavior?.message}</p></>}
     {task && <p>{task}</p>}
     <div className="change-path">
       <strong>{copy ? 'Changed copy' : 'Changed folder'}</strong>

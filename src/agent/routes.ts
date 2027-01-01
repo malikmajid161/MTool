@@ -256,7 +256,7 @@ export function examinationRoutes(output: string, { json, readBody, jobs, sites,
         const outcome: RepairResult = {
           kind: "applied", source: e.examination_id, report: next.examination_id, original: e.folder,
           folder: next.folder, problem: pid!, title: e.problems.find(p => p.id === pid)?.title ?? result.file,
-          file: result.file, at: result.finished_at,
+          file: result.file, at: result.finished_at, behavior:result.behavior,
         };
         next.repair_result = outcome;
         all.hold(next.examination_id, next); stops.set(next.examination_id, stop);

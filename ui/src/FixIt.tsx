@@ -4,7 +4,7 @@ import type {HealthProblem} from '../../contracts/health';
 import {post} from './api';
 import {planFor} from './FileHelp';
 import {preview,starterTask} from './repairPreview';
-import {ThemeOutcome,themeStorageFailure} from './ThemeGuide';
+import {ThemeOutcome} from './ThemeGuide';
 import {manualReason} from './RequestHelp';
 import './fix-it.css';
 
@@ -30,8 +30,14 @@ export function ByHand({item,location,reason,again,more}:{item:HealthProblem;loc
   </div>;
 }
 
-interface Applied {status:string;message:string;folder?:string}
-type State={at:'ready'}|{at:'busy';undo?:boolean}|{at:'fixed';message:string;folder?:string;report?:string}|{at:'kept';message:string}|{at:'error';message:string}|{at:'undone';message:string};
+type Proof=import('../../contracts/examination').BehaviorProof;
+export function Outcome({proof}:{proof?:Proof}){
+  if(proof?.status==='verified' && Array.isArray(proof.checks) && proof.checks.length)
+    return <strong>Behavior verified · {proof.checks.join(', ')}</strong>;
+  return <strong>{proof?.status==='failed'?'Change applied. Behavior check failed.':'Change applied. Functionality unverified.'}</strong>;
+}
+interface Applied {behavior?:Proof;status:string;message:string;folder?:string}
+type State={at:'ready'}|{at:'busy';undo?:boolean}|{at:'fixed';behavior?:Proof;message:string;folder?:string;report?:string}|{at:'kept';message:string}|{at:'error';message:string}|{at:'undone';message:string};
 const text=(x:unknown)=>typeof x==='string'?x:'';
 
 /** One suggestion that can be used: read the tested change, approve it, and see what the check says afterwards. */
@@ -58,7 +64,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
       const result=r.applied??(r as Applied);
       if(result.status==='applied'){
         const made=text(result.folder);
-        set({at:'fixed',message:text(result.message),...(made&&made!==folder&&{folder:made}),...((!copy||(!!made&&r.folder===made))&&r.examination_id&&/^[\w-]+$/.test(r.examination_id)&&r.examination_id!==id&&{report:r.examination_id})});
+        set({at:'fixed',behavior:result.behavior,message:result.behavior?.message || 'No behavior evidence was recorded.',...(made&&made!==folder&&{folder:made}),...((!copy||(!!made&&r.folder===made))&&r.examination_id&&/^[\w-]+$/.test(r.examination_id)&&r.examination_id!==id&&{report:r.examination_id})});
       } else if(result.status==='rolled_back')set({at:'kept',message:text(result.message)});
       else set({at:'error',message:text(result.message)||'Mtool received no result for this change. Check the project before you try again.'});
     } catch(e) {set({at:'error',message:(e as Error).message})}
@@ -75,6 +81,7 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
     {task && <p>{task}</p>}
     <Diff text={full}/>
     <p>{plan.retest}</p>
+    {!task && <p>Functionality is unverified until a project acceptance check fails before the change and passes afterwards.</p>}
     <ThemeOutcome item={item}/>
     {state.at==='ready'&&<>
       <fieldset className="fix-where"><legend>Where should Mtool make this change?</legend>
@@ -84,12 +91,13 @@ export function FixIt({id,folder,item,disabled,open,checkCopy,recheck}:{
       <button type="button" className="primary" disabled={disabled} onClick={()=>void apply()}>Approve and fix</button>
     </>}
     {state.at==='busy'&&<p role="status" className="fix-busy"><span className="connected-spin" aria-hidden="true"/>{state.undo?'Putting the original back…':'Making the change and running the check again…'}</p>}
-    {state.at==='fixed'&&<div role="status" className="fix-result" data-result="fixed">
-      <strong>{task ? 'Starter created. The delivery check passed for this file.' : themeStorageFailure(item) ? 'Source check passed. Check the on-screen warning separately.' : 'Fixed. The check ran again and no longer finds it.'}</strong>
+    {state.at==='fixed'&&<div role="status" className="fix-result" data-result={state.behavior?.status==='verified' && state.behavior.checks?.length ? "fixed" : "pending"}>
+      {task && <strong>Starter created. The delivery check passed for this file.</strong>}
+      <Outcome proof={state.behavior}/>
       <p>{state.message}</p>
       <div>
         {state.report?<button type="button" className="primary" onClick={()=>open(state.report!,state.message)}>Open the new report</button>
-          :state.folder?<button type="button" className="primary" disabled={disabled} onClick={()=>checkCopy(state.folder!)}>Check fixed copy</button>
+          :state.folder?<button type="button" className="primary" disabled={disabled} onClick={()=>checkCopy(state.folder!)}>Check changed copy</button>
           :<button type="button" disabled={disabled} onClick={recheck}>Check again</button>}
         <button type="button" onClick={()=>void undo(state.folder)}>{state.folder?'Undo and remove the copy':'Undo'}</button>
       </div>

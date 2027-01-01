@@ -1,3 +1,4 @@
+import {checkBehavior} from './behavior-proof.ts';
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -44,7 +45,7 @@ export interface FixPlan {
   sha_before: string;
   message: string;
 }
-export interface AppliedFix { status: "applied" | "rolled_back" | "failed" | "undone"; file: string; message: string; finished_at: string; folder?: string }
+export interface AppliedFix { behavior?: import("../../contracts/examination.ts").BehaviorProof; status: "applied" | "rolled_back" | "failed" | "undone"; file: string; message: string; finished_at: string; folder?: string }
 
 async function changedText(root: string, e: Examination, change: FixChange): Promise<{ original: string; changed: string }> {
   const problem = e.problems.find((p) => p.id === change.problem_id);
@@ -98,7 +99,8 @@ export async function applyFix(e: Examination, fixId: string, planId: string, ou
   const after = await runOneStep(root, change.step_id, true);
   const finished_at = new Date().toISOString();
   if (!after.blocked && problem && !after.problems.some((p) => p.title === problem.title)) {
-    return { status: "applied", file: change.file, message: `The fix is in ${change.file}. The step ran again and the problem is gone.`, finished_at };
+    const behavior=await checkBehavior(root,change.file,now,changed,e.runs);
+    return { status: "applied", file: change.file, behavior, message: behavior.message, finished_at };
   }
   // Put the original back, but only if the file is still the one Mtool wrote.
   const nowAfter = await readFile(join(root, change.file), "utf8").catch(() => null);
@@ -158,9 +160,12 @@ export async function applyRepair(e: Examination, problemId: string, planId: str
   await writeFile(join(root, repair.file), repair.changed);
   const after = await runOneStep(root, repair.step_id, true);
   const finished_at = new Date().toISOString();
-  const where = intoNewFolder ? ` (in a new copy of the folder at ${root})` : "";
-  const elsewhere = repair.own_file && problem ? new Set(after.problems.filter((p) => p.title === problem.title && p.place).map((p) => p.place!.file)).size : 0;
-  if (!after.blocked && problem && !stillThere(after.problems, problem.title, repair.own_file && repair.file)) return { status: "applied", file: repair.file, message: `${creating ? `Created ${repair.file}` : `The fix is in ${repair.file}`}${where}. The step ran again and the problem is gone${repair.own_file ? ` from this file${elsewhere ? `. ${elsewhere} more file${elsewhere === 1 ? " has" : "s have"} the same problem` : ""}` : ""}.`, finished_at, ...(intoNewFolder && { folder: root }) };
+  if (!after.blocked && problem && !stillThere(after.problems, problem.title, repair.own_file && repair.file)) {
+    const behavior=await checkBehavior(root,repair.file,now,repair.changed,e.runs);
+    const elsewhere = repair.own_file ? new Set(after.problems.filter(p=>p.title===problem.title && p.place).map(p=>p.place!.file)).size : 0;
+    if(elsewhere) behavior.message += ' The source finding is gone from this file. '+elsewhere+(elsewhere===1?' more file has':' more files have')+' the same problem.';
+    return { status: "applied", file:repair.file, behavior, message:behavior.message, finished_at:new Date().toISOString(), ...(intoNewFolder && { folder:root }) };
+  }
   const back = await readFile(join(root, repair.file), "utf8").catch(() => null);
   if (back === repair.changed) { if (intoNewFolder) { await rm(root, { recursive: true, force: true }); } else if (creating) await rm(join(root, repair.file), { force: true }); else await writeFile(join(root, repair.file), now!); return { status: "rolled_back", file: repair.file, message: after.blocked ? `The step could not run, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}: ${after.blocked}` : `The problem was still there, so ${creating ? `${repair.file} was removed` : `the original ${repair.file} is back`}.`, finished_at }; }
   return { status: "failed", file: repair.file, message: `${repair.file} was edited by something else, so Mtool left it alone.`, finished_at };

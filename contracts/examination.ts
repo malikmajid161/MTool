@@ -64,7 +64,14 @@ export interface Survey {
 }
 export interface ProjectPart { folder: string; kind: "page" | "service" | "package"; name: string; what: string; /** What is missing before it can run, for example "requirements.txt". */ missing: string[] }
 
+export interface BehaviorProof {
+  status: "verified" | "unverified" | "failed";
+  checks: string[];
+  message: string;
+}
+
 export interface RepairResult {
+  behavior?: BehaviorProof;
   /** A comparison observes a matching file without inferring who created it. */
   kind: "applied" | "matched";
   source: string;

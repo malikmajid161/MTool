@@ -270,7 +270,7 @@ it('shows editable file drafts and scopes approval to a tested folder plan', asy
   fireEvent.click(screen.getByRole('radio', { name: /In my project/ }));
   fireEvent.click(screen.getByText('Approve and fix'));
   fireEvent.click(await screen.findByRole('button', { name: 'Open the new report' }));
-  expect(open).toHaveBeenCalledWith('scan2', 'Done');
+  expect(open).toHaveBeenCalledWith('scan2', 'No behavior evidence was recorded.');
   expect(api.mock.calls[1][0]).toBe(
     '/api/examinations/scan1/problems/p0/apply',
   );
@@ -516,7 +516,7 @@ it('does not open an original-folder report as proof for a sibling copy', async 
   render(<ExaminationReport id="scan1" open={open}/>);
   fireEvent.click(await screen.findByRole('button',{name:'Fix this'}));
   fireEvent.click(screen.getByText('Approve and fix'));
-  expect(await screen.findByRole('button',{name:'Check fixed copy'})).toBeVisible();
+  expect(await screen.findByRole('button',{name:'Check changed copy'})).toBeVisible();
   expect(open).not.toHaveBeenCalled();
 });
 it('undoes a fixed copy and says why a finding has no fix',async()=>{
@@ -526,7 +526,7 @@ it('undoes a fixed copy and says why a finding has no fix',async()=>{
   render(<ExaminationReport id="scan1" open={vi.fn()}/>);
   fireEvent.click(await screen.findByRole('button',{name:'Fix this'}));
   fireEvent.click(screen.getByText('Approve and fix'));
-  expect(await screen.findByText('Fixed. The check ran again and no longer finds it.')).toBeVisible();
+  expect(await screen.findByText('Change applied. Functionality unverified.')).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Undo and remove the copy'}));
   expect(await screen.findByText('Removed the copy at /apps/copy.')).toBeVisible();
   expect(JSON.parse(String(api.mock.calls.at(-1)?.[1]?.body))).toEqual({folder:'/apps/copy'});
@@ -636,4 +636,16 @@ it('distinguishes adding a README starter from proving its instructions work',as
  fireEvent.click(screen.getByRole('button',{name:'Approve and fix'}));
  expect(await screen.findByText('Starter created. The delivery check passed for this file.')).toBeVisible();
  expect(screen.queryByText(/^Fixed\./)).toBeNull();
+});
+
+it('only shows functional success for a named passing check',async()=>{
+ const {Outcome}=await import('../src/FixIt');
+ const view=render(<Outcome/>);
+ expect(screen.getByText(/Functionality unverified/)).toBeVisible();
+ view.rerender(<Outcome proof={{status:'verified',checks:[],message:''}}/>);
+ expect(screen.getByText(/Functionality unverified/)).toBeVisible();
+ view.rerender(<Outcome proof={{status:'failed',checks:['theme_warning'],message:''}}/>);
+ expect(screen.getByText(/Behavior check failed/)).toBeVisible();
+ view.rerender(<Outcome proof={{status:'verified',checks:['theme_warning'],message:''}}/>);
+ expect(screen.getByText(/Behavior verified · theme_warning/)).toBeVisible();
 });

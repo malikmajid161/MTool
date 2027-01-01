@@ -370,7 +370,7 @@ export async function examine(e: Examination, output: string, onEvent: (x: Exami
 
     const count = (s: string) => e.problems.filter((x) => x.severity === s).length, news = e.problems.filter((x) => x.state === "new").length, back = e.problems.filter((x) => x.state === "returned").length;
     e.verdict = e.problems.some((x) => x.severity === "problem" && x.proof === "ran") ? "broken" : count("problem") || count("warning") ? "needs_work" : "healthy";
-    e.summary = `${plural(count("problem"), "problem")}, ${plural(count("warning"), "warning")}${count("note") ? `, ${plural(count("note"), "note")}` : ""}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} fixed since the last look` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
+    e.summary = `${plural(count("problem"), "problem")}, ${plural(count("warning"), "warning")}${count("note") ? `, ${plural(count("note"), "note")}` : ""}${back ? `, ${back} came back` : ""}${Object.keys(memory.problems).length > news + fixed.length ? `, ${news} new` : ""}${fixed.length ? `, ${fixed.length} no longer detected` : ""}. ${e.problems[0] ? `Start with: ${e.problems[0].title}` : "Nothing was found in what was looked at"}`;
     const skipped = e.steps.filter((x) => x.status === "blocked" || x.status === "skipped").length;
     // A short look must not sound like a clean result.
     if (skipped) { e.summary += `. ${skipped} of ${plural(e.steps.length, "step")} ${e.steps.some(s => s.status === "blocked") ? "were skipped or blocked" : "did not run"}`; if (e.verdict === "healthy") e.verdict = null; }

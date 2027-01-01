@@ -35,6 +35,7 @@ test("an approved copy gets the new report and both reports identify the change 
   assert.equal(before.folder, folder);
   assert.ok(before.problems.some(p => p.id === problem.id));
   assert.ok(!after.problems.some(p => p.title === problem.title));
+  assert.equal(after.repair_result?.behavior?.status,"unverified");
   assert.equal(after.repair_result?.file, "CHANGELOG.md");
   assert.equal(before.last_repair?.report, after.examination_id);
   assert.deepEqual(before.last_repair, after.repair_result);
