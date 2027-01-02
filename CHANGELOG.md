@@ -2,6 +2,8 @@
 
 ## Not released
 
+- Docker image and `docker compose up`, tested with the acceptance check
+- README in English
 - Project agent: `npm run examine -- <folder>` looks at any project, chooses the steps, joins failures with one cause, and remembers what is new, fixed or back
 - A folder with several projects lists them with a reason for each
 - Projects with a React page and an API as two servers, and FastAPI and Flask projects

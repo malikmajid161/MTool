@@ -1,0 +1,7 @@
+.git
+**/node_modules
+**/dist
+ui/dist-hosted
+mtool-output
+**/.env
+**/.env.*

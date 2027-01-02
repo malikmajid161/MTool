@@ -1,0 +1,15 @@
+services:
+  mtool:
+    build: .
+    image: mtool
+    init: false
+    ports:
+      # Keep 127.0.0.1: Mtool can run code and has no login.
+      - "127.0.0.1:4317:4317"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    shm_size: 1gb
+    volumes:
+      - mtool-output:/app/mtool-output
+volumes:
+  mtool-output:
