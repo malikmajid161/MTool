@@ -1,6 +1,6 @@
 # Requirements: Recipes
 
-Owner: Claude. Task C8. A recipe replays the cases of an investigation without AI.
+Area: engine. Task C8. A recipe replays the cases of an investigation without AI.
 
 1. THE Engine SHALL save every failing and working case with its correct values in `mtool-recipes/`, which belongs in Git.
 2. THE Engine SHALL call a recipe verified only when a verified change exists. Otherwise it is a draft.

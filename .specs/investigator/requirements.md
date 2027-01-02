@@ -1,6 +1,6 @@
 # Requirements: Investigator, agent team and approved fix
 
-Owner: Claude. Tasks C2 to C7, C16 and C17. Decisions: ADR-017 to ADR-019.
+Area: engine. Tasks C2 to C7, C16 and C17. Decisions: ADR-017 to ADR-019.
 
 ## Purpose
 A developer goes from a failure to a tested fix without trusting an opinion. Every claim comes from an experiment, and the project changes only with the developer's approval.

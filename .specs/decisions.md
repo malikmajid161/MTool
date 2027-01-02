@@ -131,11 +131,11 @@ Two findings shape this project:
 ## ADR-012: Backend and UI are built in parallel by two agents
 - **Status:** Accepted
 - **Date:** 2026-12-23
-- **Context:** The user asked Claude to build the backend and features, and Codex to build the UI.
+- **Context:** The backend and the UI are built in parallel.
 - **Options Considered:**
   1. **Shared contract, separate folders** - Pros: parallel work, no overlapping edits | Cons: the contract must be stable early
   2. **UI after the backend** - Pros: no contract needed | Cons: slower
-- **Decision:** Option 1. Codex owns `ui/`. Claude owns everything else. `contracts/` is the boundary, and `DESIGN.md` sets the visual rules.
+- **Decision:** Option 1. The interface work owns `ui/`. The engine work owns everything else. `contracts/` is the boundary, and `DESIGN.md` sets the visual rules.
 - **Consequences:** The backend stays complete from the terminal. A contract change needs both sides to agree.
 
 ## ADR-013: Local HTTP API on this computer only
@@ -151,22 +151,12 @@ Two findings shape this project:
 ## ADR-014: A chain of stage rules
 - **Status:** Accepted
 - **Date:** 2026-12-23
-- **Context:** One rule between the API and the database always reports a violation at the database, even when the API is wrong. Claude raised this and recommended a chain; the user told Claude to continue.
+- **Context:** One rule between the API and the database always reports a violation at the database, even when the API is wrong. A chain of rules was recommended and accepted.
 - **Options Considered:**
   1. **Ordered stage rules with an expected value per case** - Pros: names the API, database or browser | Cons: the developer writes the correct value
   2. **Keep one rule** - Pros: simplest | Cons: can blame a correct database
 - **Decision:** Option 1. This extends ADR-006: every rule still applies to every run, and raw differences stay separate.
 - **Consequences:** The contract gains fields and loses none.
-
-## ADR-015: Standing approval and self-coordinating agents
-- **Status:** Accepted
-- **Date:** 2026-12-23
-- **Context:** The user asked for one `AGENTS.md` that splits the work, with no prompts relayed between agents, and for both agents to continue until the project is complete or a limit is reached.
-- **Options Considered:**
-  1. **Shared roadmap and one status file per agent** - Pros: no edit conflicts, either agent can resume | Cons: agents must read each other's status
-  2. **User relays prompts** - Pros: user sees every step | Cons: slow, rejected by the user
-- **Decision:** Option 1. The skill's approval gates are granted in advance. Specs are still written and stay open for review.
-- **Consequences:** Money, keys, deletions, visibility and publishing still need the user. Pushing tested work to `origin` is approved, which replaces the last line of ADR-010.
 
 ## ADR-016: Website check without setup
 - **Status:** Accepted

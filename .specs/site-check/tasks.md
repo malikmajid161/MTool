@@ -5,4 +5,4 @@
 - [x] 3. Owner's flows, secrets never stored - _Requirements: 4.1, 4.2_
 - [x] 4. Local API and `npm run site`
 - [x] 5. Checkpoint: 39 tests pass on Linux, with a planted fault for each category that a local site can show
-- [ ] 6. Interface (Codex, X7) - _Requirements: 5.1 to 5.9_
+- [ ] 6. Interface (X7) - _Requirements: 5.1 to 5.9_

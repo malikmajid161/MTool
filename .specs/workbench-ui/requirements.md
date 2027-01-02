@@ -1,6 +1,6 @@
 # Requirements: Workbench UI
 
-Owner: Codex. The backend owner is Claude.
+Area: interface. The backend belongs to the engine.
 
 ## Introduction
 This spec covers the local web interface for paired-run checks. It reads the API in `contracts/api.md`. Running checks, judging rules and storing evidence belong to the backend.

@@ -1,3 +1,9 @@
 node_modules/
 mtool-output/
 .env
+
+# Private working notes
+AGENTS.md
+/.*/
+!/.github/
+!/.specs/

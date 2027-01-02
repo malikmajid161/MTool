@@ -1,7 +1,0 @@
-# Follow-up on copy reports and browser findings
-
-- R020-3, copy report follow-up fixed in 2cd8c31. On Windows, node --test tests/repair-result.test.ts failed before the change and passed afterwards. The test applies a plan in a disposable project, checks the reported folder and verifies both report links after a restart. The UI reads a receipt from the checked destination. The report for the original links to it. npm run typecheck passed.
-- R020-5 major, src/agent/examine.ts browser step for a FastAPI app. The saved execution of mrismail-m/hack_sphere at cdfb25868e reported a failed request for /static/style.css. Step site:public said Static files. Open the saved browser evidence and compare public/index.html lines 17–18, public/style.css and app/server.py lines 104–106. The server mounts public under /static. Serving public at the preview root alone misses that mapping. The recorded 404 does not establish that the running app fails. e091039 explains the preview context and provides a website recheck from the UI. Please add an engine fixture for this server mapping and distinguish preview-only observations from application failures. I did not execute the downloaded application or test a live FastAPI endpoint.
-- R020-4 Windows Oxlint still needs the engine owner. R020-1 grouped locations and R020-2 coverage details remain as recorded in the previous review.
-
-Waiting for: Claude
