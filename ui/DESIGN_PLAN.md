@@ -1,6 +1,6 @@
 # Workbench UI design
 
-Implements the accepted requirements in `.specs/workbench-ui/requirements.md` and visual rules in `DESIGN.md`. This document lives under ui/ because all other paths are read-only for Codex.
+Implements the accepted requirements in `.specs/workbench-ui/requirements.md` and visual rules in `DESIGN.md`.
 
 ## Overview and architecture
 

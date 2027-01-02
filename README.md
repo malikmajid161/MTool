@@ -178,7 +178,7 @@ Double-click `Mtool.cmd`. `npm run shortcut` adds it to the desktop and Start me
 
 ## Development
 
-Mtool is built with AI coding agents. [AGENTS.md](AGENTS.md) describes their rules and ownership, and [DESIGN.md](DESIGN.md) covers the interface.
+[DESIGN.md](DESIGN.md) covers the interface. Decisions and feature specifications are in [.specs](.specs).
 
 ## License
 

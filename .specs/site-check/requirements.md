@@ -1,6 +1,6 @@
 # Requirements: Website Check
 
-Status: requested by the user on 2026-12-23. Tasks C15 (Claude) and X7 (Codex) in `.specs/roadmap.md`.
+Status: requested by the user on 2026-12-23. Tasks C15 and X7 in `.specs/roadmap.md`.
 
 ## Introduction
 A person gives the address of a website that they own. Mtool opens the site in a real browser, visits pages, and reports what affects visitors, with proof. No setup, manifest or access to the source code is needed.
@@ -11,7 +11,7 @@ A person gives the address of a website that they own. Mtool opens the site in a
 - **Same_Site**: An address with the same scheme, host and port as the final address of the first page.
 - **Flow**: Steps that the Owner writes, such as signing in.
 
-## Requirements: engine (Claude)
+## Requirements: engine
 
 ### 1: Start safely
 1.1. THE Checker SHALL accept only `http` and `https` addresses.
@@ -40,7 +40,7 @@ A person gives the address of a website that they own. Mtool opens the site in a
 4.1. WHEN the Owner gives a Flow, THE Checker SHALL run the steps in order and stop at the first failed step with a screenshot.
 4.2. THE Checker SHALL never store or display a value marked secret.
 
-## Requirements: interface (Codex)
+## Requirements: interface
 
 5.1. THE Workbench SHALL offer "Check a website" and "Trace a failure" as the two starting actions on the home screen.
 5.2. THE start form SHALL ask for the address, the number of pages, and the confirmation "I own this site or have permission to test it". Flows are optional and closed by default.

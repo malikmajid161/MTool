@@ -1,6 +1,6 @@
 # Requirements: Investigation workspace and recipes (UI)
 
-Owner: Codex. Tasks X2, X3, X4, X6, X8 and X9 in `.specs/roadmap.md`. Shared rules are in `requirements.md` and `DESIGN.md`.
+Area: interface. Tasks X2, X3, X4, X6, X8 and X9 in `.specs/roadmap.md`. Shared rules are in `requirements.md` and `DESIGN.md`.
 
 ## Purpose
 A developer opens a violation and follows how Mtool reached a conclusion: what was suspected, what was predicted, what was run, and what the result ruled out. The reasoning is the product, so it is the main content of the screen, not a log panel.

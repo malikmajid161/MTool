@@ -8,7 +8,7 @@ One command starts a disposable PostgreSQL and one build of the Demo_Shop, place
 flowchart LR
   CLI[cli.ts] --> Check[check.ts]
   Server[server.ts on 127.0.0.1] --> Check
-  UI[ui, built by Codex] --> Server
+  UI[ui] --> Server
   Check --> Env[environment.ts]
   Env --> PG[(Disposable PostgreSQL)]
   Env --> Shop[Demo shop]

@@ -1,6 +1,6 @@
 # Requirements: Toolbox, 30 tools in one application
 
-Owner of the engine: Claude (C19 to C22). Owner of the screens: Codex (X11). Status: the engine of all 30 tools is built and tested. The screens (X11) are open.
+Engine: C19 to C22. Screens: X11. Status: the engine of all 30 tools is built and tested. The screens (X11) are open.
 
 ## Purpose
 The user's original idea (DevSuite report, confirmed again on 2026-12-23): a developer sets up a project once and uses browser, API, database, debugging and AI tools inside one application. Mtool's cause finder and tested fixes stay the main feature. The tools feed it and can also be used alone.

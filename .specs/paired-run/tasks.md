@@ -13,5 +13,5 @@
 - [x] 6. Local API - _Requirements: 7.1 to 7.4_
 - [x] 7. Checkpoint: types, 26 tests and acceptance pass on Linux
 - [ ] 8. Checkpoint: acceptance passes on the owner's Windows computer
-- [ ] 9. Connect the UI from Codex
+- [ ] 9. Connect the UI
 - [ ] 10. Owner answers: can a developer name the stage and the evidence without opening raw logs?
