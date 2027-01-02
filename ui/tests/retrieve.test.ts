@@ -16,7 +16,7 @@ it('limits the local agent to one manual lookup and releases the session',async(
   try{
     await synthesize('How does tracing work?', ['Trace'],new AbortController().signal,true);
     expect(prompt).toHaveBeenCalledTimes(2);
-    expect(prompt.mock.calls[1][0]).toContain('working case do dafa');
+    expect(prompt.mock.calls[1][0]).toContain('working case twice');
     expect(destroy).toHaveBeenCalledOnce();
   }finally{vi.unstubAllGlobals()}
 });

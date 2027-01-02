@@ -1,0 +1,20 @@
+name: Docker
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - run: curl --fail http://localhost:4317/api/project
+      - name: Every known bug is found at its own stage
+        run: docker compose exec -T mtool npm run acceptance
+      - if: failure()
+        run: docker compose logs

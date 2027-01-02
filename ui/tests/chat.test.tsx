@@ -54,7 +54,7 @@ it('uses the last topic for a Roman Urdu follow-up and retrieves the manual',asy
     fireEvent.click(screen.getByLabelText('Send message'));
     await screen.findByRole('link',{name:/Explore Mtool/},{timeout:2500});
   }
-  expect((await screen.findAllByText(/working case do dafa/i,{selector:'.chat-turn:last-child blockquote'},{timeout:2500})).at(-1)).toBeVisible();
+  expect((await screen.findAllByText(/working case twice/i,{selector:'.chat-turn:last-child blockquote'},{timeout:2500})).at(-1)).toBeVisible();
 });
 it('keeps a draft when switching to reports',()=>{
   render(<ReportChat guide/>);
